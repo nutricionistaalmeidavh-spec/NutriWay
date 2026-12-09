@@ -1,0 +1,24 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {openSqlite} from '../apps/desktop/src/sqlite.ts';import {clinicalApi} from '../apps/api/src/clinical.ts';
+const schema=['0001_init.sql','0002_clinical.sql'].map(p=>readFileSync(new URL('../apps/api/migrations/'+p,import.meta.url),'utf8')).join('\n');
+test('account, isolated patients, consultation draft, version conflict, assessment, completion and revocation',async()=>{
+ const db=openSqlite(':memory:',schema);
+ const call=async(path:string,method='GET',body?:unknown,cookie='')=>{const response=await clinicalApi(new Request('https://example.invalid/api'+path,{method,headers:{origin:'https://example.invalid',cookie,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}),db);return {status:response.status,data:await response.json() as any,cookie:response.headers.get('set-cookie')?.split(';')[0]??''};};
+ try{
+  assert.equal((await call('/workspaces')).status,401);
+  const a=await call('/register','POST',{name:'Demo A',email:'a@example.invalid',password:'senha de teste longa A'});assert.equal(a.status,201);
+  const b=await call('/register','POST',{name:'Demo B',email:'b@example.invalid',password:'senha de teste longa B'});assert.equal(b.status,201);
+  const wa=a.data.workspaceId,wb=b.data.workspaceId;
+  assert.equal((await call('/w/'+wb+'/patients','GET',undefined,a.cookie)).status,403);
+  const p=await call('/w/'+wa+'/patients','POST',{name:'Paciente fictício',birthDate:'1990-01-01',sex:'F'},a.cookie);assert.equal(p.status,201);
+  assert.equal((await call('/w/'+wb+'/patients','GET',undefined,b.cookie)).data.items.length,0);
+  const c=await call('/w/'+wa+'/consultations','POST',{patientId:p.data.id,date:'2026-12-09T10:00'},a.cookie);assert.equal(c.status,201);
+  const path='/w/'+wa+'/consultations/'+c.data.id;
+  const saved=await call(path,'PUT',{version:1,details:{complaint:'Exemplo',recall:[{meal:'Almoço',food:'Arroz',quantity:100,unit:'g'}],allergies:'',preferences:'',exams:[]}},a.cookie);assert.equal(saved.status,200);
+  assert.equal((await call(path,'PUT',{version:1,details:{}},a.cookie)).status,409);
+  const evaluation=await call(path+'/assessments','POST',{weight:65,height:165,age:35,sex:'F',formula:'mifflin',activity:1.4,protocol:'none'},a.cookie);assert.equal(evaluation.status,201);assert.equal(evaluation.data.results.resting,1345.25);
+  assert.equal((await call(path+'/complete','POST',{version:2},a.cookie)).status,200);
+  assert.equal((await call(path+'/complete','POST',{version:2},a.cookie)).status,200);
+  assert.equal((await call(path,'PUT',{version:3,details:{}},a.cookie)).status,409);
+  assert.equal((await call('/logout','POST',{},a.cookie)).status,200);assert.equal((await call('/workspaces','GET',undefined,a.cookie)).status,401);
+ }finally{db.close();}
+});
