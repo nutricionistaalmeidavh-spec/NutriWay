@@ -1,1 +1,28 @@
 # NutriWay
+
+Sistema para nutricionistas — **web-first**, com versão **desktop** (Electron) usando o mesmo front-end.
+O nutricionista faz login e acessa seus dados de qualquer computador.
+
+## Arquitetura
+
+```
+apps/
+  web/       React + TypeScript (navegador e base do desktop)
+  api/       Cloudflare Worker + D1 (dados) + R2 (PDFs, fotos, exames)
+  desktop/   Electron carregando o app web (offline/sync no P2)
+packages/
+  shared/    tipos, cálculos nutricionais e validações compartilhados
+docs/
+  ROADMAP.md
+```
+
+### Princípios
+- **Multi-tenant desde o dia 1:** toda tabela de dados clínicos tem `nutricionista_id`, filtrado sempre no backend.
+- **LGPD:** dados de saúde → consentimento do paciente, log de acesso (`audit_log`), criptografia em trânsito e em repouso.
+- **Cálculos no `packages/shared`:** fórmulas (GET, %G, macros) testadas e iguais no web e no desktop.
+- **P0 100% online;** offline/sync do desktop só no P2.
+
+## Status
+Fase de concepção. Próximo passo: **definição de UI/UX** antes de seguir na arquitetura.
+
+Veja [docs/ROADMAP.md](docs/ROADMAP.md).
