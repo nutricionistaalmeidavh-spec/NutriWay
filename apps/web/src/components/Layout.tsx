@@ -1,6 +1,7 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
-import { BookOpen, CalendarDays, House, Settings, Users, Utensils, type LucideIcon } from 'lucide-react';
+import { BookOpen, CalendarDays, House, Settings, Users, Utensils, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const itens: { to: string; label: string; icon: LucideIcon }[] = [
@@ -14,24 +15,30 @@ const itens: { to: string; label: string; icon: LucideIcon }[] = [
 
 export function Layout() {
   const { pathname } = useLocation();
+  const [collapsed,setCollapsed] = useState(false);
+  const [online,setOnline] = useState(navigator.onLine);
+  useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <nav
         aria-label="Menu principal"
-        className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar px-3 py-2.5 md:w-[236px] md:flex-col md:items-stretch md:border-r md:border-b-0 md:px-4 md:py-6"
+        className={cn("flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar px-3 py-2.5 md:flex-col md:items-stretch md:border-r md:border-b-0 md:px-3 md:py-6",collapsed?"md:w-[76px]":"md:w-[236px]")}
       >
         <div className="flex items-center gap-2.5 px-1 text-[21px] font-extrabold tracking-tight md:px-2.5 md:pb-6">
           <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
             <path d="M16 29c0-9 4-17 13-22-1 11-6 19-13 22z" fill="#4CAF6E" />
             <path d="M16 29C16 21 12 14 4 10c0 10 5 17 12 19z" fill="#2F7D4F" />
           </svg>
-          <span>Nutri<span className="text-primary">Way</span></span>
+          <span className={collapsed?"md:hidden":undefined}>Nutri<span className="text-primary">Way</span></span>
         </div>
+        <button type="button" onClick={()=>setCollapsed(v=>!v)} aria-expanded={!collapsed} aria-label={collapsed?"Expandir menu":"Recolher menu"} className="hidden min-h-10 items-center justify-center rounded-xl hover:bg-accent md:flex">{collapsed?<PanelLeftOpen size={20}/>:<PanelLeftClose size={20}/>}</button>
         {itens.map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
             end
+            aria-label={label}
+            title={label}
             className={({ isActive }) =>
               cn(
                 'group flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-[15px] text-[#3F5146] transition-colors hover:bg-accent md:px-3.5 md:py-3',
@@ -42,7 +49,7 @@ export function Layout() {
             {({ isActive }) => (
               <>
                 <Icon className="size-5" aria-hidden="true" />
-                <span className={cn('md:inline', !isActive && 'hidden')}>{label}</span>
+                <span className={cn('inline', collapsed && 'md:hidden')}>{label}</span>
               </>
             )}
           </NavLink>
@@ -57,6 +64,7 @@ export function Layout() {
           exit={{ opacity: 0, y: -8 }}
           transition={{ duration: 0.2, ease: 'easeOut' }}
         >
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"><strong>Ambiente demonstrativo · não insira dados reais</strong><span>{online?"Conexão disponível":"Sem conexão"} · sem sincronização clínica</span></div>
           <Outlet />
         </motion.main>
       </AnimatePresence>

@@ -64,3 +64,10 @@
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground font-sans antialiased; }
 }
+
+/* Shared accessible surfaces and motion preferences. */
+@layer base {
+ :focus-visible { outline: 2px solid #1f5c38; outline-offset: 3px; }
+ img,svg { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior:auto !important; } }

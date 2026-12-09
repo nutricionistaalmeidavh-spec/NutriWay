@@ -24,3 +24,6 @@ Base: análise estática de Main.dc.html, Prontuario.dc.html, Plano.dc.html, can
 
 ## Aceite visual
 P1: dashboard, consulta e plano clicáveis com dados fictícios; layout 1440, 1366x768, 1024 e 390px, sem overflow horizontal não intencional. Estados loading/vazio/erro/offline/salvo/pendente, foco e teclado, contraste e motion reduzido. Capturar screenshots via Playwright e revisar antes de estender a UI. O fluxo visual aprovado serve de base, não exige replicar o código do canvas.
+
+## Reavaliação PR #2
+O merge 6cba406 resolveu scaffold React, shadcn/Tailwind, asset/fonte local e motion global. A consolidação P1 corrige menu, identificação do exemplo, rascunho em memória, edição demonstrativa e indicadores sem macros inventados. Mantém identidade. Teste de browser e screenshots ainda precisam ser verificados no CI; nenhuma persistência clínica ou PDF é apresentada como pronta.

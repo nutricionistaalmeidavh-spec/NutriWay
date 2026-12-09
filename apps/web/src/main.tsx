@@ -1,13 +1,19 @@
-import { StrictMode } from 'react';
+import { Component, StrictMode, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'motion/react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
 import { Painel } from '@/pages/Painel';
 import { Consulta } from '@/pages/Consulta';
 import { Plano } from '@/pages/Plano';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import './index.css';
+
+class PreviewBoundary extends Component<{children:ReactNode},{failed:boolean}>{
+  state={failed:false};
+  static getDerivedStateFromError(){return {failed:true};}
+  render(){return this.state.failed?<main role="alert" className="p-8"><h1>Não foi possível abrir a demonstração</h1><button className="mt-4 rounded-xl border p-3" onClick={()=>window.location.reload()}>Tentar novamente</button></main>:this.props.children;}
+}
 
 function EmBreve() {
   return (
@@ -20,8 +26,9 @@ function EmBreve() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <PreviewBoundary>
     <MotionConfig reducedMotion="user">
-    <BrowserRouter>
+    <HashRouter>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Painel />} />
@@ -30,7 +37,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="*" element={<EmBreve />} />
         </Route>
       </Routes>
-    </BrowserRouter>
+    </HashRouter>
     </MotionConfig>
+    </PreviewBoundary>
   </StrictMode>,
 );

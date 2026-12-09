@@ -1,0 +1,3 @@
+# Execução P0/P1 — base PR #2
+Mantém React, shadcn, Tailwind v4, fontes locais e três telas do Claude. P0: schema novo, FKs por workspace, membership, contratos, SQLite, D1 estrutural, testes e CI. P1: menu recolhível, rótulos acessíveis, estado de rede, demo explícita, consulta com campos controlados, edição demonstrativa de porções e alimentos, energia calculada sem macros inventadas, ações futuras identificadas. HashRouter e base relativa preparam build local.
+Não há prontuário real, prescrição, upload, login, sync, Electron empacotado ou infraestrutura remota. Não introduzir dados reais. Ver FOUNDATION.md para riscos e pendências. P0/P1 só fecham após gates e testes de browser; fases clínicas P2–P6 implementam os dados reais.
