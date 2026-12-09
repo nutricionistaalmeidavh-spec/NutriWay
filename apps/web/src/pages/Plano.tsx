@@ -33,10 +33,10 @@ export function Plano() {
           <Button asChild variant="outline" size="icon"><Link to="/consulta" aria-label="Voltar à consulta"><ChevronLeft aria-hidden="true" /></Link></Button>
           <div>
             <h1 className="text-2xl font-bold">Plano alimentar · Carlos Mendes</h1>
-            <p className="text-sm text-muted-foreground">Pré-prova · v1 · Meta {fmt(META_KCAL)} kcal (Mifflin-St Jeor)</p>
+            <p className="text-sm text-muted-foreground">Pré-prova · v1 · Meta ilustrativa: {fmt(META_KCAL)} kcal</p>
           </div>
         </div>
-        <div className="flex gap-2.5">
+        <div className="flex flex-wrap gap-2.5">
           <Button variant="outline" onClick={()=>setNotice("Substituições clínicas serão implementadas no P6; use a edição demonstrativa abaixo.")}>Substituições</Button>
           <Button onClick={()=>setNotice("PDF clínico indisponível nesta fase. Nenhum documento foi gerado.")}><FileDown aria-hidden="true" />Gerar PDF</Button>
         </div>
@@ -48,7 +48,7 @@ export function Plano() {
           <AnimatePresence mode="wait">
             {!cheio ? (
               <motion.div key="vazio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.98 }}>
-                <Card className="items-center border border-dashed border-[#9CCBA8] p-9 text-center">
+                <Card className="items-center border border-dashed border-[#9CCBA8] p-4 text-center sm:p-9">
                   <ClipboardList className="size-9 text-primary" aria-hidden="true" />
                   <CardTitle className="text-xl">Como você quer começar?</CardTitle>
                   <p className="max-w-[520px] text-[15px] leading-relaxed text-muted-foreground">
@@ -105,7 +105,7 @@ export function Plano() {
                 <span className="font-semibold">{m}</span>
                 <span className="text-muted-foreground">Não disponível</span>
               </div>
-              <Progress className="mt-1.5" value={(m.atual / m.meta) * 100} indicatorClassName={m.cor} aria-label={m.nome} />
+              <p className="mt-1 text-xs text-muted-foreground">Composição nutricional não cadastrada neste exemplo.</p>
             </div>
           ))}
           <div className="border-t border-[#EEF3EE] pt-4 text-sm leading-relaxed text-[#3F5146]">

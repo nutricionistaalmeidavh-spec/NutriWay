@@ -12,10 +12,10 @@ try{
   assert.equal(await overflow(),false,'dashboard overflow '+width);
   await page.screenshot({path:output+'/dashboard-'+width+'.png',fullPage:true});
   await page.getByRole('link',{name:'Iniciar consulta'}).click();await page.getByRole('heading',{name:'Carlos Mendes'}).waitFor();
-  await page.getByText('Peso (kg)',{exact:true}).locator('input').fill('79');
+  await page.getByLabel('Peso (kg)',{exact:true}).fill('79');
   await page.getByRole('button',{name:'Próxima etapa'}).click();
   await page.getByRole('button',{name:'Etapa anterior'}).click();
-  assert.equal(await page.getByText('Peso (kg)',{exact:true}).locator('input').inputValue(),'79');
+  assert.equal(await page.getByLabel('Peso (kg)',{exact:true}).inputValue(),'79');
   assert.equal(await overflow(),false,'consulta overflow '+width);
   await page.screenshot({path:output+'/consulta-'+width+'.png',fullPage:true});
   await page.getByRole('link',{name:'Ir para o plano'}).click();

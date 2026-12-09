@@ -17,7 +17,7 @@ export async function createPatient(db:SqlPort,actor:Actor,input:{id:string;name
  const predicate="EXISTS (SELECT 1 FROM membros WHERE workspace_id=? AND nutricionista_id=? AND ativo=1 AND papel IN ('owner','professional'))";
  const a=[actor.workspaceId,actor.userId];
  await db.batch([
-  statement('INSERT INTO pacientes(id,workspace_id,nome) SELECT ?,?,? WHERE '+predicate,input.id,actor.workspaceId,name,...a),
+  statement('INSERT INTO pacientes(id,workspace_id,nome) SELECT ?,CASE WHEN '+predicate+' THEN ? ELSE NULL END,?',input.id,...a,actor.workspaceId,name),
   statement("INSERT INTO audit_log(id,workspace_id,nutricionista_id,acao,entidade,entidade_id) SELECT ?,?,?,'create','paciente',? WHERE "+predicate,input.operationId,actor.workspaceId,actor.userId,input.id,...a),
   statement("INSERT INTO sync_outbox(workspace_id,operacao_id,entidade,entidade_id,versao_base,tipo) SELECT ?,?,'paciente',?,0,'upsert' WHERE "+predicate,actor.workspaceId,input.operationId,input.id,...a)
  ]);

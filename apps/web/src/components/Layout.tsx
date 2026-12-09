@@ -46,7 +46,7 @@ export function Layout() {
               )
             }
           >
-            {({ isActive }) => (
+            {() => (
               <>
                 <Icon className="size-5" aria-hidden="true" />
                 <span className={cn('inline', collapsed && 'md:hidden')}>{label}</span>
