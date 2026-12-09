@@ -21,3 +21,12 @@ PR #1 integrou a estrutura inicial, schema D1 preliminar e três protótipos vis
 - [Revisão e critérios de UI](docs/UI-REVIEW.md)
 
 Os protótipos em docs/design são referência do canvas, não código de produção.
+
+## apps/web (início do P1)
+Telas Painel, Consulta e Plano com dados fictícios em React + Vite, shadcn/ui (Tailwind v4 + Radix), lucide-react e motion. Ainda falta cumprir o gate do P1 em docs/UI-REVIEW.md.
+
+```bash
+npm install
+npm run dev -w @nutriway/web
+```
+Novos componentes shadcn: `npx shadcn@latest add <nome>` em apps/web.

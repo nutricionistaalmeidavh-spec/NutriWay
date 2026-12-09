@@ -18,3 +18,8 @@ Fontes das telas: `docs/design/*.dc.html` (cópia do canvas, referência para o 
 ## Decisões
 - Menos métricas no painel; relatórios e gráficos vão para uma área própria.
 - Recordatório + preferências alimentam o plano (requisito do P0).
+
+## Implementação (apps/web)
+- shadcn/ui (estilo new-york) sobre Tailwind v4; tema em `apps/web/src/index.css` com as cores acima mapeadas para os tokens do shadcn (`primary`, `secondary`, `muted`…).
+- Componentes atuais: Button, Card, Badge, Input, Label, Progress, Avatar.
+- Ícones: lucide-react. Animações: motion.
