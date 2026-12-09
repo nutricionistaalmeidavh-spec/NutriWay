@@ -70,7 +70,7 @@ export function Consulta() {
               </span>
               <span className="flex flex-col">
                 <span className="text-sm font-semibold">{e.nome}</span>
-                <span className={cn('text-xs text-muted-foreground', ativa && 'text-primary', !ativa && e.pendente && 'text-[#B45309]')}>{rotulo}</span>
+                <span className={cn('text-xs text-muted-foreground', ativa && 'text-secondary-foreground', !ativa && e.pendente && 'text-[#B45309]')}>{rotulo}</span>
               </span>
             </button>
           );
