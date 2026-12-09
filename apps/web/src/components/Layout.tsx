@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { NavLink, Outlet } from 'react-router-dom';
 import { BookOpen, CalendarDays, House, Settings, Users, Utensils, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -14,7 +13,6 @@ const itens: { to: string; label: string; icon: LucideIcon }[] = [
 ];
 
 export function Layout() {
-  const { pathname } = useLocation();
   const [collapsed,setCollapsed] = useState(false);
   const [online,setOnline] = useState(navigator.onLine);
   useEffect(()=>{const update=()=>setOnline(navigator.onLine);window.addEventListener('online',update);window.addEventListener('offline',update);return()=>{window.removeEventListener('online',update);window.removeEventListener('offline',update);};},[]);
@@ -55,19 +53,12 @@ export function Layout() {
           </NavLink>
         ))}
       </nav>
-      <AnimatePresence mode="wait">
-        <motion.main
-          key={pathname}
+      <main
           className="flex min-w-0 flex-1 flex-col gap-[22px] p-4 md:px-9 md:py-7"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.2, ease: 'easeOut' }}
         >
           <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"><strong>Ambiente demonstrativo · não insira dados reais</strong><span>{online?"Conexão disponível":"Sem conexão"} · sem sincronização clínica</span></div>
           <Outlet />
-        </motion.main>
-      </AnimatePresence>
+      </main>
     </div>
   );
 }

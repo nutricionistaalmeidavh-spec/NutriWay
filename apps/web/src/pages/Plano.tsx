@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { ChevronLeft, ClipboardList, FileDown, Plus, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -29,7 +29,7 @@ export function Plano() {
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-4">
           <Button asChild variant="outline" size="icon"><Link to="/consulta" aria-label="Voltar à consulta"><ChevronLeft aria-hidden="true" /></Link></Button>
           <div>
             <h1 className="text-2xl font-bold">Plano alimentar · Carlos Mendes</h1>
@@ -45,9 +45,8 @@ export function Plano() {
       {notice && <p role="status" className="rounded-xl border bg-card p-3 text-sm">{notice}</p>}
       <div className="flex flex-wrap items-start gap-[22px]">
         <section className="flex min-w-0 flex-[3_1_560px] flex-col gap-3.5">
-          <AnimatePresence mode="wait">
             {!cheio ? (
-              <motion.div key="vazio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.98 }}>
+              <motion.div key="vazio" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                 <Card className="items-center border border-dashed border-[#9CCBA8] p-4 text-center sm:p-9">
                   <ClipboardList className="size-9 text-primary" aria-hidden="true" />
                   <CardTitle className="text-xl">Como você quer começar?</CardTitle>
@@ -62,7 +61,7 @@ export function Plano() {
                 </Card>
               </motion.div>
             ) : (
-              <motion.div key="cheio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-3.5">
+              <motion.div key="cheio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[14px] bg-secondary px-4 py-3 text-sm text-secondary-foreground">
                   <span>{origem} · dados fictícios, sem prescrição clínica.</span>
                   <Button variant="outline" size="sm" onClick={() => {if(window.confirm("Descartar este plano demonstrativo?"))setRefeicoes([]);}}><Undo2 aria-hidden="true" />Desfazer</Button>
@@ -90,7 +89,6 @@ export function Plano() {
                 ))}
               </motion.div>
             )}
-          </AnimatePresence>
         </section>
 
         <Card className="min-w-0 flex-[1_1_300px] gap-[18px] lg:sticky lg:top-4">

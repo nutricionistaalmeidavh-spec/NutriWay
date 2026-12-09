@@ -1,6 +1,7 @@
 name: NutriWay CI
 on:
   push:
+    branches: [main, p0-p1-consolidacao]
   pull_request:
 permissions:
   contents: read
@@ -15,6 +16,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Cache Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.56.1-${{ runner.os }}
       - name: Install isolated browser QA tool
         run: |
           npm install --prefix "$RUNNER_TEMP/nutriway-qa" --no-save --package-lock=false playwright@1.56.1

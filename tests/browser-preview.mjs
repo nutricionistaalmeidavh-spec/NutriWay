@@ -9,10 +9,12 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',msg=>{if(msg.type()==='error')errors.push(msg.text());});
   await page.goto('http://127.0.0.1:4173/#/');await page.getByText('Seu consultório, hoje').waitFor();
   const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
+  console.log('viewport',width);
   assert.equal(await overflow(),false,'dashboard overflow '+width);
   await page.screenshot({path:output+'/dashboard-'+width+'.png',fullPage:true});
   await page.getByRole('link',{name:'Iniciar consulta'}).click();await page.getByRole('heading',{name:'Carlos Mendes'}).waitFor();
-  await page.getByLabel('Peso (kg)',{exact:true}).fill('79');
+  const peso=page.getByLabel('Peso (kg)',{exact:true});
+  await peso.fill('79');
   await page.getByText('Rascunho em memória',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Próxima etapa'}).click();
   await page.getByRole('heading',{name:'Exames',exact:true}).waitFor();

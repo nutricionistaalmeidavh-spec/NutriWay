@@ -18,14 +18,14 @@ export function Consulta() {
   return (
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-4">
           <Button asChild variant="outline" size="icon"><Link to="/" aria-label="Voltar ao painel"><ChevronLeft aria-hidden="true" /></Link></Button>
           <div>
             <h1 className="text-2xl font-bold">Carlos Mendes</h1>
             <p className="text-sm text-muted-foreground">32 anos · Primeira consulta · Esportiva (corrida)</p>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-[13px] text-muted-foreground">{alterado ? "Rascunho em memória" : "Exemplo · sem salvamento"}</span>
           <Button asChild><Link to="/plano">Ir para o plano</Link></Button>
         </div>
@@ -63,7 +63,7 @@ export function Consulta() {
       </nav>
 
       <div className="flex flex-wrap items-start gap-[22px]">
-        <Card className="min-w-0 flex-[3_1_520px] gap-5 p-7">
+        <Card className="min-w-0 flex-[3_1_520px] gap-5 p-4 sm:p-7">
             <motion.div
               key={atual}
               initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }}
@@ -79,7 +79,7 @@ export function Consulta() {
                 {etapa.campos.map(([label], index) => (
                   <Label key={label} htmlFor={`consulta-${atual}-${index}`}>
                     {label}
-                    <Input id={`consulta-${atual}-${index}`} value={rascunho[atual][index]} inputMode={/\(kg\)|\(cm\)|\(mm\)|\(mg\/dL\)|\(ng\/mL\)|\(g\/dL\)|\(kcal\)|\(g\/kg\)/.test(label)? "decimal":"text"} onInput={e=>{const v=e.currentTarget.value;setAlterado(true);setRascunho(old=>old.map((row,i)=>i===atual?row.map((value,j)=>j===index?v:value):row));}} onChange={()=>{}} placeholder="Preencher" />
+                    <Input id={`consulta-${atual}-${index}`} value={rascunho[atual][index]} inputMode={/\(kg\)|\(cm\)|\(mm\)|\(mg\/dL\)|\(ng\/mL\)|\(g\/dL\)|\(kcal\)|\(g\/kg\)/.test(label)? "decimal":"text"} onChange={e=>{const v=e.currentTarget.value;setAlterado(true);setRascunho(old=>old.map((row,i)=>i===atual?row.map((value,j)=>j===index?v:value):row));}} placeholder="Preencher" />
                   </Label>
                 ))}
               </div>
