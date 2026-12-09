@@ -8,7 +8,7 @@
 
 ## Workers Builds (configuração de deploy)
 
-Na página do Worker, Settings > Builds > Connect, selecionar o repositório NutriWay e a branch main, sem previews. O registro de conexão do repositório foi criado pela API; o gatilho precisa ser ativado no dashboard com o token de build gerenciado da Cloudflare. Não copiar tokens para o repositório.
+Integração nativa Workers Builds criada pela API em 09/12/2026. Gatilho NutriWay — main, repositório NutriWay, branch main, sem previews. Utiliza uma credencial de build já cadastrada na mesma conta (compartilhada com PDV); não há segredo no repositório. Recomenda-se credencial exclusiva quando disponível. A primeira execução e o acionamento por push devem ser verificados no painel Builds.
 
 Root directory: /
 Build command: npm ci && npm run build -w @nutriway/web
