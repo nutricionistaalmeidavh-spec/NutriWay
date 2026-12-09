@@ -26,7 +26,8 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/nutriway-desktop" --no-save --package-lock=false electron@43.9.2 playwright@1.56.1
           echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/nutriway-desktop/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
-          node -e "console.log('ELECTRON_PATH='+require(process.argv[1]))" "$RUNNER_TEMP/nutriway-desktop/node_modules/electron" >> "$GITHUB_ENV"
+          node -e "console.log('ELECTRON_PATH='+require(process.argv[1]))" "$RUNNER_TEMP/nutriway-desktop/node_modules/electron" | tee "$RUNNER_TEMP/nutriway-electron-path.log"
+          grep '^ELECTRON_PATH=' "$RUNNER_TEMP/nutriway-electron-path.log" >> "$GITHUB_ENV"
       - name: Linux native smoke
         if: runner.os == 'Linux'
         run: xvfb-run -a node tests/desktop-e2e.mjs
