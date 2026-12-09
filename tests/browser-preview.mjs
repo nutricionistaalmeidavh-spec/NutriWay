@@ -10,7 +10,7 @@ try{
   await page.goto('http://127.0.0.1:4173/#/');await page.getByText('Seu consultório, hoje').waitFor();
   const overflow=()=>page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1);
   console.log('viewport',width);
-  async function audit(name){if(!process.env.AXE_PATH)return;await page.addScriptTag({path:process.env.AXE_PATH});const report=await page.evaluate(()=>window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));await writeFile(output+'/axe-'+name+'-'+width+'.json',JSON.stringify(report.violations,null,2));assert.deepEqual(report.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>n.target)})),[],name+' accessibility '+width);}
+  async function audit(name){if(!process.env.AXE_PATH)return;if(!await page.evaluate(()=>Boolean(window.axe)))await page.addScriptTag({path:process.env.AXE_PATH});await page.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})));});const report=await page.evaluate(()=>window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));await writeFile(output+'/axe-'+name+'-'+width+'.json',JSON.stringify(report.violations,null,2));assert.deepEqual(report.violations.map(v=>({id:v.id,impact:v.impact,targets:v.nodes.map(n=>({target:n.target,summary:n.failureSummary}))})),[],name+' accessibility '+width);}
 
   assert.equal(await overflow(),false,'dashboard overflow '+width);
   await page.screenshot({path:output+'/dashboard-'+width+'.png',fullPage:true});

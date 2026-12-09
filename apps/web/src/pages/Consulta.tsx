@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Check, ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardFooter, CardTitle } from '@/components/ui/card';
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { etapasConsulta } from '@/data/mock';
 
 export function Consulta() {
+  const reduced=useReducedMotion();
   const [atual, setAtual] = useState(2);
   const etapa = etapasConsulta[atual];
   const [rascunho,setRascunho]=useState(()=>etapasConsulta.map(e=>e.campos.map(([,valor])=>valor)));
@@ -80,7 +81,7 @@ export function Consulta() {
         <Card className="min-w-0 flex-[3_1_520px] gap-5 p-4 sm:p-7">
             <motion.div
               key={atual}
-              initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }}
+              initial={reduced ? false : { opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.18 }}
               className="flex flex-col gap-5"
             >
