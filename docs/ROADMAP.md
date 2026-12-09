@@ -2,6 +2,7 @@
 
 ## P0 — MVP (web, online)
 - Autenticação do nutricionista (conta, sessão, recuperação de senha)
+- [x] Telas do apps/web (Painel, Consulta guiada, Plano) com shadcn/ui — dados de exemplo
 - Painel do dia: agenda, próximo atendimento, planos a entregar
 - Pacientes: cadastro, busca, histórico de consultas
 - Consulta em fluxo guiado com etapas livres (ir e voltar)

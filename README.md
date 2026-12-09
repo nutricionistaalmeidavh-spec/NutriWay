@@ -32,4 +32,4 @@ Veja [docs/ROADMAP.md](docs/ROADMAP.md) e [docs/UI.md](docs/UI.md).
 npm install
 npm run dev -w @nutriway/web
 ```
-Bibliotecas de UI: [lucide-react](https://lucide.dev) (ícones) e [motion](https://motion.dev) (animações).
+UI: [shadcn/ui](https://ui.shadcn.com) (Tailwind v4 + Radix, componentes em `apps/web/src/components/ui`), [lucide-react](https://lucide.dev) (ícones) e [motion](https://motion.dev) (animações). Para novos componentes: `npx shadcn@latest add <nome>` dentro de `apps/web`.

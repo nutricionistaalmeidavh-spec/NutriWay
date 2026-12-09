@@ -2,7 +2,12 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, ChevronLeft } from 'lucide-react';
-import { etapasConsulta } from '../data/mock';
+import { Button } from '@/components/ui/button';
+import { Card, CardFooter, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
+import { etapasConsulta } from '@/data/mock';
 
 export function Consulta() {
   const [atual, setAtual] = useState(2);
@@ -10,76 +15,97 @@ export function Consulta() {
 
   return (
     <>
-      <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <Link to="/" className="btn" aria-label="Voltar ao painel" style={{ width: 44, padding: 0 }}><ChevronLeft size={18} aria-hidden="true" /></Link>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Button asChild variant="outline" size="icon"><Link to="/" aria-label="Voltar ao painel"><ChevronLeft aria-hidden="true" /></Link></Button>
           <div>
-            <h1 style={{ fontSize: 24 }}>Carlos Mendes</h1>
-            <p className="muted" style={{ fontSize: 14 }}>32 anos · Primeira consulta · Esportiva (corrida)</p>
+            <h1 className="text-2xl font-bold">Carlos Mendes</h1>
+            <p className="text-sm text-muted-foreground">32 anos · Primeira consulta · Esportiva (corrida)</p>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-          <span className="muted">Salvo automaticamente</span>
-          <Link to="/plano" className="btn primario">Ir para o plano</Link>
+        <div className="flex items-center gap-2.5">
+          <span className="text-[13px] text-muted-foreground">Salvo automaticamente</span>
+          <Button asChild><Link to="/plano">Ir para o plano</Link></Button>
         </div>
       </header>
 
-      <nav className="etapas" aria-label="Etapas da consulta">
+      <nav aria-label="Etapas da consulta" className="flex flex-wrap gap-2 rounded-[18px] bg-card p-2.5">
         {etapasConsulta.map((e, i) => {
           const ativa = i === atual;
-          const status = ativa ? 'Você está aqui' : e.completa ? 'Completo' : e.pendente ? 'Pendente' : 'Não iniciado';
+          const rotulo = ativa ? 'Você está aqui' : e.completa ? 'Completo' : e.pendente ? 'Pendente' : 'Não iniciado';
           return (
-            <button key={e.nome} type="button" onClick={() => setAtual(i)} aria-current={ativa ? 'step' : undefined}
-              className={`etapa${ativa ? ' ativa' : ''}${e.completa ? ' completa' : ''}`}>
-              <span className="bola">{e.completa ? <Check size={14} aria-hidden="true" /> : i + 1}</span>
-              <span style={{ display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: 14, fontWeight: 600, color: '#15241B' }}>{e.nome}</span>
-                <span style={{ fontSize: 12, color: ativa ? '#2F7D4F' : e.pendente ? '#B45309' : '#56685C' }}>{status}</span>
+            <button
+              key={e.nome}
+              type="button"
+              onClick={() => setAtual(i)}
+              aria-current={ativa ? 'step' : undefined}
+              className={cn(
+                'flex min-h-[52px] flex-[1_1_150px] items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-left transition-colors hover:bg-accent',
+                ativa && 'border-[#9CCBA8] bg-secondary hover:bg-secondary',
+              )}
+            >
+              <span className={cn(
+                'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#EEF1EE] text-[13px] font-bold text-[#3F5146]',
+                e.completa && 'bg-primary text-primary-foreground',
+                ativa && 'bg-card text-primary',
+              )}>
+                {e.completa ? <Check className="size-3.5" aria-hidden="true" /> : i + 1}
+              </span>
+              <span className="flex flex-col">
+                <span className="text-sm font-semibold">{e.nome}</span>
+                <span className={cn('text-xs text-muted-foreground', ativa && 'text-primary', !ativa && e.pendente && 'text-[#B45309]')}>{rotulo}</span>
               </span>
             </button>
           );
         })}
       </nav>
 
-      <div className="cols">
-        <section className="card col-3" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div className="flex flex-wrap items-start gap-[22px]">
+        <Card className="min-w-0 flex-[3_1_520px] gap-5 p-7">
           <AnimatePresence mode="wait">
-            <motion.div key={atual} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={{ duration: 0.18 }}
-              style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <motion.div
+              key={atual}
+              initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }}
+              transition={{ duration: 0.18 }}
+              className="flex flex-col gap-5"
+            >
               <div>
-                <p className="muted">Etapa {atual + 1} de {etapasConsulta.length}</p>
-                <h2 style={{ fontSize: 22, marginTop: 4 }}>{etapa.nome}</h2>
-                <p className="muted" style={{ fontSize: 14, marginTop: 6 }}>{etapa.dica}</p>
+                <p className="text-[13px] text-muted-foreground">Etapa {atual + 1} de {etapasConsulta.length}</p>
+                <CardTitle className="mt-1 text-[22px]">{etapa.nome}</CardTitle>
+                <p className="mt-1.5 text-sm text-muted-foreground">{etapa.dica}</p>
               </div>
-              <div className="campos">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {etapa.campos.map(([label, valor]) => (
-                  <label key={label} className="campo">
+                  <Label key={label}>
                     {label}
-                    <input type="text" defaultValue={valor} placeholder="Preencher" />
-                  </label>
+                    <Input defaultValue={valor} placeholder="Preencher" />
+                  </Label>
                 ))}
               </div>
             </motion.div>
           </AnimatePresence>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, paddingTop: 8, borderTop: '1px solid #EEF3EE' }}>
-            <button type="button" className="btn" disabled={atual === 0} onClick={() => setAtual(atual - 1)}>Etapa anterior</button>
-            <button type="button" className="btn primario" disabled={atual === etapasConsulta.length - 1} onClick={() => setAtual(atual + 1)}>Próxima etapa</button>
-          </div>
-        </section>
+          <CardFooter className="justify-between border-t border-[#EEF3EE] pt-4">
+            <Button variant="outline" disabled={atual === 0} onClick={() => setAtual(atual - 1)}>Etapa anterior</Button>
+            <Button disabled={atual === etapasConsulta.length - 1} onClick={() => setAtual(atual + 1)}>Próxima etapa</Button>
+          </CardFooter>
+        </Card>
 
-        <aside className="col-2" style={{ flexBasis: 280 }}>
-          <div className="card">
-            <h3 style={{ fontSize: 16, marginBottom: 12 }}>Resumo do paciente</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
+        <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-4">
+          <Card className="gap-3">
+            <CardTitle className="text-base">Resumo do paciente</CardTitle>
+            <div className="grid grid-cols-2 gap-3">
               {[['Peso', '78,4 kg'], ['% Gordura', '17,8%'], ['GET', '2.850 kcal'], ['Objetivo', 'Performance']].map(([k, v]) => (
-                <div key={k}><p className="muted">{k}</p><p style={{ fontSize: 18, fontWeight: 700, marginTop: 2 }}>{v}</p></div>
+                <div key={k}>
+                  <p className="text-[13px] text-muted-foreground">{k}</p>
+                  <p className="mt-0.5 text-lg font-bold">{v}</p>
+                </div>
               ))}
             </div>
-          </div>
-          <div className="card" style={{ background: '#FFF8EB' }}>
-            <h3 style={{ fontSize: 16, marginBottom: 8, color: '#7A4A06' }}>Pendências</h3>
-            <p style={{ fontSize: 14, lineHeight: 1.5, color: '#6B4A12' }}>Exames bioquímicos sem preencher. Você pode seguir e voltar a esta etapa quando quiser.</p>
-          </div>
+          </Card>
+          <Card className="gap-2 bg-[#FFF8EB]">
+            <CardTitle className="text-base text-[#7A4A06]">Pendências</CardTitle>
+            <p className="text-sm leading-relaxed text-[#6B4A12]">Exames bioquímicos sem preencher. Você pode seguir e voltar a esta etapa quando quiser.</p>
+          </Card>
         </aside>
       </div>
     </>

@@ -1,26 +1,32 @@
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { CalendarDays, Clock, Heart, Play, Plus, TrendingDown, Utensils } from 'lucide-react';
-import { agendaHoje, planosPendentes, type StatusConsulta } from '../data/mock';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge, badgeVariants } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
+import { agendaHoje, planosPendentes, type StatusConsulta } from '@/data/mock';
+import type { VariantProps } from 'class-variance-authority';
 
-const statusVisual: Record<StatusConsulta, { label: string; bg: string; fg: string }> = {
-  feita: { label: 'Concluída', bg: '#EEF1EE', fg: '#56685C' },
-  proxima: { label: 'Próxima', bg: '#2F7D4F', fg: '#FFFFFF' },
-  confirmada: { label: 'Confirmada', bg: '#E4F2E8', fg: '#1F5C38' },
-  pendente: { label: 'A confirmar', bg: '#FFF1DC', fg: '#8A4B06' },
+const status: Record<StatusConsulta, { label: string; variant: VariantProps<typeof badgeVariants>['variant'] }> = {
+  feita: { label: 'Concluída', variant: 'muted' },
+  proxima: { label: 'Próxima', variant: 'default' },
+  confirmada: { label: 'Confirmada', variant: 'secondary' },
+  pendente: { label: 'A confirmar', variant: 'warning' },
 };
 
-const avatares = [['#DCEBFF', '#1E4E8C'], ['#FDE7C8', '#9A5B0B'], ['#F6DDE8', '#8C2453'], ['#E4F2E8', '#1F5C38'], ['#E9E3FA', '#4B3191'], ['#DDF1F3', '#165A62']];
+const avatares = [
+  'bg-[#DCEBFF] text-[#1E4E8C]', 'bg-[#FDE7C8] text-[#9A5B0B]', 'bg-[#F6DDE8] text-[#8C2453]',
+  'bg-[#E4F2E8] text-[#1F5C38]', 'bg-[#E9E3FA] text-[#4B3191]', 'bg-[#DDF1F3] text-[#165A62]',
+];
 const iniciais = (nome: string) => nome.split(' ').map((p) => p[0]).slice(0, 2).join('');
-
-const lista = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } };
-const itemAnim = { hidden: { opacity: 0, x: -6 }, show: { opacity: 1, x: 0 } };
 
 function Anel({ progresso }: { progresso: number }) {
   const C = 2 * Math.PI * 16;
   const cor = progresso >= 0.85 ? '#2F7D4F' : progresso >= 0.5 ? '#4CAF6E' : '#E8A33D';
   return (
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" className="shrink-0">
       <circle cx="20" cy="20" r="16" fill="none" stroke="#E1E9E2" strokeWidth="5" />
       <motion.circle
         cx="20" cy="20" r="16" fill="none" stroke={cor} strokeWidth="5" strokeLinecap="round"
@@ -36,89 +42,92 @@ export function Painel() {
   const hoje = planosPendentes.filter((p) => p.urgente).length;
   return (
     <>
-      <section className="hero">
-        <div className="hero-texto">
-          <p style={{ fontSize: 13, color: '#2E4A36' }}>Quarta, 9 de dezembro</p>
-          <h1>Bom dia, [NOME]</h1>
-          <p style={{ fontSize: 15, color: '#22382A' }}>{agendaHoje.length} consultas hoje e {hoje} planos para entregar.</p>
+      <section className="flex min-h-[180px] flex-wrap overflow-hidden rounded-[20px] bg-salvia">
+        <div className="flex flex-col justify-center gap-1 px-7 py-5">
+          <p className="text-[13px] text-[#2E4A36]">Quarta, 9 de dezembro</p>
+          <h1 className="text-[26px] font-extrabold tracking-tight">Bom dia, [NOME]</h1>
+          <p className="text-[15px] text-[#22382A]">{agendaHoje.length} consultas hoje e {hoje} planos para entregar.</p>
         </div>
-        <div className="hero-img">
-          <img src="/hero-bowl.jpg" alt="Tigela com iogurte, kiwi, morango, mirtilo e granola" />
+        <div className="flex flex-[1_1_200px] justify-center md:justify-end">
+          <img
+            src="/hero-bowl.jpg"
+            alt="Tigela com iogurte, kiwi, morango, mirtilo e granola"
+            className="h-[150px] w-full object-cover md:h-[180px] md:w-[191px] md:[mask-image:linear-gradient(to_right,transparent,#000_22%)]"
+          />
         </div>
       </section>
 
-      <div className="cols">
-        <section className="card col-3">
-          <div className="card-titulo">
-            <h2>Agenda de hoje</h2>
-            <Link to="/agenda" style={{ fontSize: 14, fontWeight: 600 }}>Semana inteira</Link>
-          </div>
-          <motion.div variants={lista} initial="hidden" animate="show">
-            {agendaHoje.map((c, i) => {
-              const s = statusVisual[c.status];
-              return (
-                <motion.div key={c.hora} variants={itemAnim} className={`linha-agenda ${c.status === 'proxima' ? 'proxima' : ''} ${c.status === 'feita' ? 'feita' : ''}`}>
-                  <span style={{ fontWeight: 700, fontSize: 14, width: 46, color: '#56685C' }}>{c.hora}</span>
-                  <div className="avatar" style={{ background: avatares[i % 6][0], color: avatares[i % 6][1] }}>{iniciais(c.paciente)}</div>
-                  <div style={{ flex: '1 1 140px', minWidth: 0 }}>
-                    <p style={{ fontWeight: 600, fontSize: 15 }}>{c.paciente}</p>
-                    <p className="muted">{c.tipo}</p>
-                  </div>
-                  <span className="tag" style={{ background: s.bg, color: s.fg }}>{s.label}</span>
-                </motion.div>
-              );
-            })}
-          </motion.div>
-        </section>
+      <div className="flex flex-wrap items-start gap-[22px]">
+        <Card className="min-w-0 flex-[3_1_480px] gap-3">
+          <CardHeader>
+            <CardTitle>Agenda de hoje</CardTitle>
+            <Button asChild variant="link" size="sm"><Link to="/agenda">Semana inteira</Link></Button>
+          </CardHeader>
+          <motion.ul className="flex flex-col" initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.05 } } }}>
+            {agendaHoje.map((c, i) => (
+              <motion.li
+                key={c.hora}
+                variants={{ hidden: { opacity: 0, x: -6 }, show: { opacity: 1, x: 0 } }}
+                className={cn('flex flex-wrap items-center gap-3 rounded-[14px] px-2.5 py-3', c.status === 'proxima' && 'bg-accent', c.status === 'feita' && 'opacity-60')}
+              >
+                <span className="w-[46px] text-sm font-bold text-muted-foreground">{c.hora}</span>
+                <Avatar><AvatarFallback className={avatares[i % 6]}>{iniciais(c.paciente)}</AvatarFallback></Avatar>
+                <div className="min-w-0 flex-[1_1_140px]">
+                  <p className="text-[15px] font-semibold">{c.paciente}</p>
+                  <p className="text-[13px] text-muted-foreground">{c.tipo}</p>
+                </div>
+                <Badge variant={status[c.status].variant}>{status[c.status].label}</Badge>
+              </motion.li>
+            ))}
+          </motion.ul>
+        </Card>
 
-        <div className="col-2">
-          <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#2F7D4F', fontSize: 13, fontWeight: 700 }}>
-              <Clock size={18} aria-hidden="true" /> Próximo atendimento · em 25 min
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-              <div className="avatar" style={{ width: 52, height: 52, borderRadius: 16, fontSize: 18, background: '#FDE7C8', color: '#9A5B0B' }}>LP</div>
+        <div className="flex min-w-0 flex-[2_1_330px] flex-col gap-[22px]">
+          <Card>
+            <p className="flex items-center gap-2 text-[13px] font-bold text-primary"><Clock className="size-[18px]" aria-hidden="true" />Próximo atendimento · em 25 min</p>
+            <div className="flex items-center gap-3.5">
+              <Avatar className="size-[52px] rounded-2xl"><AvatarFallback className="bg-[#FDE7C8] text-lg text-[#9A5B0B]">LP</AvatarFallback></Avatar>
               <div>
-                <p style={{ fontSize: 18, fontWeight: 700 }}>Luana Prado</p>
-                <p className="muted">28 anos · 4ª consulta</p>
+                <p className="text-lg font-bold">Luana Prado</p>
+                <p className="text-[13px] text-muted-foreground">28 anos · 4ª consulta</p>
               </div>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              <span className="chip" style={{ background: '#F2F6F1', color: '#3F5146' }}><CalendarDays size={15} aria-hidden="true" />11:00 · Presencial</span>
-              <span className="chip" style={{ background: '#F6DDE8', color: '#8C2453' }}><Heart size={15} aria-hidden="true" />Gestante · 24 sem</span>
-              <span className="chip" style={{ background: '#E4F2E8', color: '#1F5C38' }}><TrendingDown size={15} aria-hidden="true" />-1,2 kg no último mês</span>
+            <div className="flex flex-wrap gap-2">
+              <Badge variant="muted" className="bg-[#F2F6F1] text-[13px] font-semibold text-[#3F5146]"><CalendarDays aria-hidden="true" />11:00 · Presencial</Badge>
+              <Badge variant="rose" className="text-[13px] font-semibold"><Heart aria-hidden="true" />Gestante · 24 sem</Badge>
+              <Badge variant="secondary" className="text-[13px] font-semibold"><TrendingDown aria-hidden="true" />-1,2 kg no último mês</Badge>
             </div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <Link to="/consulta" className="btn primario" style={{ flex: 1 }}><Play size={16} fill="currentColor" aria-hidden="true" />Iniciar consulta</Link>
-              <Link to="/consulta" className="btn">Prontuário</Link>
+            <div className="flex gap-2.5">
+              <Button asChild className="flex-1"><Link to="/consulta"><Play className="size-4 fill-current" aria-hidden="true" />Iniciar consulta</Link></Button>
+              <Button asChild variant="outline"><Link to="/consulta">Prontuário</Link></Button>
             </div>
-          </section>
+          </Card>
 
-          <section className="card">
-            <div className="card-titulo">
-              <h2>Planos a entregar</h2>
-              <span className="tag" style={{ background: '#FFE9D6', color: '#A3480C' }}>{hoje} hoje</span>
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <Card className="gap-3">
+            <CardHeader>
+              <CardTitle>Planos a entregar</CardTitle>
+              <Badge variant="warning" className="bg-[#FFE9D6] text-[#A3480C]">{hoje} hoje</Badge>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2.5">
               {planosPendentes.map((p) => (
-                <Link key={p.paciente} to="/plano" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '12px 14px', borderRadius: 14, background: '#F6F9F5', color: '#15241B' }}>
+                <Link key={p.paciente} to="/plano" className="flex items-center gap-3.5 rounded-[14px] bg-muted px-3.5 py-3 transition-colors hover:bg-accent">
                   <Anel progresso={p.progresso} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <p style={{ fontWeight: 600, fontSize: 15 }}>{p.paciente}</p>
-                    <p className="muted">{p.etapa}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[15px] font-semibold">{p.paciente}</p>
+                    <p className="text-[13px] text-muted-foreground">{p.etapa}</p>
                   </div>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: p.urgente ? '#D9661B' : '#56685C' }}>{p.prazo}</span>
+                  <span className={cn('text-[13px] font-bold', p.urgente ? 'text-warning' : 'text-muted-foreground')}>{p.prazo}</span>
                 </Link>
               ))}
-            </div>
-          </section>
+            </CardContent>
+          </Card>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
-            <Link to="/consulta" style={{ borderRadius: 18, padding: 18, background: '#E4F2E8', color: '#1F5C38', fontWeight: 700, fontSize: 15, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <Plus size={24} aria-hidden="true" />Nova consulta
+          <div className="grid grid-cols-2 gap-3">
+            <Link to="/consulta" className="flex flex-col gap-2.5 rounded-[18px] bg-secondary p-[18px] text-[15px] font-bold text-secondary-foreground transition-transform hover:-translate-y-0.5">
+              <Plus className="size-6" aria-hidden="true" />Nova consulta
             </Link>
-            <Link to="/plano" style={{ borderRadius: 18, padding: 18, background: '#FFF1DC', color: '#8A4B06', fontWeight: 700, fontSize: 15, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <Utensils size={24} aria-hidden="true" />Novo plano
+            <Link to="/plano" className="flex flex-col gap-2.5 rounded-[18px] bg-[#FFF1DC] p-[18px] text-[15px] font-bold text-[#8A4B06] transition-transform hover:-translate-y-0.5">
+              <Utensils className="size-6" aria-hidden="true" />Novo plano
             </Link>
           </div>
         </div>

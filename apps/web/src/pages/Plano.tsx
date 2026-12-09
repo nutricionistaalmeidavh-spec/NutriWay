@@ -2,7 +2,10 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronLeft, ClipboardList, FileDown, Plus, Undo2 } from 'lucide-react';
-import { META_KCAL, refeicoesDoRecordatorio, type Refeicao } from '../data/mock';
+import { Button } from '@/components/ui/button';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
+import { META_KCAL, refeicoesDoRecordatorio, type Refeicao } from '@/data/mock';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR');
 const kcalRefeicao = (r: Refeicao) => r.itens.reduce((s, i) => s + i.kcal, 0);
@@ -13,65 +16,69 @@ export function Plano() {
   const cheio = refeicoes.length > 0;
 
   const macros = [
-    { nome: 'Proteína', atual: cheio ? 142 : 0, meta: 141, cor: '#2F7D4F' },
-    { nome: 'Carboidrato', atual: cheio ? 262 : 0, meta: 390, cor: '#C2410C' },
-    { nome: 'Gordura', atual: cheio ? 68 : 0, meta: 80, cor: '#1D4ED8' },
+    { nome: 'Proteína', atual: cheio ? 142 : 0, meta: 141, cor: 'bg-primary' },
+    { nome: 'Carboidrato', atual: cheio ? 262 : 0, meta: 390, cor: 'bg-[#C2410C]' },
+    { nome: 'Gordura', atual: cheio ? 68 : 0, meta: 80, cor: 'bg-[#1D4ED8]' },
   ];
 
   return (
     <>
-      <header style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <Link to="/consulta" className="btn" aria-label="Voltar à consulta" style={{ width: 44, padding: 0 }}><ChevronLeft size={18} aria-hidden="true" /></Link>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <Button asChild variant="outline" size="icon"><Link to="/consulta" aria-label="Voltar à consulta"><ChevronLeft aria-hidden="true" /></Link></Button>
           <div>
-            <h1 style={{ fontSize: 24 }}>Plano alimentar · Carlos Mendes</h1>
-            <p className="muted" style={{ fontSize: 14 }}>Pré-prova · v1 · Meta {fmt(META_KCAL)} kcal (Mifflin-St Jeor)</p>
+            <h1 className="text-2xl font-bold">Plano alimentar · Carlos Mendes</h1>
+            <p className="text-sm text-muted-foreground">Pré-prova · v1 · Meta {fmt(META_KCAL)} kcal (Mifflin-St Jeor)</p>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 10 }}>
-          <button type="button" className="btn">Substituições</button>
-          <button type="button" className="btn primario"><FileDown size={18} aria-hidden="true" />Gerar PDF</button>
+        <div className="flex gap-2.5">
+          <Button variant="outline">Substituições</Button>
+          <Button><FileDown aria-hidden="true" />Gerar PDF</Button>
         </div>
       </header>
 
-      <div className="cols">
-        <section className="col-3" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="flex flex-wrap items-start gap-[22px]">
+        <section className="flex min-w-0 flex-[3_1_560px] flex-col gap-3.5">
           <AnimatePresence mode="wait">
             {!cheio ? (
-              <motion.div key="vazio" className="card" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.98 }}
-                style={{ border: '1px dashed #9CCBA8', padding: 36, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, textAlign: 'center' }}>
-                <ClipboardList size={36} color="#2F7D4F" aria-hidden="true" />
-                <h2 style={{ fontSize: 20 }}>Como você quer começar?</h2>
-                <p style={{ fontSize: 15, color: '#56685C', maxWidth: 520, lineHeight: 1.5 }}>
-                  Use o recordatório e as preferências da anamnese como base: as refeições vêm prontas, os alimentos recusados ficam de fora e você só ajusta as quantidades.
-                </p>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
-                  <button type="button" className="btn primario" onClick={() => setRefeicoes(refeicoesDoRecordatorio)}>Começar do recordatório</button>
-                  <button type="button" className="btn">Usar um modelo</button>
-                  <button type="button" className="btn">Plano em branco</button>
-                </div>
+              <motion.div key="vazio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, scale: 0.98 }}>
+                <Card className="items-center border border-dashed border-[#9CCBA8] p-9 text-center">
+                  <ClipboardList className="size-9 text-primary" aria-hidden="true" />
+                  <CardTitle className="text-xl">Como você quer começar?</CardTitle>
+                  <p className="max-w-[520px] text-[15px] leading-relaxed text-muted-foreground">
+                    Use o recordatório e as preferências da anamnese como base: as refeições vêm prontas, os alimentos recusados ficam de fora e você só ajusta as quantidades.
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-2.5">
+                    <Button size="lg" onClick={() => setRefeicoes(refeicoesDoRecordatorio)}>Começar do recordatório</Button>
+                    <Button size="lg" variant="outline">Usar um modelo</Button>
+                    <Button size="lg" variant="outline">Plano em branco</Button>
+                  </div>
+                </Card>
               </motion.div>
             ) : (
-              <motion.div key="cheio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', justifyContent: 'space-between', background: '#E4F2E8', borderRadius: 14, padding: '12px 16px', fontSize: 14, color: '#1F5C38' }}>
+              <motion.div key="cheio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex flex-col gap-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[14px] bg-secondary px-4 py-3 text-sm text-secondary-foreground">
                   <span>Montado a partir do recordatório. Peixe e fígado removidos (preferência do paciente).</span>
-                  <button type="button" className="btn" style={{ minHeight: 36, fontSize: 13 }} onClick={() => setRefeicoes([])}><Undo2 size={14} aria-hidden="true" />Desfazer</button>
+                  <Button variant="outline" size="sm" onClick={() => setRefeicoes([])}><Undo2 aria-hidden="true" />Desfazer</Button>
                 </div>
                 {refeicoes.map((r, idx) => (
-                  <motion.div key={r.nome} className="card" style={{ padding: '18px 20px' }}
-                    initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.06 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 10 }}>
-                      <h3 style={{ fontSize: 16 }}>{r.nome} <span style={{ fontWeight: 400, color: '#56685C', fontSize: 14 }}>· {r.hora}</span></h3>
-                      <span style={{ fontSize: 14, fontWeight: 600 }}>{fmt(kcalRefeicao(r))} kcal</span>
-                    </div>
-                    {r.itens.map((i) => (
-                      <div key={i.alimento} className="item">
-                        <span style={{ flex: 1, minWidth: 0 }}>{i.alimento}</span>
-                        <span style={{ color: '#56685C', width: 150 }}>{i.medida}</span>
-                        <span style={{ width: 60, textAlign: 'right', fontWeight: 600 }}>{i.kcal}</span>
-                      </div>
-                    ))}
-                    <button type="button" className="btn" style={{ marginTop: 8, borderStyle: 'dashed', color: '#2F7D4F', fontSize: 14 }}><Plus size={16} aria-hidden="true" />Adicionar alimento</button>
+                  <motion.div key={r.nome} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.06 }}>
+                    <Card className="gap-2 rounded-[18px] px-5 py-[18px]">
+                      <CardHeader className="items-baseline">
+                        <CardTitle className="text-base">{r.nome} <span className="text-sm font-normal text-muted-foreground">· {r.hora}</span></CardTitle>
+                        <span className="text-sm font-semibold">{fmt(kcalRefeicao(r))} kcal</span>
+                      </CardHeader>
+                      <ul>
+                        {r.itens.map((i) => (
+                          <li key={i.alimento} className="flex items-center gap-3 border-t border-[#F0F4F2] py-2.5 text-sm">
+                            <span className="min-w-0 flex-1">{i.alimento}</span>
+                            <span className="w-[150px] text-muted-foreground">{i.medida}</span>
+                            <span className="w-[60px] text-right font-semibold">{i.kcal}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <Button variant="outline" size="sm" className="self-start border-dashed text-primary"><Plus aria-hidden="true" />Adicionar alimento</Button>
+                    </Card>
                   </motion.div>
                 ))}
               </motion.div>
@@ -79,30 +86,26 @@ export function Plano() {
           </AnimatePresence>
         </section>
 
-        <aside className="card col-2" style={{ flexBasis: 300, gap: 18 }}>
+        <Card className="min-w-0 flex-[1_1_300px] gap-[18px]">
           <div>
-            <p className="muted">Total do dia</p>
-            <p style={{ fontSize: 32, fontWeight: 700, marginTop: 4 }}>{fmt(total)} <span style={{ fontSize: 16, fontWeight: 500, color: '#56685C' }}>/ {fmt(META_KCAL)} kcal</span></p>
-            <div className="barra" style={{ height: 8, marginTop: 10 }}>
-              <motion.div animate={{ width: `${Math.min(100, (total / META_KCAL) * 100)}%` }} style={{ background: '#2F7D4F' }} />
-            </div>
+            <p className="text-[13px] text-muted-foreground">Total do dia</p>
+            <p className="mt-1 text-[32px] font-bold">{fmt(total)} <span className="text-base font-medium text-muted-foreground">/ {fmt(META_KCAL)} kcal</span></p>
+            <Progress className="mt-2.5 h-2" value={(total / META_KCAL) * 100} aria-label="Calorias do dia" />
           </div>
           {macros.map((m) => (
             <div key={m.nome}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14 }}>
-                <span style={{ fontWeight: 600 }}>{m.nome}</span>
-                <span style={{ color: '#56685C' }}>{m.atual} g / {m.meta} g</span>
+              <div className="flex justify-between text-sm">
+                <span className="font-semibold">{m.nome}</span>
+                <span className="text-muted-foreground">{m.atual} g / {m.meta} g</span>
               </div>
-              <div className="barra" style={{ marginTop: 6 }}>
-                <motion.div animate={{ width: `${Math.min(100, (m.atual / m.meta) * 100)}%` }} style={{ background: m.cor }} />
-              </div>
+              <Progress className="mt-1.5" value={(m.atual / m.meta) * 100} indicatorClassName={m.cor} aria-label={m.nome} />
             </div>
           ))}
-          <div style={{ borderTop: '1px solid #EEF3EE', paddingTop: 16, fontSize: 14, lineHeight: 1.5, color: '#3F5146' }}>
-            <p style={{ fontWeight: 600, color: '#15241B', marginBottom: 6 }}>Atenção</p>
+          <div className="border-t border-[#EEF3EE] pt-4 text-sm leading-relaxed text-[#3F5146]">
+            <p className="mb-1.5 font-semibold text-foreground">Atenção</p>
             <p>{cheio ? `Faltam cerca de ${fmt(META_KCAL - total)} kcal, a maior parte em carboidrato. Sugestão: uma ceia e reforço no pós-treino.` : 'Comece o plano para ver o balanço do dia.'}</p>
           </div>
-        </aside>
+        </Card>
       </div>
     </>
   );

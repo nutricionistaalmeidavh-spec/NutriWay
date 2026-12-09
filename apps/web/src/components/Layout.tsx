@@ -1,6 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, CalendarDays, House, Settings, Users, Utensils, type LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const itens: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/', label: 'Hoje', icon: House },
@@ -14,26 +15,43 @@ const itens: { to: string; label: string; icon: LucideIcon }[] = [
 export function Layout() {
   const { pathname } = useLocation();
   return (
-    <div className="app">
-      <nav className="side" aria-label="Menu principal">
-        <div className="logo">
+    <div className="flex min-h-screen flex-col md:flex-row">
+      <nav
+        aria-label="Menu principal"
+        className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar px-3 py-2.5 md:w-[236px] md:flex-col md:items-stretch md:border-r md:border-b-0 md:px-4 md:py-6"
+      >
+        <div className="flex items-center gap-2.5 px-1 text-[21px] font-extrabold tracking-tight md:px-2.5 md:pb-6">
           <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
             <path d="M16 29c0-9 4-17 13-22-1 11-6 19-13 22z" fill="#4CAF6E" />
             <path d="M16 29C16 21 12 14 4 10c0 10 5 17 12 19z" fill="#2F7D4F" />
           </svg>
-          Nutri<span>Way</span>
+          <span>Nutri<span className="text-primary">Way</span></span>
         </div>
         {itens.map(({ to, label, icon: Icon }) => (
-          <NavLink key={to} to={to} end className={({ isActive }) => `nav${isActive ? ' ativo' : ''}`}>
-            <Icon size={20} aria-hidden="true" />
-            <span className="rotulo">{label}</span>
+          <NavLink
+            key={to}
+            to={to}
+            end
+            className={({ isActive }) =>
+              cn(
+                'group flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-[15px] text-[#3F5146] transition-colors hover:bg-accent md:px-3.5 md:py-3',
+                isActive && 'bg-primary font-semibold text-primary-foreground hover:bg-primary',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <Icon className="size-5" aria-hidden="true" />
+                <span className={cn('md:inline', !isActive && 'hidden')}>{label}</span>
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
       <AnimatePresence mode="wait">
         <motion.main
           key={pathname}
-          className="main"
+          className="flex min-w-0 flex-1 flex-col gap-[22px] p-4 md:px-9 md:py-7"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -8 }}
