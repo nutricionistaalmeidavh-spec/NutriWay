@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { ChevronLeft, ClipboardList, FileDown, Plus, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
@@ -12,6 +12,7 @@ const fmt = (n: number) => n.toLocaleString('pt-BR');
 const kcalRefeicao = (r: Refeicao) => r.itens.reduce((s, i) => s + itemEnergy(i), 0);
 
 export function Plano() {
+  const reduced=useReducedMotion();
   const [refeicoes, setRefeicoes] = useState<Refeicao[]>([]);
   const total = refeicoes.reduce((s, r) => s + kcalRefeicao(r), 0);
   const cheio = refeicoes.length > 0;
@@ -46,7 +47,7 @@ export function Plano() {
       <div className="flex flex-wrap items-start gap-[22px]">
         <section className="flex min-w-0 flex-[3_1_560px] flex-col gap-3.5">
             {!cheio ? (
-              <motion.div key="vazio" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+              <motion.div key="vazio" initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }}>
                 <Card className="items-center border border-dashed border-[#9CCBA8] p-4 text-center sm:p-9">
                   <ClipboardList className="size-9 text-primary" aria-hidden="true" />
                   <CardTitle className="text-xl">Como você quer começar?</CardTitle>
@@ -61,13 +62,13 @@ export function Plano() {
                 </Card>
               </motion.div>
             ) : (
-              <motion.div key="cheio" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-3.5">
+              <motion.div key="cheio" initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[14px] bg-secondary px-4 py-3 text-sm text-secondary-foreground">
                   <span>{origem} · dados fictícios, sem prescrição clínica.</span>
                   <Button variant="outline" size="sm" onClick={() => {if(window.confirm("Descartar este plano demonstrativo?"))setRefeicoes([]);}}><Undo2 aria-hidden="true" />Desfazer</Button>
                 </div>
                 {refeicoes.map((r, idx) => (
-                  <motion.div key={r.nome} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.06 }}>
+                  <motion.div key={r.nome} initial={reduced ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.06 }}>
                     <Card className="gap-2 rounded-[18px] px-5 py-[18px]">
                       <CardHeader className="items-baseline">
                         <CardTitle className="text-base">{r.nome} <span className="text-sm font-normal text-muted-foreground">· {r.hora}</span></CardTitle>
