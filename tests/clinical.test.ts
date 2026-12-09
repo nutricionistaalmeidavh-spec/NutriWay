@@ -1,5 +1,5 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {openSqlite} from '../apps/desktop/src/sqlite.ts';import {clinicalApi} from '../apps/api/src/clinical.ts';
-const schema=['0001_init.sql','0002_clinical.sql'].map(p=>readFileSync(new URL('../apps/api/migrations/'+p,import.meta.url),'utf8')).join('\n');
+const schema=['0001_init.sql','0002_clinical.sql','0003_finalization.sql'].map(p=>readFileSync(new URL('../apps/api/migrations/'+p,import.meta.url),'utf8')).join('\n');
 test('account, isolated patients, consultation draft, version conflict, assessment, completion and revocation',async()=>{
  const db=openSqlite(':memory:',schema);
  const call=async(path:string,method='GET',body?:unknown,cookie='')=>{const response=await clinicalApi(new Request('https://example.invalid/api'+path,{method,headers:{origin:'https://example.invalid',cookie,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}),db);return {status:response.status,data:await response.json() as any,cookie:response.headers.get('set-cookie')?.split(';')[0]??''};};
