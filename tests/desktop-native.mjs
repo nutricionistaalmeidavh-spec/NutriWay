@@ -30,5 +30,18 @@ try{
   await until(()=>exec("document.querySelector('#consulta-2-0')?.value==='79'").catch(()=>false),'restored form');
   assert.equal(await weight(),'79');mkdirSync('artifacts/desktop',{recursive:true});writeFileSync(resolve('artifacts/desktop/desktop-consulta.png'),(await win.webContents.capturePage()).toPNG());
  }else assert.equal(await weight(),'79');
+ const clinic=(path,method='GET',data)=>exec('window.nutriwayDesktop.clinicRequest('+JSON.stringify(path)+','+JSON.stringify(method)+','+JSON.stringify(data??null)+')');
+ if(phase==='save'){
+  const reg=await clinic('/register','POST',{name:'Profissional fictício',email:'offline@example.invalid',password:'senha fictícia longa 2026'});assert.equal(reg.status,201);const w=reg.data.workspaceId;
+  const patient=await clinic('/w/'+w+'/patients','POST',{name:'Paciente offline',sex:'F'});assert.equal(patient.status,201);
+  const visit=await clinic('/w/'+w+'/consultations','POST',{patientId:patient.data.id,date:'2026-12-09T09:00'});assert.equal(visit.status,201);
+  const evaluation=await clinic('/w/'+w+'/consultations/'+visit.data.id+'/assessments','POST',{weight:65,height:165,age:35,sex:'F',formula:'mifflin',activity:1.4,protocol:'none',eligible:true});assert.equal(evaluation.status,201);assert.equal(evaluation.data.results.resting,1345.25);
+ }else{
+  assert.equal((await clinic('/workspaces')).status,401);
+  assert.equal((await clinic('/login','POST',{email:'offline@example.invalid',password:'senha fictícia longa 2026'})).status,200);
+  const ws=await clinic('/workspaces');assert.equal(ws.data.items.length,1);
+  const w=ws.data.items[0].id,patients=await clinic('/w/'+w+'/patients');assert.equal(patients.data.items[0].nome,'Paciente offline');
+  const records=await clinic('/w/'+w+'/evolution/'+patients.data.items[0].id);assert.equal(records.data.items.length,1);
+ }
  log('Native desktop phase passed: '+phase);app.exit(0);
 }catch(error){log(String(error.stack||error));app.exit(1);}

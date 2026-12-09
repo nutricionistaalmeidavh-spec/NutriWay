@@ -1,6 +1,6 @@
 # NutriWay — roadmap consolidado P0–P16
 
-Status: planejamento; nenhuma fase abaixo é considerada implementada pela existência de mockups ou schema inicial. Base: PR #1, protótipos em docs/design e curadoria de projetos abertos. NutriWay é produto independente: banco novo, sem importador, migração ou compatibilidade com NutriDesk.
+Status: P0/P1 integrados (#3/#4), CI web, axe e Electron nativo validados. P2–P4 em homologação (ver P2-P4.md); não confundir implementação inicial com aceite clínico de produção. Base: PR #1, protótipos em docs/design e curadoria de projetos abertos. NutriWay é produto independente: banco novo, sem importador, migração ou compatibilidade com NutriDesk.
 
 ## Decisões vinculantes
 - TypeScript como linguagem de aplicação: React/Vite no web, Electron no desktop, PWA do paciente; sem Python/PySide6/Rust obrigatórios.
