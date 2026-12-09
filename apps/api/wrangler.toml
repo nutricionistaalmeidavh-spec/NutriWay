@@ -1,0 +1,13 @@
+name = "nutriway-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nutriway"
+database_id = "PREENCHER_APOS_CRIAR"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "nutriway-files"
