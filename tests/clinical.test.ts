@@ -15,10 +15,18 @@ test('account, isolated patients, consultation draft, version conflict, assessme
   const path='/w/'+wa+'/consultations/'+c.data.id;
   const saved=await call(path,'PUT',{version:1,details:{complaint:'Exemplo',recall:[{meal:'Almoço',food:'Arroz',quantity:100,unit:'g'}],allergies:'',preferences:'',exams:[]}},a.cookie);assert.equal(saved.status,200);
   assert.equal((await call(path,'PUT',{version:1,details:{}},a.cookie)).status,409);
-  const evaluation=await call(path+'/assessments','POST',{weight:65,height:165,age:35,sex:'F',formula:'mifflin',activity:1.4,protocol:'none'},a.cookie);assert.equal(evaluation.status,201);assert.equal(evaluation.data.results.resting,1345.25);
+  const evaluation=await call(path+'/assessments','POST',{weight:65,height:165,age:35,sex:'F',formula:'mifflin',activity:1.4,protocol:'none',eligible:true},a.cookie);assert.equal(evaluation.status,201);assert.equal(evaluation.data.results.resting,1345.25);
   assert.equal((await call(path+'/complete','POST',{version:2},a.cookie)).status,200);
   assert.equal((await call(path+'/complete','POST',{version:2},a.cookie)).status,200);
   assert.equal((await call(path,'PUT',{version:3,details:{}},a.cookie)).status,409);
+  const invite=await call('/w/'+wa+'/invites','POST',{role:'viewer'},a.cookie);assert.equal(invite.status,201);
+  assert.equal((await call('/accept-invite','POST',{code:invite.data.code},b.cookie)).status,200);
+  assert.equal((await call('/w/'+wa+'/patients','GET',undefined,b.cookie)).data.items.length,1);
+  assert.equal((await call('/w/'+wa+'/patients','POST',{name:'Proibido'},b.cookie)).status,403);
+  const members=await call('/w/'+wa+'/members','GET',undefined,a.cookie);
+  const viewer=members.data.items.find((x:any)=>x.papel==='viewer');assert.ok(viewer);
+  assert.equal((await call('/w/'+wa+'/members/'+viewer.id,'PUT',{},a.cookie)).status,200);
+  assert.equal((await call('/w/'+wa+'/patients','GET',undefined,b.cookie)).status,403);
   assert.equal((await call('/logout','POST',{},a.cookie)).status,200);assert.equal((await call('/workspaces','GET',undefined,a.cookie)).status,401);
  }finally{db.close();}
 });
