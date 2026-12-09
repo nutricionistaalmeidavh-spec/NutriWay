@@ -12,7 +12,7 @@ export function calculateGrowth(i:GrowthInput){
  let z=l===0?Math.log(y/m)/s:(Math.pow(y/m,l)-1)/(l*s);
  if(r.indicator!=='height'&&Math.abs(z)>3){const sign=z>0?1:-1;const edge=inv(3*sign),inner=inv(2*sign);z=3*sign+(y-edge)/Math.abs(edge-inner);}
  if(!Number.isFinite(z))throw new Error('Valor não calculável');
- const rounded=Math.round(z*10000)/10000;
+ const rounded=Math.round(z*10000)/10000||0;
  return {version:'who-lms-review-v1',kind:'pediatric' as const,standard:r.standard,indicator:r.indicator,bmi,z:rounded,flag:Math.abs(rounded)>(r.indicator==='height'?6:r.indicator==='weight'?5:5),source:r.standard==='WHO2006'?'https://www.who.int/tools/child-growth-standards':'https://www.who.int/tools/growth-reference-data-for-5to19-years',limitations:'LMS informado e conferido pelo profissional. Sem classificação automática ou prescrição. Valores extremos exigem revisão.'};
 }
 
