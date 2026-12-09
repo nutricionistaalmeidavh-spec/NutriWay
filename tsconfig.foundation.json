@@ -14,7 +14,7 @@
   "include": [
     "packages/shared/src/**/*.ts",
     "apps/desktop/src/**/*.ts",
-    "apps/api/src/d1-port.ts",
+    "apps/api/src/**/*.ts",
     "tests/*.test.ts"
   ]
 }
