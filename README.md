@@ -26,3 +26,10 @@ docs/
 Fase de concepção. UI das telas principais definida (docs/UI.md). Próximo passo: scaffold do `apps/web`.
 
 Veja [docs/ROADMAP.md](docs/ROADMAP.md) e [docs/UI.md](docs/UI.md).
+
+## Rodando o web
+```bash
+npm install
+npm run dev -w @nutriway/web
+```
+Bibliotecas de UI: [lucide-react](https://lucide.dev) (ícones) e [motion](https://motion.dev) (animações).
