@@ -11,8 +11,8 @@ export interface Consulta {
 
 export const agendaHoje: Consulta[] = [
   { hora: '08:00', paciente: 'Mariana Souza', tipo: 'Retorno · emagrecimento', status: 'feita' },
-  { hora: '09:30', paciente: 'Carlos Mendes', tipo: 'Primeira consulta · corrida', status: 'feita' },
-  { hora: '11:00', paciente: 'Luana Prado', tipo: 'Retorno · gestante', status: 'proxima' },
+  { hora: '09:30', paciente: 'Carlos Mendes', tipo: 'Primeira consulta · corrida', status: 'proxima' },
+  { hora: '11:00', paciente: 'Luana Prado', tipo: 'Retorno · gestante', status: 'confirmada' },
   { hora: '14:00', paciente: 'Rafael Lima', tipo: 'Primeira consulta · clínica', status: 'confirmada' },
   { hora: '15:30', paciente: 'Beatriz Ramos', tipo: 'Retorno', status: 'pendente' },
   { hora: '17:00', paciente: 'João Pedro Alves', tipo: 'Online · retorno', status: 'confirmada' },
@@ -46,7 +46,7 @@ export const etapasConsulta: Etapa[] = [
     campos: [['Queixa principal', 'Melhorar o rendimento na meia maratona'], ['Rotina de treinos', 'Corrida 5x/sem, musculação 2x'], ['Sono', '6h30 por noite'], ['Suplementos', 'Whey, cafeína pré-treino'], ['Patologias', 'Nenhuma relatada'], ['Medicamentos', '']] },
   { nome: 'Recordatório e preferências', completa: true, dica: 'Este recordatório pode virar o ponto de partida do plano alimentar.',
     campos: [['Café da manhã', 'Pão francês, ovos mexidos, café'], ['Almoço', 'Arroz, feijão, frango grelhado, salada'], ['Lanche', 'Banana com aveia'], ['Jantar', 'Macarrão com carne moída'], ['Gosta de', 'Ovos, frango, frutas vermelhas'], ['Não come', 'Peixe, fígado']] },
-  { nome: 'Antropometria', completa: false, dica: 'Protocolo Pollock 7 dobras. O %G é calculado ao salvar.',
+  { nome: 'Antropometria', completa: false, dica: 'Protocolo Pollock 7 dobras. O cálculo exige todas as dobras do protocolo; não é executado nesta demonstração.',
     campos: [['Peso (kg)', '78,4'], ['Altura (cm)', '178'], ['Peitoral (mm)', '9'], ['Abdominal (mm)', '18'], ['Cintura (cm)', '81'], ['Quadril (cm)', '']] },
   { nome: 'Exames', completa: false, pendente: true, dica: 'Bioquímicos com faixas de referência. Opcional nesta consulta.',
     campos: [['Glicemia (mg/dL)', ''], ['Ferritina (ng/mL)', ''], ['Vitamina D (ng/mL)', ''], ['Hemoglobina (g/dL)', ''], ['Colesterol total', ''], ['TSH', '']] },
@@ -56,10 +56,10 @@ export const etapasConsulta: Etapa[] = [
     campos: [['Plano', 'Pré-prova · v1'], ['Enviar por', 'Portal do paciente e WhatsApp'], ['Retorno em', '30 dias'], ['Orientações extras', 'Hidratação no treino longo'], ['PDF', 'Com a sua marca'], ['Observações', '']] },
 ];
 
-export interface ItemRefeicao { alimento: string; medida: string; kcal: number; }
+export interface ItemRefeicao { alimento: string; medida: string; kcal: number; porcoes?: number; }
 export interface Refeicao { nome: string; hora: string; itens: ItemRefeicao[]; }
 
-/** Refeições vindas do recordatório, já sem os alimentos recusados (peixe, fígado). */
+/** Exemplo de refeições revisadas, não uma importação automática de texto clínico. */
 export const refeicoesDoRecordatorio: Refeicao[] = [
   { nome: 'Café da manhã', hora: '07:00', itens: [
     { alimento: 'Pão francês', medida: '1 unidade (50 g)', kcal: 150 },

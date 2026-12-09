@@ -14,7 +14,7 @@ Core sem API ou assinatura paga obrigatória; nuvem e serviços gerenciados opci
 
 ## Status
 
-PR #1 integrou a estrutura inicial, schema D1 preliminar e três protótipos visuais. O app ainda não está implementado. Próximo passo: P0 (fundação/segurança/persistência) e P1 (scaffold e design system com os fluxos do Claude).
+PR #1 integrou a estrutura inicial, schema D1 preliminar e três protótipos visuais. PR #2 implementou o preview React; P0/P1 consolidam fundação e demo. Ver [estado e gates](docs/IMPLEMENTATION-P0-P1.md). Não é aplicação clínica pronta.
 
 - [Roadmap P0–P16](docs/ROADMAP.md)
 - [Direção visual original](docs/UI.md)
@@ -26,7 +26,8 @@ Os protótipos em docs/design são referência do canvas, não código de produ�
 Telas Painel, Consulta e Plano com dados fictícios em React + Vite, shadcn/ui (Tailwind v4 + Radix), lucide-react e motion. Ainda falta cumprir o gate do P1 em docs/UI-REVIEW.md.
 
 ```bash
-npm install
+npm ci
+npm run check
 npm run dev -w @nutriway/web
 ```
 Novos componentes shadcn: `npx shadcn@latest add <nome>` em apps/web.

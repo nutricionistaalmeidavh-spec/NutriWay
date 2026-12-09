@@ -1,0 +1,38 @@
+name: NutriWay CI
+on:
+  push:
+    branches: [main, p0-p1-consolidacao]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Cache Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-1.56.1-${{ runner.os }}
+      - name: Install isolated browser QA tool
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nutriway-qa" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/nutriway-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Browser smoke and screenshots
+        run: |
+          npm run preview -w @nutriway/web -- --host 127.0.0.1 --port 4173 > /tmp/nutriway-vite.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/nutriway-qa/node_modules/playwright/index.mjs" node tests/browser-preview.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nutriway-ui-screenshots
+          path: artifacts/ui
+          if-no-files-found: ignore
