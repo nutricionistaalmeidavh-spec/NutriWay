@@ -57,7 +57,7 @@ export function Layout() {
       <main
           className="flex min-w-0 flex-1 flex-col gap-[22px] p-4 md:px-9 md:py-7"
         >
-          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"><strong>Ambiente demonstrativo · não insira dados reais</strong><span>{online?"Conexão disponível":"Sem conexão"} · sem sincronização clínica</span></div>
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"><strong>Ambiente demonstrativo · não insira dados reais</strong><span>{window.nutriwayDesktop?"Desktop local · sem rede":online?"Conexão disponível":"Sem conexão"} · sem sincronização clínica</span></div>
           <Outlet />
       </main>
     </div>

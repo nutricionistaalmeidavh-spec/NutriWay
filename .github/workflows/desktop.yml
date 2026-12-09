@@ -1,0 +1,46 @@
+name: Desktop native QA
+on:
+  push:
+    branches: [main, p0-p1-finalizacao]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Install pinned QA runtime
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nutriway-desktop" --no-save --package-lock=false electron@43.9.2
+          node -e "console.log('ELECTRON_PATH='+require(process.argv[1]))" "$RUNNER_TEMP/nutriway-desktop/node_modules/electron" | tee "$RUNNER_TEMP/nutriway-electron-path.log"
+          grep '^ELECTRON_PATH=' "$RUNNER_TEMP/nutriway-electron-path.log" >> "$GITHUB_ENV"
+      - name: Configure Chromium sandbox on ephemeral Linux runner
+        if: runner.os == 'Linux'
+        run: |
+          sudo chown root:root "$(dirname "$ELECTRON_PATH")/chrome-sandbox"
+          sudo chmod 4755 "$(dirname "$ELECTRON_PATH")/chrome-sandbox"
+      - name: Linux native smoke
+        if: runner.os == 'Linux'
+        run: xvfb-run -a node tests/desktop-e2e.mjs
+      - name: Windows native smoke
+        if: runner.os == 'Windows'
+        run: node tests/desktop-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-${{ runner.os }}
+          path: artifacts/desktop
+          if-no-files-found: ignore

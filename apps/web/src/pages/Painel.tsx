@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { CalendarDays, Clock, Play, Plus, Utensils } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge, badgeVariants } from '@/components/ui/badge';
@@ -17,7 +17,7 @@ const status: Record<StatusConsulta, { label: string; variant: VariantProps<type
 };
 
 const avatares = [
-  'bg-[#DCEBFF] text-[#1E4E8C]', 'bg-[#FDE7C8] text-[#9A5B0B]', 'bg-[#F6DDE8] text-[#8C2453]',
+  'bg-[#DCEBFF] text-[#1E4E8C]', 'bg-[#FDE7C8] text-[#764104]', 'bg-[#F6DDE8] text-[#8C2453]',
   'bg-[#E4F2E8] text-[#1F5C38]', 'bg-[#E9E3FA] text-[#4B3191]', 'bg-[#DDF1F3] text-[#165A62]',
 ];
 const iniciais = (nome: string) => nome.split(' ').map((p) => p[0]).slice(0, 2).join('');
@@ -39,6 +39,7 @@ function Anel({ progresso }: { progresso: number }) {
 }
 
 export function Painel() {
+  const reduced = useReducedMotion();
   const hoje = planosPendentes.filter((p) => p.urgente).length;
   return (
     <>
@@ -63,12 +64,12 @@ export function Painel() {
             <CardTitle>Agenda de hoje</CardTitle>
             <Button asChild variant="link" size="sm"><Link to="/agenda">Semana inteira</Link></Button>
           </CardHeader>
-          <motion.ul className="flex flex-col" initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.05 } } }}>
+          <motion.ul className="flex flex-col" initial={reduced ? false : "hidden"} animate="show" variants={{ show: { transition: { staggerChildren: 0.05 } } }}>
             {agendaHoje.map((c, i) => (
               <motion.li
                 key={c.hora}
                 variants={{ hidden: { opacity: 0, x: -6 }, show: { opacity: 1, x: 0 } }}
-                className={cn('flex flex-wrap items-center gap-3 rounded-[14px] px-2.5 py-3', c.status === 'proxima' && 'bg-accent', c.status === 'feita' && 'opacity-60')}
+                className={cn('flex flex-wrap items-center gap-3 rounded-[14px] px-2.5 py-3', c.status === 'proxima' && 'bg-accent', c.status === 'feita' && 'bg-muted')}
               >
                 <span className="w-[46px] text-sm font-bold text-muted-foreground">{c.hora}</span>
                 <Avatar><AvatarFallback className={avatares[i % 6]}>{iniciais(c.paciente)}</AvatarFallback></Avatar>
@@ -86,7 +87,7 @@ export function Painel() {
           <Card>
             <p className="flex items-center gap-2 text-[13px] font-bold text-primary"><Clock className="size-[18px]" aria-hidden="true" />Próximo atendimento · exemplo</p>
             <div className="flex items-center gap-3.5">
-              <Avatar className="size-[52px] rounded-2xl"><AvatarFallback className="bg-[#FDE7C8] text-lg text-[#9A5B0B]">CM</AvatarFallback></Avatar>
+              <Avatar className="size-[52px] rounded-2xl"><AvatarFallback className="bg-[#FDE7C8] text-lg text-[#764104]">CM</AvatarFallback></Avatar>
               <div>
                 <p className="text-lg font-bold">Carlos Mendes</p>
                 <p className="text-[13px] text-muted-foreground">32 anos · Primeira consulta</p>
