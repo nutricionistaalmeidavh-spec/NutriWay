@@ -6,6 +6,7 @@ import { Layout } from '@/components/Layout';
 import { Painel } from '@/pages/Painel';
 import { Consulta } from '@/pages/Consulta';
 import { Plano } from '@/pages/Plano';
+import { Clinica } from '@/pages/Clinica';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import './index.css';
 
@@ -34,6 +35,7 @@ createRoot(document.getElementById('root')!).render(
           <Route index element={<Painel />} />
           <Route path="consulta" element={<Consulta />} />
           <Route path="plano" element={<Plano />} />
+          <Route path="clinica" element={<Clinica />} />
           <Route path="*" element={<EmBreve />} />
         </Route>
       </Routes>

@@ -9,6 +9,7 @@ const itens: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/consulta', label: 'Pacientes', icon: Users },
   { to: '/plano', label: 'Planos', icon: Utensils },
   { to: '/alimentos', label: 'Alimentos e receitas', icon: BookOpen },
+  { to: '/clinica', label: 'Consultório (teste)', icon: Users },
   { to: '/config', label: 'Configurações', icon: Settings },
 ];
 
