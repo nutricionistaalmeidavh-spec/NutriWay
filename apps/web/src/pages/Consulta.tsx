@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Check, ChevronLeft } from 'lucide-react';
@@ -14,6 +14,19 @@ export function Consulta() {
   const etapa = etapasConsulta[atual];
   const [rascunho,setRascunho]=useState(()=>etapasConsulta.map(e=>e.campos.map(([,valor])=>valor)));
   const [alterado,setAlterado]=useState(false);
+  const desktop=window.nutriwayDesktop;
+  const [localStatus,setLocalStatus]=useState('');
+  const [busy,setBusy]=useState(Boolean(desktop));
+  useEffect(()=>{if(!desktop)return;let live=true;desktop.load().then(value=>{if(live&&value)setRascunho(value);}).catch(()=>{if(live)setLocalStatus('Falha ao abrir rascunho local.');}).finally(()=>{if(live)setBusy(false);});return()=>{live=false;};},[desktop]);
+  async function localAction(action:'save'|'backup'|'restore'){
+    if(!desktop||busy)return;
+    if(action==='restore'&&!window.confirm('Restaurar o backup de demonstração? O rascunho atual será substituído.'))return;
+    setBusy(true);
+    try{if(action==='save'){await desktop.save(rascunho);setAlterado(false);setLocalStatus('Rascunho salvo no SQLite.');}
+    else if(action==='backup'){await desktop.backup();setLocalStatus('Backup local do último rascunho salvo criado.');}
+    else {const value=await desktop.restore();setRascunho(value??etapasConsulta.map(e=>e.campos.map(([,v])=>v)));setAlterado(false);setLocalStatus('Backup restaurado.');}}
+    catch{setLocalStatus('Não foi possível concluir a operação local.');}finally{setBusy(false);}
+  }
 
   return (
     <>
@@ -31,6 +44,7 @@ export function Consulta() {
         </div>
       </header>
 
+      {desktop && <section aria-label="Persistência da demonstração" className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3"><Button disabled={busy} onClick={()=>void localAction('save')}>Salvar rascunho local</Button><Button disabled={busy} variant="outline" onClick={()=>void localAction('backup')}>Criar backup local</Button><Button disabled={busy} variant="outline" onClick={()=>void localAction('restore')}>Restaurar backup</Button><p role="status" className="text-sm">{localStatus||'Somente dados fictícios. Backup do último rascunho salvo.'}</p></section>}
       <nav aria-label="Etapas da consulta" className="flex flex-wrap gap-2 rounded-[18px] bg-card p-2.5">
         {etapasConsulta.map((e, i) => {
           const ativa = i === atual;
@@ -79,7 +93,7 @@ export function Consulta() {
                 {etapa.campos.map(([label], index) => (
                   <Label key={label} htmlFor={`consulta-${atual}-${index}`}>
                     {label}
-                    <Input id={`consulta-${atual}-${index}`} value={rascunho[atual][index]} inputMode={/\(kg\)|\(cm\)|\(mm\)|\(mg\/dL\)|\(ng\/mL\)|\(g\/dL\)|\(kcal\)|\(g\/kg\)/.test(label)? "decimal":"text"} onChange={e=>{const v=e.currentTarget.value;setAlterado(true);setRascunho(old=>old.map((row,i)=>i===atual?row.map((value,j)=>j===index?v:value):row));}} placeholder="Preencher" />
+                    <Input disabled={busy} id={`consulta-${atual}-${index}`} value={rascunho[atual][index]} inputMode={/\(kg\)|\(cm\)|\(mm\)|\(mg\/dL\)|\(ng\/mL\)|\(g\/dL\)|\(kcal\)|\(g\/kg\)/.test(label)? "decimal":"text"} onChange={e=>{const v=e.currentTarget.value;setAlterado(true);setRascunho(old=>old.map((row,i)=>i===atual?row.map((value,j)=>j===index?v:value):row));}} placeholder="Preencher" />
                   </Label>
                 ))}
               </div>
@@ -104,7 +118,7 @@ export function Consulta() {
           </Card>
           <Card className="gap-2 bg-[#FFF8EB]">
             <CardTitle className="text-base text-[#7A4A06]">Pendências</CardTitle>
-            <p className="text-sm leading-relaxed text-[#6B4A12]">Este é um fluxo demonstrativo. As alterações permanecem ao trocar de etapa, mas não são gravadas em prontuário. Exames são opcionais.</p>
+            <p className="text-sm leading-relaxed text-[#6B4A12]">Este é um fluxo demonstrativo. As alterações permanecem ao trocar de etapa. No desktop, o botão de salvar grava somente o rascunho fictício local, não um prontuário. Exames são opcionais.</p>
           </Card>
         </aside>
       </div>
