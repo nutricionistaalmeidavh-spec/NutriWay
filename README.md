@@ -23,6 +23,6 @@ docs/
 - **P0 100% online;** offline/sync do desktop só no P2.
 
 ## Status
-Fase de concepção. Próximo passo: **definição de UI/UX** antes de seguir na arquitetura.
+Fase de concepção. UI das telas principais definida (docs/UI.md). Próximo passo: scaffold do `apps/web`.
 
-Veja [docs/ROADMAP.md](docs/ROADMAP.md).
+Veja [docs/ROADMAP.md](docs/ROADMAP.md) e [docs/UI.md](docs/UI.md).

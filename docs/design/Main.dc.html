@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>NutriWay — Painel do dia</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F3F6F2}
+a{color:#2F7D4F;text-decoration:none}a:hover{color:#1F5C38}
+@media (max-width: 760px){
+.side{max-width:none!important;flex:1 1 100%!important;flex-direction:row!important;align-items:center;overflow-x:auto;padding:10px 12px!important;border-right:0!important;border-bottom:1px solid #E4EBE4}
+.side>div{padding:0 10px 0 4px!important}
+.side a{white-space:nowrap;padding:10px 12px!important}
+.side a span{display:none}
+.mainc{padding:16px!important}
+.hero h1{font-size:22px!important}
+.heroimg{flex:1 1 100%!important;justify-content:center!important}
+.heroimg img{height:150px!important;width:100%!important;object-position:center 40%}
+.row{flex-wrap:wrap}
+.row .tipo{white-space:normal}
+}
+</style>
+</helmet>
+<div style="font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: #15241B; min-height: 900px; display: flex; flex-wrap: wrap">
+  <nav class="side" aria-label="Menu principal" style="flex: 1 1 220px; max-width: 236px; background: #FFFFFF; border-right: 1px solid #E4EBE4; padding: 26px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+    <div style="display: flex; align-items: center; gap: 10px; padding: 0 10px 24px">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29c0-9 4-17 13-22-1 11-6 19-13 22z" fill="#4CAF6E"></path><path d="M16 29C16 21 12 14 4 10c0 10 5 17 12 19z" fill="#2F7D4F"></path></svg>
+      <span style="font-weight: 800; font-size: 21px; letter-spacing: -0.02em">Nutri<span style="color: #2F7D4F">Way</span></span>
+    </div>
+    <a href="Main.dc.html" style="padding: 12px 14px; border-radius: 12px; background: #2F7D4F; color: #FFFFFF; font-weight: 600; font-size: 15px; display: flex; align-items: center; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg>Hoje</a>
+    <a href="#" style="padding: 12px 14px; border-radius: 12px; color: #3F5146; font-size: 15px; display: flex; align-items: center; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18M8 3v4M16 3v4"></path></svg><span>Agenda</span></a>
+    <a href="#" style="padding: 12px 14px; border-radius: 12px; color: #3F5146; font-size: 15px; display: flex; align-items: center; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 1 0 0-6M22 21c0-3-2-5-4-5.5"></path></svg><span>Pacientes</span></a>
+    <a href="Plano.dc.html" style="padding: 12px 14px; border-radius: 12px; color: #3F5146; font-size: 15px; display: flex; align-items: center; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v8a3 3 0 0 0 6 0V3M10 3v18M17 3c-2 2-2 7 0 9v9"></path></svg><span>Planos</span></a>
+    <a href="#" style="padding: 12px 14px; border-radius: 12px; color: #3F5146; font-size: 15px; display: flex; align-items: center; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM8 7h6"></path></svg><span>Alimentos e receitas</span></a>
+    <a href="#" style="padding: 12px 14px; border-radius: 12px; color: #3F5146; font-size: 15px; display: flex; align-items: center; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"></path></svg><span>Configurações</span></a>
+  </nav>
+
+  <main class="mainc" style="flex: 999 1 560px; min-width: 0; padding: 28px 36px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+    <section class="hero" style="position: relative; overflow: hidden; border-radius: 20px; background: #B5C3A9; color: #15241B; min-height: 180px; display: flex; flex-wrap: wrap; align-items: stretch">
+      <div style="flex: 0 1 auto; padding: 20px 28px; display: flex; flex-direction: column; justify-content: center; gap: 4px">
+        <p style="margin: 0; font-size: 13px; color: #2E4A36">Quarta, 9 de dezembro</p>
+        <h1 style="margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em">Bom dia, [NOME]</h1>
+        <p style="margin: 0; font-size: 15px; color: #22382A">6 consultas hoje e 2 planos para entregar.</p>
+      </div>
+      <div class="heroimg" style="flex: 1 1 200px; display: flex; justify-content: flex-end"><img src="/_blob/8c3fea41c309f2cb8c8595d7a365cb38" alt="Tigela com iogurte, kiwi, morango, mirtilo e granola" style="height: 180px; width: 191px; object-fit: cover; display: block; -webkit-mask-image: linear-gradient(to right, transparent, #000 22%); mask-image: linear-gradient(to right, transparent, #000 22%)"></div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start">
+      <section style="flex: 3 1 480px; min-width: 0; background: #FFFFFF; border-radius: 22px; padding: 24px">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px">
+          <h2 style="margin: 0; font-size: 19px; font-weight: 700">Agenda de hoje</h2>
+          <a href="#" style="font-size: 14px; font-weight: 600">Semana inteira</a>
+        </div>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{agenda}}" as="c" hint-placeholder-count="6">
+            <div class="row" style="display: flex; align-items: center; gap: 12px; padding: 12px 10px; border-radius: 14px; background: {{c.bg}}; opacity: {{c.op}}">
+              <span style="font-weight: 700; font-size: 14px; width: 46px; color: #56685C">{{c.hora}}</span>
+              <div style="width: 42px; height: 42px; border-radius: 14px; background: {{c.avBg}}; color: {{c.avFg}}; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px">{{c.ini}}</div>
+              <div style="flex: 1 1 140px; min-width: 0">
+                <p style="margin: 0; font-weight: 600; font-size: 15px">{{c.nome}}</p>
+                <p style="margin: 1px 0 0; font-size: 13px; color: #56685C">{{c.tipo}}</p>
+              </div>
+              <span style="font-size: 12px; font-weight: 700; padding: 6px 11px; border-radius: 999px; background: {{c.tagBg}}; color: {{c.tagFg}}">{{c.status}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+
+      <section style="flex: 2 1 330px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+        <div style="background: #FFFFFF; border-radius: 22px; padding: 22px; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; align-items: center; gap: 8px; color: #2F7D4F; font-size: 13px; font-weight: 700">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+            Próximo atendimento · em 25 min
+          </div>
+          <div style="display: flex; align-items: center; gap: 14px">
+            <div style="width: 52px; height: 52px; border-radius: 16px; background: #FDE7C8; color: #9A5B0B; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 18px">LP</div>
+            <div>
+              <p style="margin: 0; font-size: 18px; font-weight: 700">Luana Prado</p>
+              <p style="margin: 2px 0 0; font-size: 13px; color: #56685C">28 anos · 4ª consulta</p>
+            </div>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; font-weight: 600">
+            <span style="display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #F2F6F1; color: #3F5146"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M3 10h18"></path></svg>11:00 · Presencial</span>
+            <span style="display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #F6DDE8; color: #8C2453"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z"></path></svg>Gestante · 24 sem</span>
+            <span style="display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: #E4F2E8; color: #1F5C38"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 17l6-6 4 4 6-7"></path></svg>-1,2 kg no último mês</span>
+          </div>
+          <div style="display: flex; gap: 10px">
+            <a href="Prontuario.dc.html" style="flex: 1; min-height: 46px; display: flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; background: #2F7D4F; color: #FFFFFF; font-weight: 700; font-size: 15px"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4l13 8-13 8z"></path></svg>Iniciar consulta</a>
+            <a href="Prontuario.dc.html" style="min-height: 46px; padding: 0 14px; display: flex; align-items: center; border-radius: 12px; border: 1px solid #D5E2D6; color: #15241B; font-weight: 600; font-size: 14px">Prontuário</a>
+          </div>
+        </div>
+        <div style="background: #FFFFFF; border-radius: 22px; padding: 24px">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px">
+            <h2 style="margin: 0; font-size: 19px; font-weight: 700">Planos a entregar</h2>
+            <span style="font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; background: #FFE9D6; color: #A3480C">2 hoje</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px">
+            <sc-for list="{{pendentes}}" as="p" hint-placeholder-count="4">
+              <a href="Plano.dc.html" style="display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: #F6F9F5; color: #15241B">
+                <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16" fill="none" stroke="#E1E9E2" stroke-width="5"></circle><circle cx="20" cy="20" r="16" fill="none" stroke="{{p.cor}}" stroke-width="5" stroke-linecap="round" stroke-dasharray="{{p.dash}}" transform="rotate(-90 20 20)"></circle></svg>
+                <div style="flex: 1; min-width: 0">
+                  <p style="margin: 0; font-weight: 600; font-size: 15px">{{p.nome}}</p>
+                  <p style="margin: 1px 0 0; font-size: 13px; color: #56685C">{{p.etapa}}</p>
+                </div>
+                <span style="font-size: 13px; font-weight: 700; color: {{p.prazoCor}}">{{p.prazo}}</span>
+              </a>
+            </sc-for>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <a href="Prontuario.dc.html" style="border-radius: 18px; padding: 18px; background: #E4F2E8; color: #1F5C38; font-weight: 700; font-size: 15px; display: flex; flex-direction: column; gap: 10px">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#1F5C38" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Nova consulta</a>
+          <a href="Plano.dc.html" style="border-radius: 18px; padding: 18px; background: #FFF1DC; color: #8A4B06; font-weight: 700; font-size: 15px; display: flex; flex-direction: column; gap: 10px">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8A4B06" stroke-width="2" aria-hidden="true"><path d="M7 3v8a3 3 0 0 0 6 0V3M10 3v18M17 3c-2 2-2 7 0 9v9"></path></svg>Novo plano</a>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1100}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = {
+      now: ['#2F7D4F', '#FFFFFF'], ok: ['#E4F2E8', '#1F5C38'],
+      wait: ['#FFF1DC', '#8A4B06'], done: ['#EEF1EE', '#56685C']
+    };
+    const av = [['#DCEBFF', '#1E4E8C'], ['#FDE7C8', '#9A5B0B'], ['#F6DDE8', '#8C2453'], ['#E4F2E8', '#1F5C38'], ['#E9E3FA', '#4B3191'], ['#DDF1F3', '#165A62']];
+    const ag = [
+      ['08:00', 'Mariana Souza', 'Retorno · emagrecimento', 'Concluída', 'done'],
+      ['09:30', 'Carlos Mendes', 'Primeira consulta · corrida', 'Concluída', 'done'],
+      ['11:00', 'Luana Prado', 'Retorno · gestante', 'Próxima', 'now'],
+      ['14:00', 'Rafael Lima', 'Primeira consulta · clínica', 'Confirmada', 'ok'],
+      ['15:30', 'Beatriz Ramos', 'Retorno', 'A confirmar', 'wait'],
+      ['17:00', 'João Pedro Alves', 'Online · retorno', 'Confirmada', 'ok']
+    ].map(([hora, nome, tipo, status, k], i) => ({
+      hora, nome, tipo, status,
+      ini: nome.split(' ').map((w) => w[0]).slice(0, 2).join(''),
+      avBg: av[i][0], avFg: av[i][1],
+      tagBg: st[k][0], tagFg: st[k][1],
+      bg: k === 'now' ? '#F1F8F2' : '#FFFFFF',
+      op: k === 'done' ? 0.6 : 1
+    }));
+    const C = 100.5;
+    const pend = [
+      ['Carlos Mendes', 'Faltam as substituições', 'Hoje', '#D9661B', 0.7],
+      ['Mariana Souza', 'Ajustar calorias do retorno', 'Hoje', '#D9661B', 0.4],
+      ['Ana Clara Dias', 'Esperando o recordatório', 'Amanhã', '#56685C', 0.2],
+      ['Pedro Henrique', 'Revisar e gerar PDF', 'Sex', '#56685C', 0.9]
+    ].map(([nome, etapa, prazo, prazoCor, f]) => ({
+      nome, etapa, prazo, prazoCor,
+      cor: f >= 0.85 ? '#2F7D4F' : f >= 0.5 ? '#4CAF6E' : '#E8A33D',
+      dash: (C * f).toFixed(1) + ' ' + C
+    }));
+    return { agenda: ag, pendentes: pend };
+  }
+}
+</script>
+</body>
+</html>
