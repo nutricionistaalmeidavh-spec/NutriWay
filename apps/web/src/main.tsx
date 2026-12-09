@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { MotionConfig } from 'motion/react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
 import { Painel } from '@/pages/Painel';
@@ -19,6 +20,7 @@ function EmBreve() {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <MotionConfig reducedMotion="user">
     <BrowserRouter>
       <Routes>
         <Route element={<Layout />}>
@@ -29,5 +31,6 @@ createRoot(document.getElementById('root')!).render(
         </Route>
       </Routes>
     </BrowserRouter>
+    </MotionConfig>
   </StrictMode>,
 );

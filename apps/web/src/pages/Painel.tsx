@@ -95,7 +95,7 @@ export function Painel() {
             <div className="flex flex-wrap gap-2">
               <Badge variant="muted" className="bg-[#F2F6F1] text-[13px] font-semibold text-[#3F5146]"><CalendarDays aria-hidden="true" />11:00 · Presencial</Badge>
               <Badge variant="rose" className="text-[13px] font-semibold"><Heart aria-hidden="true" />Gestante · 24 sem</Badge>
-              <Badge variant="secondary" className="text-[13px] font-semibold"><TrendingDown aria-hidden="true" />-1,2 kg no último mês</Badge>
+              <Badge variant="muted" className="bg-[#F2F6F1] text-[13px] font-semibold text-[#3F5146]"><TrendingDown aria-hidden="true" />Peso: -1,2 kg em 30 dias</Badge>
             </div>
             <div className="flex gap-2.5">
               <Button asChild className="flex-1"><Link to="/consulta"><Play className="size-4 fill-current" aria-hidden="true" />Iniciar consulta</Link></Button>

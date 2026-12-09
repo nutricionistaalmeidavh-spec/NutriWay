@@ -1,35 +1,47 @@
-# Roadmap NutriWay
+# NutriWay — roadmap consolidado P0–P16
 
-## P0 — MVP (web, online)
-- Autenticação do nutricionista (conta, sessão, recuperação de senha)
-- [x] Telas do apps/web (Painel, Consulta guiada, Plano) com shadcn/ui — dados de exemplo
-- Painel do dia: agenda, próximo atendimento, planos a entregar
-- Pacientes: cadastro, busca, histórico de consultas
-- Consulta em fluxo guiado com etapas livres (ir e voltar)
-- Anamnese por modelos (clínica, esportiva, gestante)
-- Antropometria: peso, dobras, circunferências, %G (Pollock 3/7, Durnin-Womersley), gráfico de evolução
-- Gasto energético: Harris-Benedict, Mifflin-St Jeor, FAO/OMS + fator de atividade
-- Plano alimentar por refeição com base TACO, macros/micros em tempo real, substituições por grupo
-- Iniciar o plano a partir do recordatório + preferências alimentares
-- PDF com a marca do nutricionista (plano, orientações, evolução)
-- Log de acesso (LGPD) e termo de consentimento
+Status: planejamento; nenhuma fase abaixo é considerada implementada pela existência de mockups ou schema inicial. Base: PR #1, protótipos em docs/design e curadoria de projetos abertos. NutriWay é produto independente: banco novo, sem importador, migração ou compatibilidade com NutriDesk.
 
-## P1 — Consultório
-- Agenda com confirmação e lembrete de retorno
-- Portal do paciente (PWA): plano, lista de compras, evolução
-- Gráficos de evolução comparando consultas
+## Decisões vinculantes
+- TypeScript como linguagem de aplicação: React/Vite no web, Electron no desktop, PWA do paciente; sem Python/PySide6/Rust obrigatórios.
+- Core R$ 0 em dependências de serviço, self-hosted e bibliotecas abertas; Cloudflare Workers/D1/R2 opcionais dentro de cotas, sem cobrança automática. Adaptador Node/SQLite e armazenamento de arquivos local para self-hosting. Custos de infraestrutura/energia são externos. IA, WhatsApp pago e hospedagem gerenciada somente opcionais, nunca bloqueiam core.
+- Desktop offline-first desde os contratos P0; mesma UI do nutricionista no web/desktop. SQLite local é persistência real, não mero cache; web online primeiro, cache offline seguro quando suportado. Sincronização opcional com fila de operações, idempotência, versionamento, conflitos explícitos e segregação por workspace.
+- Manter identidade e fluxo do PR #1 (ver UI.md e UI-REVIEW.md); não copiar HTML do canvas para produção. Sem dependências de fontes/CDN no runtime.
+- Prescrição e alertas são apoio à decisão, nunca diagnóstico ou publicação automática; dados ausentes não viram zero; fórmulas, unidades, fontes, versões e limites clínicos documentados e testados.
+- Multi-tenant por consultório (workspace), associação profissional/papel, autorização no servidor e FKs compostas por workspace; dados do paciente segregados, auditoria e governança LGPD desde P0. Consentimento quando aplicável não substitui análise da base legal. Nenhum dado real em fixtures, logs ou screenshots.
+- Dados alimentares de fontes com direitos verificados separadamente do código; manter proveniência, edição e snapshot de planos. GPL/AGPL: referência funcional, sem incorporação incompatível. MIT/Apache: revisar notices e dependências.
+- Sem assinatura obrigatória; pagamento único e serviços opcionais são proposta comercial, não dependência de arquitetura.
 
-## P2 — Desktop
-- Electron com o mesmo front
-- Cache local (SQLite/IndexedDB) e sincronização
-- Diário alimentar do paciente com foto
+## Fases e critérios de aceite
+| Fase | Entregas | Gate de aceite |
+|---|---|---|
+| P0 — Fundação | Workspaces npm, lockfile, TS strict, lint, CI, contratos de domínio e repositórios; revisar schema e tenancy (workspace/membership, FK composta), sessões, versionamento, auditoria, metadados de sync/outbox, SQLite local e adapter D1/Node; threat model; estratégia de backup e fixtures | Build/test reproduzíveis; testes de isolamento e FK cruzada; migração limpa; round-trip local mínimo; nenhuma integração paga |
+| P1 — UI | React/Vite, design tokens Plus Jakarta Sans local, verde sálvia, Lucide, Tailwind/shadcn conforme validação, shell/menu recolhível, feedback, estados vazios/erro/loading/offline, preview dashboard/consulta/plano com dados fictícios; motion reduzível | Screenshots 1440/1366/1024/390, teclado/foco/contraste AA, fluxo clicável; sem support.js, /_blob ou Google Fonts runtime |
+| P2 — Acesso e pacientes | Conta/sessão/recuperação, consultórios, membros/perfis, paciente, contatos, arquivamento, permissões e busca; autenticação local segura para desktop | Testes negativos de acesso entre consultórios, revogação, proteção de sessão e dados pessoais |
+| P3 — Atendimento | Painel do dia operacional, agenda/confirmações, prontuário/timeline, consulta guiada de seis etapas navegáveis, anamnese por modelos, recordatório estruturado com quantidades e preferências/alergias, exames com unidade e referência | Rascunhos persistem ao ir/voltar; concluir consulta é ação explícita e idempotente; ausência de exames não bloqueia quando opcional |
+| P4 — Avaliação | Antropometria (dobras, circunferências, Pollock 3/7, Durnin-Womersley), gasto energético Harris-Benedict/Mifflin/FAO-OMS com versões e critérios; evolução, pediatria e especialidades por protocolo | Vetores de referência independentes e limites clínicos; não aplicar protocolo fora da população validada; gráficos sem inferir dados |
+| P5 — Alimentos | Catálogo curado TACO/USDA e OFF opcional sob licenças adequadas, alimentos próprios/marcas, medidas caseiras, receitas/rendimento, fonte/edição/código/unidade/100g | Import idempotente, porções e conversões testadas; nutrientes desconhecidos permanecem null; sem base sem autorização |
+| P6 — Editor de dietas | Início em branco/modelo/recordatório, mapeamento de itens e porções com revisão, restrições separadas de aversões, substituições, metas por refeição, sidebar ao vivo, duplicação/versões de prescrição e revisão explícita | Totais derivados da mesma fonte; desfazer seguro, snapshot publicado imutável, alerta de restrições e conflitos de metas |
+| P7 — Laboratório | Macro/micronutrientes, adequação, cobertura dos dados, comparação de planos, aminoácidos/AAS; PDCAAS/DIAAS apenas com coeficientes e referências validados | Testes independentes de unidades, ausência e dados parciais; sem diagnóstico de deficiência |
+| P8 — Otimizador e economia | PoC solver local TS/JS/WASM de licença compatível, sem Python obrigatório; limites rígidos, custo por porção/dia/mês, preferências, variedade, porções discretas, refeições fixadas, propostas e justificativas | Benchmark e testes de inviabilidade/timeout; fallback manual; jamais relaxar restrições clínicas silenciosamente; aprovação antes de aplicar |
+| P9 — Planejamento | Cardápio semanal, receitas visuais, listas de compras por ingrediente/rendimento, fotos licenciadas/local, modelos e reorganização acessível | Agregação de compras correta; alternativas de teclado a drag/drop; sem fotos remotas obrigatórias |
+| P10 — Paciente | PWA com acesso restrito a plano publicado, diário, fotos, água, sintomas, peso autorrelatado, adesão por dias completos, lista de compras/evolução; cofre offline e revogação | Isolamento paciente/consultório, fila de registros offline, reenvio sem duplicação, política de retenção e limites; distinguir autorrelato de medição profissional |
+| P11 — Desktop | Electron usando build local do web, preload IPC com allowlist, contextIsolation, sandbox, nodeIntegration desativado, SQLite e arquivos locais, backup/restauração | Instalação e abertura sem internet; CRUD, cálculo, PDF e backup em modo offline; integração IPC e empacotamento Windows/macOS conforme suporte |
+| P12 — Sync e self-host | Sincronização bidirecional, outbox/versões/tombstones, conflitos resolvidos pelo usuário, backup/teste de recuperação; Node/SQLite + arquivos, opcional Worker/D1/R2 | Dois dispositivos, queda de rede, conflito, revogação e recuperação testados; quotas observáveis; sem upgrade pago automático |
+| P13 — Apoio clínico | Regras explicáveis, retornos, adesão, marcadores e especialidades (esportiva, gestante, bariátrica, gastrointestinal, pediatria, vegetariana, geriatria), periodização por treino/descanso; IA/WhatsApp somente adaptadores opcionais | Alertas têm origem e justificativa; revisão profissional; testes de contraindicação e dados faltantes |
+| P14 — Documentos | PDFs e orientações com marca, prévia, plano/evolução/exames, impressão e exportação estruturada, identidade profissional, lista de compras | PDF offline, acentos, paginação e consistência com snapshot; sem exposição de dados não selecionados |
+| P15 — QA | E2E com personas e massa fictícia, acessibilidade, segurança, performance, testes clínicos, LGPD, backup, revisão de licença e paridade web/desktop | Sem bloqueadores abertos; evidências e matriz de cobertura; nenhum cálculo crítico sem validação |
+| P16 — Release | Instaladores, versão única, checksum, atualização com confirmação, rollback/backup, documentação de implantação e suporte | Release somente por decisão explícita; teste de atualização sem perda de dados; artefatos e hashes conferidos |
 
-## P3 — Inteligência
-- Rascunho de cardápio por IA (sempre revisado pelo nutricionista)
-- Exames bioquímicos com faixas de referência
-- Integração WhatsApp
+## Ordem de execução
+P0 → P1 → P2–P6 (primeira entrega clínica ponta a ponta, com PDF mínimo antecipado de P14) → P7–P10 → P11–P14 → P15–P16. Contratos desktop/sync e smoke SQLite entram em P0; antecipar shell Electron no P1 para validar UI local, sem adiar decisões offline. P0 e P1 não exigem infraestrutura remota real ou conta paga. Não publicar D1/R2/Worker durante essas fases sem autorização.
 
-## P4 — Negócio
-- Planos/assinatura, licença desktop + plano de sync
-- Receitas próprias e banco de alimentos de marcas
-- Multi-profissional (clínicas)
+## Curadoria para implementação (referências, não dependências automáticas)
+- [Nutri-Matic](https://github.com/its-not-rocket-science/nutri-matic): P7; [HumbleNutri](https://github.com/HumbleNutri/HumbleNutri) e [OR-Tools](https://github.com/google/or-tools): P8, referência de modelagem matemática, não impor runtime Python.
+- [PANTS](https://github.com/dylanleigh/PriceAndNutritionTrackingSystem): P8 custos; [Mealie](https://github.com/mealie-recipes/mealie): P9 receitas e cardápio; [OpenNutriTracker](https://github.com/simonoppowa/OpenNutriTracker), [OpenCalory](https://github.com/NathanP278/openCalory), [NutriTrace](https://github.com/TraceApps/nutritrace): P10 diário/offline.
+- [Wger](https://github.com/wger-project/wger): P13 esportiva; [WHO Anthro](https://github.com/WorldHealthOrganization/anthro): P4 validação; [NutriPlanner](https://github.com/helenavieiranasc/NutriPlanner): P3–P6; [DietaCore](https://github.com/serkanozbeykurucu/DietaCore): P2–P6.
+- [USDA FDC](https://fdc.nal.usda.gov/download-datasets/), [Open Food Facts](https://github.com/openfoodfacts/openfoodfacts-server) e TACO: P5. Confirmar licença, edição, unidades, população e direitos de redistribuição antes de incorporar.
+- NutriDesk antigo: referência de fluxos, algoritmos e casos de teste quando apropriados; sem importação de banco, migração de clientes ou obrigação de paridade legada.
+
+## Processo
+Cada fase: branch/PR independente, critérios de aceite, testes e evidências; reconciliar main atual antes de merge. Nenhuma release/deploy automático por completar documentação. O PR #1 fornece a referência visual; ver UI-REVIEW.md para ajustes obrigatórios no P1.
