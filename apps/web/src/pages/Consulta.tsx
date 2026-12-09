@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import { Check, ChevronLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardFooter, CardTitle } from '@/components/ui/card';
@@ -64,10 +64,9 @@ export function Consulta() {
 
       <div className="flex flex-wrap items-start gap-[22px]">
         <Card className="min-w-0 flex-[3_1_520px] gap-5 p-7">
-          <AnimatePresence mode="wait">
             <motion.div
               key={atual}
-              initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }}
+              initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.18 }}
               className="flex flex-col gap-5"
             >
@@ -78,14 +77,13 @@ export function Consulta() {
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {etapa.campos.map(([label], index) => (
-                  <Label key={label}>
+                  <Label key={label} htmlFor={`consulta-${atual}-${index}`}>
                     {label}
-                    <Input value={rascunho[atual][index]} inputMode={/\(kg\)|\(cm\)|\(mm\)|\(mg\/dL\)|\(ng\/mL\)|\(g\/dL\)|\(kcal\)|\(g\/kg\)/.test(label)? "decimal":"text"} onChange={e=>{const v=e.target.value;setAlterado(true);setRascunho(old=>old.map((row,i)=>i===atual?row.map((value,j)=>j===index?v:value):row));}} placeholder="Preencher" />
+                    <Input id={`consulta-${atual}-${index}`} value={rascunho[atual][index]} inputMode={/\(kg\)|\(cm\)|\(mm\)|\(mg\/dL\)|\(ng\/mL\)|\(g\/dL\)|\(kcal\)|\(g\/kg\)/.test(label)? "decimal":"text"} onInput={e=>{const v=e.currentTarget.value;setAlterado(true);setRascunho(old=>old.map((row,i)=>i===atual?row.map((value,j)=>j===index?v:value):row));}} onChange={()=>{}} placeholder="Preencher" />
                   </Label>
                 ))}
               </div>
             </motion.div>
-          </AnimatePresence>
           <CardFooter className="justify-between border-t border-[#EEF3EE] pt-4">
             <Button variant="outline" disabled={atual === 0} onClick={() => setAtual(atual - 1)}>Etapa anterior</Button>
             <Button disabled={atual === etapasConsulta.length - 1} onClick={() => setAtual(atual + 1)}>Próxima etapa</Button>

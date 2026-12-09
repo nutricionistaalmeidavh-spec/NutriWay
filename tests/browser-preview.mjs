@@ -13,8 +13,11 @@ try{
   await page.screenshot({path:output+'/dashboard-'+width+'.png',fullPage:true});
   await page.getByRole('link',{name:'Iniciar consulta'}).click();await page.getByRole('heading',{name:'Carlos Mendes'}).waitFor();
   await page.getByLabel('Peso (kg)',{exact:true}).fill('79');
+  await page.getByText('Rascunho em memória',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Próxima etapa'}).click();
+  await page.getByRole('heading',{name:'Exames',exact:true}).waitFor();
   await page.getByRole('button',{name:'Etapa anterior'}).click();
+  await page.getByRole('heading',{name:'Antropometria',exact:true}).waitFor();
   assert.equal(await page.getByLabel('Peso (kg)',{exact:true}).inputValue(),'79');
   assert.equal(await overflow(),false,'consulta overflow '+width);
   await page.screenshot({path:output+'/consulta-'+width+'.png',fullPage:true});
