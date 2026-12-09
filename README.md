@@ -1,28 +1,23 @@
 # NutriWay
 
-Sistema para nutricionistas — **web-first**, com versão **desktop** (Electron) usando o mesmo front-end.
-O nutricionista faz login e acessa seus dados de qualquer computador.
+Sistema nutricional independente, web-first na experiência e offline-first no desktop, com banco próprio. React + TypeScript + Vite e Electron compartilham a interface do nutricionista; PWA própria para o paciente. Não há importação ou migração de banco do NutriDesk.
 
-## Arquitetura
+## Arquitetura planejada
 
-```
-apps/
-  web/       React + TypeScript (navegador e base do desktop)
-  api/       Cloudflare Worker + D1 (dados) + R2 (PDFs, fotos, exames)
-  desktop/   Electron carregando o app web (offline/sync no P2)
-packages/
-  shared/    tipos, cálculos nutricionais e validações compartilhados
-docs/
-  ROADMAP.md
-```
+- apps/web: interface do nutricionista
+- apps/desktop: Electron e SQLite local, sem internet obrigatória
+- apps/patient: PWA do paciente
+- apps/api: contratos de API, adaptadores Node/self-hosted e Cloudflare Worker/D1/R2 opcionais
+- packages/shared: tipos/validações; extrair pacotes de UI, domínio clínico, nutrição, dados, otimização, sync e documentos conforme necessidade
 
-### Princípios
-- **Multi-tenant desde o dia 1:** toda tabela de dados clínicos tem `nutricionista_id`, filtrado sempre no backend.
-- **LGPD:** dados de saúde → consentimento do paciente, log de acesso (`audit_log`), criptografia em trânsito e em repouso.
-- **Cálculos no `packages/shared`:** fórmulas (GET, %G, macros) testadas e iguais no web e no desktop.
-- **P0 100% online;** offline/sync do desktop só no P2.
+Core sem API ou assinatura paga obrigatória; nuvem e serviços gerenciados opcionais. Multi-tenant por consultório com autorização, integridade referencial, governança LGPD e auditoria. Fórmulas clínicas versionadas, testadas e compartilhadas; publicação de prescrições exige aprovação profissional.
 
 ## Status
-Fase de concepção. UI das telas principais definida (docs/UI.md). Próximo passo: scaffold do `apps/web`.
 
-Veja [docs/ROADMAP.md](docs/ROADMAP.md) e [docs/UI.md](docs/UI.md).
+PR #1 integrou a estrutura inicial, schema D1 preliminar e três protótipos visuais. O app ainda não está implementado. Próximo passo: P0 (fundação/segurança/persistência) e P1 (scaffold e design system com os fluxos do Claude).
+
+- [Roadmap P0–P16](docs/ROADMAP.md)
+- [Direção visual original](docs/UI.md)
+- [Revisão e critérios de UI](docs/UI-REVIEW.md)
+
+Os protótipos em docs/design são referência do canvas, não código de produção.
