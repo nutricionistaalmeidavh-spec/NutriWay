@@ -8,6 +8,8 @@ import { Consulta } from '@/pages/Consulta';
 import { Plano } from '@/pages/Plano';
 import { Clinica } from '@/pages/Clinica';
 import { PatientPortal } from '@/pages/Patient';
+import { Settings } from '@/pages/Settings';
+import { SupportDocuments } from '@/pages/SupportDocuments';
 import { Planning } from '@/pages/Planning';
 import { Foods, DietPlans } from '@/pages/Nutrition';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
@@ -43,6 +45,9 @@ createRoot(document.getElementById('root')!).render(
           <Route path="alimentos" element={<Foods />} />
           <Route path="dietas" element={<DietPlans />} />
           <Route path="planejamento" element={<Planning />} />
+          <Route path="apoio" element={<SupportDocuments mode="support" />} />
+          <Route path="documentos" element={<SupportDocuments mode="documents" />} />
+          <Route path="config" element={<Settings />} />
           <Route path="*" element={<EmBreve />} />
         </Route>
       </Routes>

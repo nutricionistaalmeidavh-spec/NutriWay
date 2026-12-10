@@ -1,0 +1,3 @@
+CREATE TABLE clinical_support(workspace_id TEXT NOT NULL,patient_id TEXT NOT NULL,revision INTEGER NOT NULL CHECK(revision>0),value_json TEXT NOT NULL CHECK(json_valid(value_json)),PRIMARY KEY(workspace_id,patient_id),FOREIGN KEY(workspace_id,patient_id) REFERENCES pacientes(workspace_id,id));
+CREATE TABLE document_brand(workspace_id TEXT PRIMARY KEY REFERENCES workspaces(id),revision INTEGER NOT NULL CHECK(revision>0),value_json TEXT NOT NULL CHECK(json_valid(value_json)));
+CREATE TABLE desktop_sync_links(workspace_id TEXT NOT NULL REFERENCES workspaces(id),local_path TEXT NOT NULL,remote_origin TEXT NOT NULL,remote_path TEXT NOT NULL,local_revision INTEGER NOT NULL,remote_revision INTEGER NOT NULL,PRIMARY KEY(workspace_id,local_path,remote_origin,remote_path));

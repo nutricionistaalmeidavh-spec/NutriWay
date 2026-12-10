@@ -19,7 +19,7 @@ jobs:
       - run: npm run check
       - name: Install test runtimes
         run: |
-          npm install --prefix "$RUNNER_TEMP/nutriway-worker-qa" --no-save --package-lock=false wrangler@4 playwright@1.56.1
+          npm install --prefix "$RUNNER_TEMP/nutriway-worker-qa" --no-save --package-lock=false wrangler@4 playwright@1.56.1 axe-core@4.10.3
           "$RUNNER_TEMP/nutriway-worker-qa/node_modules/.bin/playwright" install --with-deps chromium
       - name: Apply migrations to isolated D1 emulator
         env:
@@ -34,6 +34,7 @@ jobs:
           trap 'cat "$RUNNER_TEMP/nutriway-worker.log" | tail -40' EXIT
           for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4174/health >/dev/null && break; sleep 1; done
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/nutriway-worker-qa/node_modules/playwright/index.mjs" node tests/worker-clinical.mjs
+          AXE_PATH="$RUNNER_TEMP/nutriway-worker-qa/node_modules/axe-core/axe.min.js" PLAYWRIGHT_MODULE="$RUNNER_TEMP/nutriway-worker-qa/node_modules/playwright/index.mjs" node tests/p15-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

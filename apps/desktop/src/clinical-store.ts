@@ -1,11 +1,12 @@
 import {DatabaseSync} from 'node:sqlite';
-import {mkdirSync,readFileSync} from 'node:fs';
+import {mkdirSync,readFileSync,chmodSync} from 'node:fs';
 import {join} from 'node:path';
 import {openSqlite} from './sqlite.ts';
-const migrationNames=['0001_init.sql','0002_clinical.sql','0003_finalization.sql','0004_nutrition.sql','0005_planning.sql'];
+const migrationNames=['0001_init.sql','0002_clinical.sql','0003_finalization.sql','0004_nutrition.sql','0005_planning.sql','0006_support.sql','0007_replica.sql'];
 export function openClinicalStore(directory:string){
- mkdirSync(directory,{recursive:true});const path=join(directory,'clinical-preview.sqlite');
+ mkdirSync(directory,{recursive:true,mode:0o700});if(process.platform!=='win32')chmodSync(directory,0o700);const path=join(directory,'clinical-preview.sqlite');
  const db=new DatabaseSync(path);try{
+  if(process.platform!=='win32')chmodSync(path,0o600);
   db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
   const version=Number(db.prepare('PRAGMA user_version').get()?.user_version??0);
   if(!Number.isInteger(version)||version<0||version>migrationNames.length)throw new Error('Versão local incompatível');

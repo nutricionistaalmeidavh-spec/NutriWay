@@ -3,6 +3,7 @@ export type AssessmentInput={weight:number;height:number;age:number;sex:'F'|'M';
 export function calculateAssessment(x:AssessmentInput){
  const {weight:w,height:h,age:a,sex,formula,activity,protocol}=x;
  if(![w,h,a,activity].every(Number.isFinite)||w<20||w>400||h<100||h>250||!Number.isInteger(a)||a<18||a>100||activity<1||activity>2.5||!['F','M'].includes(sex)||!['mifflin','harris','fao'].includes(formula)||!['none','pollock3','pollock7','durnin'].includes(protocol))throw new Error('Dados fora dos limites do protocolo adulto');
+ if(formula==='mifflin'&&(a<19||a>78))throw new Error('Idade fora da população original de Mifflin-St Jeor (19–78 anos)');
  const m=sex==='M';
  const resting=formula==='mifflin'?10*w+6.25*h-5*a+(m?5:-161):formula==='harris'?(m?88.362+13.397*w+4.799*h-5.677*a:447.593+9.247*w+3.098*h-4.330*a):a<30?(m?15.3*w+679:14.7*w+496):a<60?(m?11.6*w+879:8.7*w+829):(m?13.5*w+487:10.5*w+596);
  if(resting<=0)throw new Error('Estimativa energética inválida');

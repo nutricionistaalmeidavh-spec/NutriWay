@@ -16,6 +16,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: P15 license inventory
+        run: node tools/p15-license-inventory.mjs
+      - name: P15 dependency advisories (runtime)
+        run: npm audit --omit=dev --audit-level=high --json > artifacts/p15/npm-audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nutriway-p15-inventory
+          path: artifacts/p15
+          if-no-files-found: ignore
       - name: Cache Chromium
         uses: actions/cache@v4
         with:
