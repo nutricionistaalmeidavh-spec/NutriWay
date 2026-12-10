@@ -2,6 +2,8 @@
 
 Status: P0/P1 integrados (#3/#4), CI web, axe e Electron nativo validados. P2–P4 integrados (#5/#6) em homologação (ver P2-P4.md e FINALIZACAO-P2-P4.md); P5/P6 mergeados e validados no PR #7; P7–P10 em homologação no PR #8 (ver P7-P10.md); não confundir implementação inicial com aceite clínico de produção. Base: PR #1, protótipos em docs/design e curadoria de projetos abertos. NutriWay é produto independente: banco novo, sem importador, migração ou compatibilidade com NutriDesk.
 
+P13/P14: implementação incremental em branch dedicada; ver [escopo e limitações](P13-P14.md). P11/P12 permanecem no roadmap, sem mudança de escopo.
+
 ## Decisões vinculantes
 - TypeScript como linguagem de aplicação: React/Vite no web, Electron no desktop, PWA do paciente; sem Python/PySide6/Rust obrigatórios.
 - Core R$ 0 em dependências de serviço, self-hosted e bibliotecas abertas; Cloudflare Workers/D1/R2 opcionais dentro de cotas, sem cobrança automática. Adaptador Node/SQLite e armazenamento de arquivos local para self-hosting. Custos de infraestrutura/energia são externos. IA, WhatsApp pago e hospedagem gerenciada somente opcionais, nunca bloqueiam core.
