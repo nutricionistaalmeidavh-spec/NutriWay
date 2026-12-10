@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BookOpen,
   ClipboardList,
@@ -31,6 +31,7 @@ const itens: { to: string; label: string; icon: LucideIcon }[] = [
 
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
+  const location = useLocation();
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -46,7 +47,7 @@ export function Layout() {
       <nav
         aria-label="Menu principal"
         className={cn(
-          'flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar px-3 py-2.5 md:flex-col md:items-stretch md:border-r md:border-b-0 md:px-3 md:py-6',
+          'flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar px-3 py-2.5 md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-6',
           collapsed ? 'md:w-[76px]' : 'md:w-[236px]',
         )}
       >
@@ -68,7 +69,13 @@ export function Layout() {
         >
           {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
         </button>
-        {itens.map(({ to, label, icon: Icon }) => (
+        {itens.map(({ to, label, icon: Icon }, index) => (
+          <div key={to} className="contents">
+            {[0, 3, 6, 8].includes(index) && !collapsed && (
+              <p className="mt-3 hidden px-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground md:block">
+                {({ 0: 'Atendimento', 3: 'Nutrição', 6: 'Clínica', 8: 'Administração' } as Record<number, string>)[index]}
+              </p>
+            )}
           <NavLink
             key={to}
             to={to}
@@ -89,9 +96,13 @@ export function Layout() {
               </>
             )}
           </NavLink>
+          </div>
         ))}
       </nav>
-      <main className="flex min-w-0 flex-1 flex-col gap-[22px] p-4 md:px-9 md:py-7">
+      <main className="flex min-w-0 flex-1 flex-col gap-[22px] p-4 md:px-8 md:py-6">
+        <p className="text-xs font-semibold text-muted-foreground" aria-label="Área atual">
+          NutriWay / {itens.find((item) => item.to === location.pathname)?.label ?? 'Consultório'}
+        </p>
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"

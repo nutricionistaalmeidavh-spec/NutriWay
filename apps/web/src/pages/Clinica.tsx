@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { ClinicalDialog } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 // Curvas OMS (~900 KB) só carregam ao abrir a avaliação pediátrica.
@@ -105,7 +106,7 @@ function Area({ label, value, onChange }: { label: string; value: string; onChan
     </label>
   );
 }
-export function Clinica() {
+export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]),
     [workspace, setWorkspace] = useState('');
   const [mode, setMode] = useState<'login' | 'register' | 'recover' | 'email-reset'>('login'),
@@ -130,6 +131,8 @@ export function Clinica() {
     [sex, setSex] = useState(''),
     [phone, setPhone] = useState(''),
     [contact, setContact] = useState('');
+  const [patientDialog, setPatientDialog] = useState(false);
+  const [appointmentDialog, setAppointmentDialog] = useState(false);
   const [appointment, setAppointment] = useState(''),
     [selected, setSelected] = useState<Consult | null>(null),
     [draft, setDraft] = useState<Details>(emptyDetails),
@@ -188,6 +191,8 @@ export function Clinica() {
     };
   }, []);
   useResetOnChange([workspace], () => {
+    setPatientDialog(false);
+    setAppointmentDialog(false);
     setSelected(null);
     setPatientId('');
     setEditingPatient(null);
@@ -298,7 +303,7 @@ export function Clinica() {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header>
-        <h1 className="text-2xl font-bold">Consultório NutriWay</h1>
+        <h1 className="text-2xl font-bold">{agendaOnly ? 'Agenda de atendimentos' : 'Consultório NutriWay'}</h1>
         <p className="text-sm text-muted-foreground">
           Homologação clínica · use exclusivamente dados fictícios.
         </p>
@@ -326,7 +331,7 @@ export function Clinica() {
       {loading ? (
         <p role="status">Carregando acesso…</p>
       ) : !active ? (
-        <Card className="max-w-xl gap-4">
+        <Card tone="feature" className="mx-auto w-full max-w-xl gap-4">
           <CardTitle>
             {mode === 'login' ? 'Entrar' : mode === 'register' ? 'Criar conta de teste' : 'Recuperar acesso'}
           </CardTitle>
@@ -522,9 +527,13 @@ export function Clinica() {
               </Card>
             ))}
           </div>
-          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+          <div className={agendaOnly ? 'grid min-w-0 gap-4' : 'grid min-w-0 gap-4 lg:grid-cols-2'}>
+            {!agendaOnly && (
             <Card className="gap-4">
-              <CardTitle>Pacientes</CardTitle>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle>Pacientes</CardTitle>
+                {write && <Button onClick={() => setPatientDialog(true)}>Novo paciente</Button>}
+              </div>
               <Field label="Buscar paciente" value={query} onChange={setQuery} />
               <div className="max-h-80 overflow-y-auto">
                 {patients
@@ -552,6 +561,7 @@ export function Clinica() {
                           variant="outline"
                           disabled={busy}
                           onClick={() => {
+                            setPatientDialog(true);
                             setEditingPatient(p);
                             setPatientName(p.nome);
                             setBirth(p.data_nascimento ?? '');
@@ -588,9 +598,11 @@ export function Clinica() {
                   <p className="text-sm text-muted-foreground">Nenhum paciente cadastrado.</p>
                 )}
               </div>
-              {write && (
+              {write && patientDialog && (
+                <ClinicalDialog title={editingPatient ? 'Editar paciente' : 'Novo paciente'} onClose={() => setPatientDialog(false)} busy={busy}>
+                {error && <p role="alert" className="text-destructive">{error}</p>}
                 <form
-                  className="flex flex-col gap-3 border-t pt-3"
+                  className="flex flex-col gap-3"
                   onSubmit={(e) => {
                     e.preventDefault();
                     void run(async () => {
@@ -614,10 +626,10 @@ export function Clinica() {
                       setContact('');
                       await refresh();
                       setNotice('Paciente salvo.');
+                      setPatientDialog(false);
                     });
                   }}
                 >
-                  <h2 className="font-semibold">{editingPatient ? 'Editar paciente' : 'Novo paciente'}</h2>
                   <Field label="Nome do paciente" value={patientName} onChange={setPatientName} required />
                   <Field label="Nascimento" type="date" value={birth} onChange={setBirth} />
                   <label className="text-sm font-semibold">
@@ -649,11 +661,18 @@ export function Clinica() {
                     </Button>
                   )}
                 </form>
+                </ClinicalDialog>
               )}
             </Card>
+            )}
             <Card className="gap-4">
-              <CardTitle>Agenda e prontuário</CardTitle>
-              {write && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle>Agenda e prontuário</CardTitle>
+                {write && <Button onClick={() => setAppointmentDialog(true)}>Novo atendimento</Button>}
+              </div>
+              {write && appointmentDialog && (
+                <ClinicalDialog title="Agendar atendimento" onClose={() => setAppointmentDialog(false)} busy={busy}>
+                {error && <p role="alert" className="text-destructive">{error}</p>}
                 <form
                   className="flex flex-col gap-3"
                   onSubmit={(e) => {
@@ -666,6 +685,7 @@ export function Clinica() {
                       await refresh();
                       await openConsult(r.id);
                       setNotice('Consulta criada.');
+                      setAppointmentDialog(false);
                     });
                   }}
                 >
@@ -700,6 +720,7 @@ export function Clinica() {
                   />
                   <Button disabled={busy || !patientId}>Agendar consulta</Button>
                 </form>
+                </ClinicalDialog>
               )}
               <div className="max-h-96 overflow-y-auto">
                 {consults
@@ -756,8 +777,8 @@ export function Clinica() {
             </Card>
           </div>
           {selected && (
-            <Card className="gap-4">
-              <div className="flex flex-wrap justify-between gap-2">
+            <Card tone="feature" className="gap-4">
+              <div className="nw-editor-header flex flex-wrap justify-between gap-2">
                 <CardTitle>
                   Atendimento · {patients.find((p) => p.id === selected.paciente_id)?.nome} ·{' '}
                   {selected.estado}
@@ -772,7 +793,7 @@ export function Clinica() {
                   Fechar
                 </Button>
               </div>
-              <nav aria-label="Etapas do atendimento" className="flex flex-wrap gap-2">
+              <nav aria-label="Etapas do atendimento" className="nw-steps flex flex-wrap gap-2">
                 {steps.map((s, i) => (
                   <Button
                     key={s}

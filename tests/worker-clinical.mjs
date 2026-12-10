@@ -49,6 +49,8 @@ try {
   await page.getByLabel('Senha (mínimo 12 caracteres)').fill('senha fictícia robusta UI');
   await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
   await page.getByRole('button', { name: 'Guardei o código' }).click();
+  await page.getByRole('button', { name: 'Novo paciente', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Novo paciente' }).waitFor();
   await page.getByLabel('Nome do paciente').fill('Paciente fictício UI');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await page.getByText('Paciente salvo.', { exact: true }).waitFor();
@@ -56,6 +58,8 @@ try {
   await page.getByLabel('Nome do paciente').fill('Paciente revisado UI');
   await page.getByRole('button', { name: 'Salvar paciente' }).click();
   await page.getByRole('button', { name: 'Paciente revisado UI', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Novo atendimento' }).click();
+  await page.getByRole('dialog', { name: 'Agendar atendimento' }).waitFor();
   await page.getByLabel('Paciente para atendimento').selectOption({ label: 'Paciente revisado UI' });
   await page.getByLabel('Data e hora').fill('2026-12-09T10:00');
   await page.getByRole('button', { name: 'Agendar consulta' }).click();
@@ -101,6 +105,8 @@ try {
   await page.getByRole('button', { name: 'Salvar alimento' }).click();
   await page.getByText('Alimento cadastrado.', { exact: true }).waitFor();
   await page.goto(origin + '/#/dietas');
+  await page.getByRole('button', { name: 'Novo plano', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Novo plano' }).waitFor();
   await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente revisado UI' });
   await page.getByLabel('Título do plano').fill('Plano QA');
   await page.getByRole('button', { name: 'Criar rascunho' }).click();

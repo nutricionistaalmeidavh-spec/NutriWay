@@ -69,6 +69,7 @@ createRoot(document.getElementById('root')!).render(
                 <Route path="consulta" element={<Navigate to="/clinica" replace />} />
                 <Route path="plano" element={<Navigate to="/dietas" replace />} />
                 <Route path="clinica" element={<Clinica />} />
+                <Route path="agenda" element={<Clinica agendaOnly />} />
                 <Route path="alimentos" element={<Foods />} />
                 <Route path="dietas" element={<DietPlans />} />
                 <Route path="planejamento" element={<Planning />} />

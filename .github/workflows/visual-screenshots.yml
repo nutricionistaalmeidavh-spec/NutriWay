@@ -180,6 +180,7 @@ jobs:
             await section('apoio',async()=>{await page.goto(origin+'/#/apoio'); await page.getByLabel('Paciente',{exact:true}).selectOption(pid);await page.getByText('Acompanhamento',{exact:true}).waitFor();await page.getByLabel('Data de retorno').fill(date(30));await page.getByLabel('Meta de adesão (%) definida pelo profissional').fill('85');await shot('16-apoio-clinico');});
             await section('documentos',async()=>{
               await page.goto(origin+'/#/documentos');await page.getByLabel('Paciente',{exact:true}).selectOption(pid);
+              await page.getByRole('button',{name:'Identidade visual'}).click();
               await page.getByLabel('Nome da marca').fill('Clínica Horizonte — Demo');
               const logo = await page.evaluate(()=>{const c=document.createElement('canvas');c.width=300;c.height=110;const x=c.getContext('2d');x.fillStyle='#2f7d4f';x.fillRect(0,0,300,110);x.fillStyle='#fff';x.font='bold 24px sans-serif';x.fillText('HORIZONTE NUTRI',28,62);return c.toDataURL('image/png').split(',')[1];});
               await page.getByLabel('Logotipo',{exact:true}).setInputFiles({name:'logo-demo.png',mimeType:'image/png',buffer:Buffer.from(logo,'base64')});

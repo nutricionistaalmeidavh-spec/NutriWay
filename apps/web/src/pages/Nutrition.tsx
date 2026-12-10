@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Undo2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ClinicalDialog, Coverage } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -392,7 +393,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
           {error}
         </p>
       )}
-      {tab === 'list' && (
+      {(tab === 'list' || tab === 'food') && (
         <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
           <Card className="gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -534,6 +535,8 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
         </div>
       )}
       {tab === 'food' && (
+        <ClinicalDialog title="Novo alimento" onClose={() => setTab('list')} busy={busy}>
+        {error && <p role="alert" className="text-destructive">{error}</p>}
         <NewFood
           busy={busy}
           onSave={(data) =>
@@ -543,6 +546,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
             })
           }
         />
+        </ClinicalDialog>
       )}
       {tab === 'recipe' && (
         <Recipe
@@ -850,6 +854,7 @@ export function DietPlans() {
 }
 function Plans({ w, write }: { w: string; write: boolean }) {
   const base = '/w/' + w;
+  const [newPlan, setNewPlan] = useState(false);
   const [patients, setPatients] = useState<Patient[]>([]),
     [consults, setConsults] = useState<Consultation[]>([]),
     [rows, setRows] = useState<PlanRow[]>([]),
@@ -918,8 +923,10 @@ function Plans({ w, write }: { w: string; write: boolean }) {
         />
       ) : (
         <>
-          <Card className="gap-4">
-            <CardTitle>Novo plano</CardTitle>
+          {write && <div className="flex justify-end"><Button onClick={() => setNewPlan(true)}>Novo plano</Button></div>}
+          {write && newPlan && (
+          <ClinicalDialog title="Novo plano" onClose={() => setNewPlan(false)} busy={busy}>
+            {error && <p role="alert" className="text-destructive">{error}</p>}
             {write ? (
               <>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -987,6 +994,7 @@ function Plans({ w, write }: { w: string; write: boolean }) {
                         consultationId: consult,
                       });
                       await open(r.id);
+                      setNewPlan(false);
                     })
                   }
                 >
@@ -997,7 +1005,8 @@ function Plans({ w, write }: { w: string; write: boolean }) {
             ) : (
               <p>Seu perfil permite apenas consulta.</p>
             )}
-          </Card>
+          </ClinicalDialog>
+          )}
           <Card className="gap-3">
             <CardTitle>Prescrições e rascunhos</CardTitle>
             {rows.length ? (
@@ -1153,7 +1162,7 @@ function PlanEditor({
   }
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="nw-editor-header flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">{draft.title}</h2>
           <p className="text-sm text-muted-foreground">
@@ -1385,7 +1394,7 @@ function PlanEditor({
             </Card>
           )}
           {draft.meals.map((m, mi) => (
-            <Card key={mi} className="gap-3">
+            <Card key={mi} className="nw-meal gap-3">
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_130px]">
                 <TextField
                   label="Refeição"
@@ -1545,21 +1554,18 @@ function PlanEditor({
             Nova refeição
           </Button>
           {picker && (
-            <Card className="gap-2">
-              <div className="flex justify-between">
-                <CardTitle>
-                  {picker.item === undefined ? 'Selecionar alimento' : 'Selecionar substituição'}
-                </CardTitle>
-                <Button variant="ghost" onClick={() => setPicker(null)}>
-                  Fechar busca
-                </Button>
-              </div>
+            <ClinicalDialog
+              title={picker.item === undefined ? 'Selecionar alimento' : 'Selecionar substituição'}
+              description="Busque no catálogo e adicione à refeição atual."
+              variant="drawer"
+              onClose={() => setPicker(null)}
+            >
               <FoodSearch w={w} onPick={pick} />
-            </Card>
+            </ClinicalDialog>
           )}
         </fieldset>
         <div className="flex flex-col gap-4 xl:sticky xl:top-4 self-start">
-          <Card className="gap-3">
+          <Card tone="feature" className="gap-3">
             <CardTitle>Total do dia</CardTitle>
             {summary ? (
               nutrientKeys.map((k) => (
@@ -1577,6 +1583,7 @@ function PlanEditor({
               Substituições não entram no total principal. Valores parciais não representam o total completo.
             </p>
             {draft.targetKcal !== null && <p className="text-sm">Meta: {fmt(draft.targetKcal)} kcal</p>}
+            <Coverage value={summary?.totals.kcal.value ?? null} target={draft.targetKcal} />
           </Card>
           {summary && (
             <Card className="gap-2">

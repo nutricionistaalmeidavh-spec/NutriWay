@@ -21,11 +21,13 @@ try {
   await page.getByLabel('Senha (mínimo 12 caracteres)').fill('senha fictícia robusta P15');
   await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
   await page.getByRole('button', { name: 'Guardei o código' }).click();
+  await page.getByRole('button', { name: 'Novo paciente', exact: true }).click();
   await page.getByLabel('Nome do paciente').fill('Paciente fictício P15');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await page.getByText('Paciente salvo.', { exact: true }).waitFor();
   await page.goto(origin + '/#/documentos');
   await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente fictício P15' });
+  await page.getByRole('button', { name: 'Identidade visual' }).click();
   await page.getByLabel('Nome da marca').fill('Clínica Fictícia P15');
   const logo = await page.evaluate(() => {
     const c = document.createElement('canvas');
@@ -45,6 +47,7 @@ try {
   await page.getByRole('img', { name: 'Logotipo do consultório' }).waitFor();
   await page.getByRole('button', { name: 'Salvar identidade visual' }).click();
   await page.getByText('Identidade visual salva.', { exact: true }).waitFor();
+  await page.getByRole('dialog', { name: 'Identidade visual' }).getByRole('button', { name: 'Fechar' }).click();
   await page.getByLabel('Tipo de documento').selectOption('notes');
   await page.getByLabel('Identificação profissional e CRN').fill('Nutricionista fictício CRN 000');
   const special = 'Maçã, pão, ação, 20 µg, 37 °C, α e β — revisão nutricional.';

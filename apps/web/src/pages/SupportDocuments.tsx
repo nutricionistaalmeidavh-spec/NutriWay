@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { ClinicalDialog } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -477,6 +478,7 @@ function Documents({
   const [brand, setBrand] = useState<Brand>({ name: '', logo: '' }),
     [brandRevision, setBrandRevision] = useState<number | null>(null),
     [brandNotice, setBrandNotice] = useState('');
+  const [brandOpen, setBrandOpen] = useState(false);
   const brandPath = base + '/document-brand';
   useEffect(() => {
     let live = true;
@@ -642,7 +644,13 @@ function Documents({
   return (
     <div className="flex flex-col gap-4">
       <Card className="gap-3 print:hidden">
-        <CardTitle>Preparar documento</CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Preparar documento</CardTitle>
+          <Button variant="outline" onClick={() => setBrandOpen(true)}>Identidade visual</Button>
+        </div>
+        {brandOpen && (
+          <ClinicalDialog title="Identidade visual" variant="drawer" onClose={() => setBrandOpen(false)}>
+          {error && <p role="alert" className="text-destructive">{error}</p>}
         <Field label="Nome da marca">
           <Input
             value={brand.name}
@@ -676,6 +684,8 @@ function Documents({
           Salvar identidade visual
         </Button>
         {brandNotice && <p role="status">{brandNotice}</p>}
+          </ClinicalDialog>
+        )}
         <fieldset disabled={busy} className="flex flex-col gap-3">
           <Field label="Tipo de documento">
             <select

@@ -1,5 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { ClinicalPhoto } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -447,7 +448,7 @@ export function PatientPortal() {
           {home && !usable && <p role="alert">A validade offline terminou. Reconecte com seu código.</p>}
           {usable && home && (
             <>
-              <nav aria-label="Áreas do paciente" className="flex flex-wrap gap-2">
+              <nav aria-label="Áreas do paciente" className="nw-patient-nav flex flex-wrap gap-2">
                 {(['plan', 'week', 'journal'] as const).map((t) => (
                   <Button key={t} variant={tab === t ? 'default' : 'outline'} onClick={() => setTab(t)}>
                     {{ plan: 'Plano', week: 'Semana e compras', journal: 'Diário' }[t]}
@@ -586,7 +587,7 @@ export function PatientPortal() {
                           {r.day} · {r.kind}
                         </strong>
                         {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
-                          <img src={r.payload.data} alt="Foto alimentar" className="max-h-40 rounded" />
+                          <ClinicalPhoto src={r.payload.data} alt="Foto alimentar" />
                         ) : (
                           <p className="text-sm break-words">
                             {Object.entries(r.payload)
