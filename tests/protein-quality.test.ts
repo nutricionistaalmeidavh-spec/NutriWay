@@ -6,7 +6,7 @@ test('Hub parser accepts true fecal measures only, matches exact NI_ID and prese
 
 import {bundledEvidence} from '../packages/shared/src/protein-evidence.ts';
 import {validateEvidence} from '../packages/shared/src/protein-quality.ts';
-test('bundled Hub evidence retains provenance and valid complete profiles',()=>{assert.equal(bundledEvidence.length,139);assert.equal(new Set(bundledEvidence.map(x=>x.fdcId)).size,76);for(const e of bundledEvidence){validateEvidence(e);assert.equal(Object.keys(e.aaMgPerG).length,9);assert.ok(e.measurementIds[0].startsWith('PRO_'));assert.ok(e.source&&e.compositionSource);}});
+test('bundled Hub evidence retains provenance and valid complete profiles',()=>{assert.equal(bundledEvidence.length,251);assert.equal(new Set(bundledEvidence.map(x=>x.fdcId).filter(Boolean)).size,76);for(const e of bundledEvidence){validateEvidence(e);assert.equal(Object.keys(e.aaMgPerG).length,9);assert.ok(e.measurementIds[0].startsWith('PRO_'));assert.ok(e.source&&e.compositionSource);}});
 
 import {literatureEvidence} from '../packages/shared/src/protein-literature.ts';
 test('literature mean references reproduce published rounded child scores; hemp lacks tryptophan',()=>{assert.equal(literatureEvidence.length,17);for(const e of literatureEvidence)validateEvidence(e);const rice=literatureEvidence[1];const r=proteinQuality([{proteinG:10,aaMgPerG:rice.aaMgPerG,ilealMgPerG:rice.ilealMgPerG}],referencePatterns.preschool1991,referencePatterns.child2013);assert.equal(Math.round(r.diaas!.score),47);assert.equal(r.aas,null);assert.equal(r.pdcaas,null);const hemp=literatureEvidence[3];assert.equal(proteinQuality([{proteinG:10,aaMgPerG:{},ilealMgPerG:hemp.ilealMgPerG}]).diaas,null);});
