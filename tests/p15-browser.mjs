@@ -31,10 +31,10 @@ try{
  await page.getByLabel(/Conferi paciente, versão/).check();
  const dl=page.waitForEvent('download');await page.getByRole('button',{name:'Baixar PDF'}).click();const download=await dl;
  await download.saveAs(output+'/documento-marca.pdf');const pdf=await readFile(output+'/documento-marca.pdf','ascii');
- assert.match(pdf,/^%PDF-1\.4/);assert.ok(Number(pdf.match(/\/Count (\d+)/)?.[1])>=2);
- const stream=pdf.match(/\/Filter \[\/ASCIIHexDecode \/DCTDecode\][\s\S]*?stream\n([0-9A-Fa-f]+)>/);assert.ok(stream,'Imagem da página PDF');
+ assert.match(pdf,/^%PDF-1\.7/);assert.match(pdf,/\/StructTreeRoot/);assert.match(pdf,/\/Marked true/);assert.match(pdf,/\/ToUnicode/);assert.match(pdf,/<61> <03B1>/);assert.ok(Number(pdf.match(/\/Count (\d+)/)?.[1])>=2);
+ const stream=pdf.match(/\/Filter \[\/ASCIIHexDecode \/DCTDecode\][\s\S]*?stream\n([0-9A-Fa-f]+)>/);assert.ok(stream,'Logotipo incorporado no PDF');
  const jpeg=Buffer.from(stream[1],'hex');await writeFile(output+'/documento-marca-pagina.jpg',jpeg);
- const color=await page.evaluate(async base64=>{const image=new Image();image.src='data:image/jpeg;base64,'+base64;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);return Array.from(ctx.getImageData(90,90,1,1).data);},jpeg.toString('base64'));
+ const color=await page.evaluate(async base64=>{const image=new Image();image.src='data:image/jpeg;base64,'+base64;await image.decode();const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);return Array.from(ctx.getImageData(8,8,1,1).data);},jpeg.toString('base64'));
  assert.ok(color[1]>color[0]+25&&color[1]>color[2]+15,'logotipo presente no PDF real');
  await page.screenshot({path:output+'/documento-desktop.png',fullPage:true});
  for(const width of [1440,1366,1024,390]){
