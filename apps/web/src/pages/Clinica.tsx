@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Pediatric } from './Pediatric';
+// Curvas OMS (~900 KB) só carregam ao abrir a avaliação pediátrica.
+const Pediatric = lazy(() => import('./Pediatric').then((m) => ({ default: m.Pediatric })));
 import { anamnesisTemplates } from '../../../../packages/shared/src/templates';
 import type { GrowthInput } from '../../../../packages/shared/src/growth';
 import { calculateAssessment, type AssessmentInput } from '../../../../packages/shared/src/assessment';
@@ -913,7 +914,15 @@ export function Clinica() {
                     {assessmentKind === 'adult' ? (
                       <Assessment key={selected.id} onSave={saveAssessment} />
                     ) : (
-                      <Pediatric key={selected.id} onSave={saveAssessment} />
+                      <Suspense
+                        fallback={
+                          <p role="status" className="text-sm text-muted-foreground">
+                            Carregando…
+                          </p>
+                        }
+                      >
+                        <Pediatric key={selected.id} onSave={saveAssessment} />
+                      </Suspense>
                     )}
                   </>
                 )}

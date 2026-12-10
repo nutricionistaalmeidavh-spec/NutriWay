@@ -1,11 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import {
   calendarDates,
   calendarSuggestion,
   substitutionSuggestions,
   type CalendarMode,
 } from '../../../../packages/shared/src/consolidation';
-import { ProteinQuality } from './ProteinQuality';
+// Bases de qualidade proteica (~730 KB) só carregam quando o detalhe é aberto.
+const ProteinQuality = lazy(() => import('./ProteinQuality').then((m) => ({ default: m.ProteinQuality })));
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -398,7 +399,17 @@ function Lab({ base, plans }: { base: string; plans: Plan[] }) {
           </div>
         )}
       </Card>
-      {x.detail && <ProteinQuality key={x.detail.id} snapshot={x.detail.snapshot ?? x.detail.summary} />}
+      {x.detail && (
+        <Suspense
+          fallback={
+            <p role="status" className="text-sm text-muted-foreground">
+              Carregando…
+            </p>
+          }
+        >
+          <ProteinQuality key={x.detail.id} snapshot={x.detail.snapshot ?? x.detail.summary} />
+        </Suspense>
+      )}
       <Amino protein={report?.nutrients.protein?.value ?? null} />
     </div>
   );
