@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync,statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {performance} from 'node:perf_hooks';
@@ -9,6 +9,7 @@ import {createClinicalBridge} from '../apps/desktop/src/clinical-bridge.ts';
 test('massa sintética de 1000 pacientes: isolamento, busca e réplica dentro da cota',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'nw-volume-'));const db=openClinicalStore(dir),api=createClinicalBridge(db);
  try{
+ if(process.platform!=='win32'){assert.equal(statSync(dir).mode&0o777,0o700);assert.equal(statSync(join(dir,'clinical-preview.sqlite')).mode&0o777,0o600);}
  const reg=await api('/register','POST',{name:'QA volume',email:'volume@example.invalid',password:'senha fictícia robusta volume'});assert.equal(reg.status,201);
  const w=(reg.data as {workspaceId:string}).workspaceId;
  const start=performance.now();
