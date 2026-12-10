@@ -3,6 +3,7 @@ import {calculateAssessment,type AssessmentInput} from '../../../packages/shared
 import {hashCredential,verifyCredential,LOCAL_PASSWORD_POLICY,type PasswordPolicy} from '../../../packages/shared/src/password.ts';
 import {calculateGrowth,type GrowthInput} from '../../../packages/shared/src/growth.ts';
 export type ClinicalOptions={passwordPolicy?:PasswordPolicy;sendReset?:(recipient:string,code:string)=>Promise<void>};
+import {nutritionApi,NutritionError} from './nutrition.ts';
 type Obj=Record<string,unknown>;
 class HttpError extends Error{status:number;constructor(status:number,message:string){super(message);this.status=status;}}
 const err=(status:number,message:string):never=>{throw new HttpError(status,message);};
@@ -70,6 +71,7 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
  if(action==='accept-invite'&&method==='POST'){const tokenHash=await digest(text(b.code,64,true));const inv=await db.first<{workspace_id:string;role:Role}>(s("SELECT workspace_id,role FROM workspace_invites WHERE token_hash=? AND used_by IS NULL AND expires_at>?",tokenHash,now()));if(!inv)return err(400,'Convite inválido ou expirado');await db.batch([s("UPDATE workspace_invites SET used_by=? WHERE token_hash=? AND used_by IS NULL AND expires_at>?",user,tokenHash,now()),s("INSERT INTO membros(workspace_id,nutricionista_id,papel) SELECT workspace_id,used_by,role FROM workspace_invites WHERE token_hash=? AND used_by=? ON CONFLICT(workspace_id,nutricionista_id) DO NOTHING",tokenHash,user)]);if(!await db.first(s("SELECT token_hash FROM workspace_invites WHERE token_hash=? AND used_by=?",tokenHash,user)))return err(409,'Convite já utilizado');return json({workspaceId:inv.workspace_id});}
  if(action!=='w'||p.length<3)return err(404,'Rota inexistente');
  const [,w,entity,rid,sub]=p;const member=await db.first<{papel:Role}>(s("SELECT papel FROM membros WHERE workspace_id=? AND nutricionista_id=? AND ativo=1",w,user));if(!member)return err(403,'Acesso negado');if(method!=='GET'&&member.papel==='viewer')return err(403,'Somente leitura');
+ if(['foods','recipes','diet-plans'].includes(entity))return await nutritionApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
  // Every entity lookup uses the server-validated workspace; FK constraints guard relationships.
  if(entity==='members'&&method==='GET')return json({items:await db.all(s("SELECT n.id,n.nome,m.papel,m.ativo FROM membros m JOIN nutricionistas n ON n.id=m.nutricionista_id WHERE m.workspace_id=?",w))});
  if(entity==='invites'&&method==='POST'){if(member.papel!=='owner')return err(403,'Somente proprietário');const role=b.role;if(role!=='professional'&&role!=='viewer')return err(400,'Papel inválido');const code=random();await db.batch([s("INSERT INTO workspace_invites(token_hash,workspace_id,role,expires_at) VALUES (?,?,?,?)",await digest(code),w,role,new Date(Date.now()+86400000).toISOString())]);return json({code},201);}
@@ -93,5 +95,5 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
  }
  if(entity==='evolution'&&rid&&method==='GET')return json({items:await db.all(s("SELECT id,created_at,input_json,result_json FROM consulta_avaliacoes WHERE workspace_id=? AND paciente_id=? ORDER BY created_at",w,rid))});
  return err(404,'Rota inexistente');
- }catch(e){if(e instanceof HttpError)return json({error:e.message},e.status);return json({error:'Não foi possível concluir a operação'},500);}
+ }catch(e){if(e instanceof HttpError||e instanceof NutritionError)return json({error:e.message},e.status);return json({error:'Não foi possível concluir a operação'},500);}
 }
