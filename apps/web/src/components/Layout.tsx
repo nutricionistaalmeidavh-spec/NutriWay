@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
-import { BookOpen, CalendarDays, House, Settings, Users, Utensils, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react';
+import { BookOpen, ClipboardList, FileText, CalendarDays, House, Settings, Users, Utensils, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const itens: { to: string; label: string; icon: LucideIcon }[] = [
@@ -10,6 +10,8 @@ const itens: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/dietas', label: 'Planos', icon: Utensils },
   { to: '/alimentos', label: 'Alimentos e receitas', icon: BookOpen },
   { to: '/planejamento', label: 'Planejamento', icon: CalendarDays },
+  { to: '/apoio', label: 'Apoio clínico', icon: ClipboardList },
+  { to: '/documentos', label: 'Documentos', icon: FileText },
   { to: '/clinica', label: 'Consultório (teste)', icon: Users },
   { to: '/config', label: 'Configurações', icon: Settings },
 ];
