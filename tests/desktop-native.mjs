@@ -33,6 +33,12 @@ try {
     () => exec("document.body?.innerText.includes('Desktop local · sem rede')").catch(() => false),
     'dashboard',
   );
+  // O painel real fica em '/'; o fluxo de rascunho local usa a demonstração.
+  await exec("location.hash = '#/demo'");
+  await until(
+    () => exec("document.body?.innerText.includes('Seu consultório, hoje')").catch(() => false),
+    'demo',
+  );
   const prefs = win.webContents.getLastWebPreferences();
   assert.equal(prefs.sandbox, true);
   assert.equal(prefs.contextIsolation, true);
