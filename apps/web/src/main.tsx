@@ -15,10 +15,23 @@ import { Foods, DietPlans } from '@/pages/Nutrition';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import './index.css';
 
-class PreviewBoundary extends Component<{children:ReactNode},{failed:boolean}>{
-  state={failed:false};
-  static getDerivedStateFromError(){return {failed:true};}
-  render(){return this.state.failed?<main role="alert" className="p-8"><h1>Não foi possível abrir a demonstração</h1><button className="mt-4 rounded-xl border p-3" onClick={()=>window.location.reload()}>Tentar novamente</button></main>:this.props.children;}
+class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <main role="alert" className="p-8">
+        <h1>Não foi possível abrir a demonstração</h1>
+        <button className="mt-4 rounded-xl border p-3" onClick={() => window.location.reload()}>
+          Tentar novamente
+        </button>
+      </main>
+    ) : (
+      this.props.children
+    );
+  }
 }
 
 function EmBreve() {
@@ -33,26 +46,26 @@ function EmBreve() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PreviewBoundary>
-    <MotionConfig reducedMotion="user">
-    <HashRouter>
-      <Routes>
-        <Route path="paciente" element={<PatientPortal />} />
-        <Route element={<Layout />}>
-          <Route index element={<Painel />} />
-          <Route path="consulta" element={<Consulta />} />
-          <Route path="plano" element={<Plano />} />
-          <Route path="clinica" element={<Clinica />} />
-          <Route path="alimentos" element={<Foods />} />
-          <Route path="dietas" element={<DietPlans />} />
-          <Route path="planejamento" element={<Planning />} />
-          <Route path="apoio" element={<SupportDocuments mode="support" />} />
-          <Route path="documentos" element={<SupportDocuments mode="documents" />} />
-          <Route path="config" element={<Settings />} />
-          <Route path="*" element={<EmBreve />} />
-        </Route>
-      </Routes>
-    </HashRouter>
-    </MotionConfig>
+      <MotionConfig reducedMotion="user">
+        <HashRouter>
+          <Routes>
+            <Route path="paciente" element={<PatientPortal />} />
+            <Route element={<Layout />}>
+              <Route index element={<Painel />} />
+              <Route path="consulta" element={<Consulta />} />
+              <Route path="plano" element={<Plano />} />
+              <Route path="clinica" element={<Clinica />} />
+              <Route path="alimentos" element={<Foods />} />
+              <Route path="dietas" element={<DietPlans />} />
+              <Route path="planejamento" element={<Planning />} />
+              <Route path="apoio" element={<SupportDocuments mode="support" />} />
+              <Route path="documentos" element={<SupportDocuments mode="documents" />} />
+              <Route path="config" element={<Settings />} />
+              <Route path="*" element={<EmBreve />} />
+            </Route>
+          </Routes>
+        </HashRouter>
+      </MotionConfig>
     </PreviewBoundary>
   </StrictMode>,
 );

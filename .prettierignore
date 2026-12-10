@@ -1,0 +1,11 @@
+node_modules
+dist
+artifacts
+package-lock.json
+*.md
+*.sql
+docs/design
+packages/shared/src/taco.ts
+packages/shared/src/protein-evidence.ts
+packages/shared/src/protein-ileal.ts
+packages/shared/src/who-data

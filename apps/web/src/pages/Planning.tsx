@@ -1,47 +1,1306 @@
-import {useEffect,useState,type ReactNode} from 'react';
-import {calendarDates,calendarSuggestion,substitutionSuggestions,type CalendarMode} from '../../../../packages/shared/src/consolidation';
-import {ProteinQuality} from './ProteinQuality';
-import {Link} from 'react-router-dom';
-import {Button} from '@/components/ui/button';
-import {Card,CardTitle} from '@/components/ui/card';
-import {Input} from '@/components/ui/input';
-import {labReport,optimize,weekDates,aminoAcidScore,essentialGroups,type Snapshot,type OptimizeItem} from '../../../../packages/shared/src/planning';
-import {nutrientKeys,type Draft,type NutrientKey} from '../../../../packages/shared/src/nutrition';
-const css='w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm';
-const fmt=(x:number|null|undefined,d=2)=>x==null?'—':x.toLocaleString('pt-BR',{maximumFractionDigits:d});
-const money=(x:number|null|undefined)=>x==null?'—':x.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
-const label:Record<string,string>={kcal:'Energia',protein:'Proteínas',carb:'Carboidratos',fat:'Lipídeos',fiber:'Fibras',histidine:'Histidina',isoleucine:'Isoleucina',leucine:'Leucina',lysine:'Lisina',methionine_cysteine:'Metionina + cisteína',phenylalanine_tyrosine:'Fenilalanina + tirosina',threonine:'Treonina',tryptophan:'Triptofano',valine:'Valina'};
-type Space={id:string;nome:string;papel:string};type Patient={id:string;nome:string;arquivado:number};type Plan={id:string;paciente_id:string;titulo:string;estado:string;versao:number};
-type Detail={id:string;draft:Draft;status:string;summary:Snapshot;snapshot:Snapshot|null};
-type PatientPlan={title:string;notes:string;meals:{name:string;time:string;items:{name:string;grams:number;alternatives:{name:string;grams:number}[]}[]}[]};
-type Week={revision:number;days:{date:string;planId:string|null;plan:PatientPlan|null}[];shopping:{id:string;name:string;grams:number;source:string;edition:string}[]};
-type Journal={items:{operationId:string;day:string;kind:string;payload:Record<string,unknown>}[];adherence:{completeDays:number;percent:number|null};limit:number};
-type Access={accessId:string;plan_id:string;expires_at:string;revoked_at:string|null};
-async function api<T>(path:string,method='GET',body?:unknown):Promise<T>{if(window.nutriwayDesktop?.clinicRequest){const r=await window.nutriwayDesktop.clinicRequest(path,method,body);if(r.status>=400)throw Error((r.data as {error?:string}).error??'Falha local');return r.data as T;}const r=await fetch('/api'+path,{method,credentials:'same-origin',headers:{'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});const j=await r.json();if(!r.ok)throw Error(j.error??'Falha');return j as T;}
-function Field({name,children}:{name:string;children:ReactNode}){return <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">{name}{children}</label>}
-function N({name,value,onChange}:{name:string;value:number|null;onChange:(v:number|null)=>void}){return <Field name={name}><Input type="number" step="any" min="0" value={value??''} onChange={e=>onChange(e.target.value===''?null:Number(e.target.value))}/></Field>}
-const monday=()=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-(d.getDay()+6)%7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
-export function Planning(){const [spaces,setSpaces]=useState<Space[]>([]),[w,setW]=useState(''),[error,setError]=useState(''),[loading,setLoading]=useState(true);useEffect(()=>{let active=true;api<{items:Space[]}>('/workspaces').then(r=>{if(active){setSpaces(r.items);setW(r.items[0]?.id??'');}}).catch(e=>{if(active)setError(e.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};},[]);return <div className="flex flex-col gap-4"><header><h1 className="text-2xl font-bold">Planejamento nutricional</h1><p className="text-sm text-muted-foreground">Laboratório, economia, semana alimentar e acompanhamento do paciente.</p></header>{loading?<p role="status">Carregando…</p>:!w?<Card><p role="alert">{error||'Nenhum consultório disponível.'}</p><Button asChild><Link to="/clinica">Entrar no consultório</Link></Button></Card>:<><Field name="Consultório"><select aria-label="Consultório" className={css} value={w} onChange={e=>setW(e.target.value)}>{spaces.map(s=><option key={s.id} value={s.id}>{s.nome}</option>)}</select></Field><Workspace key={w} w={w} write={spaces.find(s=>s.id===w)?.papel!=='viewer'}/></>}</div>}
-function Workspace({w,write}:{w:string;write:boolean}){const base='/w/'+w;const [patients,setPatients]=useState<Patient[]>([]),[plans,setPlans]=useState<Plan[]>([]),[patient,setPatient]=useState(''),[tab,setTab]=useState<'lab'|'solver'|'week'|'calendar'|'portal'>('lab'),[error,setError]=useState('');useEffect(()=>{let active=true;Promise.all([api<{items:Patient[]}>(base+'/patients'),api<{items:Plan[]}>(base+'/diet-plans')]).then(([p,q])=>{if(active){setPatients(p.items);setPlans(q.items);}}).catch(e=>{if(active)setError(e.message);});return()=>{active=false;};},[base]);const rows=plans.filter(p=>p.paciente_id===patient);return <div className="flex flex-col gap-4">{error&&<p role="alert">{error}</p>}<Field name="Paciente"><select aria-label="Paciente" className={css} value={patient} onChange={e=>setPatient(e.target.value)}><option value="">Selecionar paciente</option>{patients.filter(p=>!p.arquivado).map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></Field><nav aria-label="Módulos de planejamento" className="flex flex-wrap gap-2">{(['lab','solver','week','calendar','portal'] as const).map(t=><Button key={t} variant={tab===t?'default':'outline'} onClick={()=>setTab(t)}>{({lab:'Laboratório',solver:'Otimização e custos',week:'Cardápio semanal',calendar:'Calendário e variedade',portal:'Portal do paciente'})[t]}</Button>)}</nav>{!patient?<Card><p>Selecione o paciente para trabalhar com seus planos.</p></Card>:<div key={patient+'-'+tab}>{tab==='lab'?<Lab base={base} plans={rows}/>:tab==='solver'?<Solver base={base} plans={rows} write={write}/>:tab==='week'?<Weekly base={base} patient={patient} plans={rows} write={write}/>:tab==='calendar'?<CalendarPlanner base={base} patient={patient} plans={rows} write={write}/>:<AccessPanel base={base} patient={patient} plans={rows} write={write}/>}</div>}</div>}
-function PlanSelect({plans,value,onChange,name='Plano'}:{plans:Plan[];value:string;onChange:(v:string)=>void;name?:string}){return <Field name={name}><select aria-label={name} className={css} value={value} onChange={e=>onChange(e.target.value)}><option value="">Selecionar plano</option>{plans.map(p=><option key={p.id} value={p.id}>{p.titulo} · v{p.versao} · {p.estado}</option>)}</select></Field>}
-function useDetail(base:string,id:string){const [detail,setDetail]=useState<Detail|null>(null),[error,setError]=useState('');useEffect(()=>{setDetail(null);setError('');if(!id)return;let live=true;api<Detail>(base+'/diet-plans/'+id).then(d=>{if(live)setDetail(d);}).catch(e=>{if(live)setError(e.message);});return()=>{live=false;};},[base,id]);return {detail,error};}
-function Lab({base,plans}:{base:string;plans:Plan[]}){const [a,setA]=useState(''),[b,setB]=useState(''),[goals,setGoals]=useState<Record<string,number>>({});const x=useDetail(base,a),y=useDetail(base,b);let report:ReturnType<typeof labReport>|null=null,other:ReturnType<typeof labReport>|null=null,reportError='';try{if(x.detail)report=labReport(x.detail.snapshot??x.detail.summary,goals);if(y.detail)other=labReport(y.detail.snapshot??y.detail.summary,goals);}catch(e){reportError=e instanceof Error?e.message:'Não foi possível calcular o laboratório';}return <div className="flex flex-col gap-4"><Card className="gap-3"><CardTitle>Laboratório nutricional</CardTitle><div className="grid gap-3 sm:grid-cols-2"><PlanSelect plans={plans} value={a} onChange={setA}/><PlanSelect name="Comparar com" plans={plans.filter(p=>p.id!==a)} value={b} onChange={setB}/></div>{x.error||y.error||reportError?<p role="alert">{x.error||y.error||reportError}</p>:null}<p className="text-sm text-muted-foreground">Metas são informadas pelo profissional. Dados ausentes ou traços permanecem desconhecidos; adequação não é diagnóstico de deficiência. Substituições não entram na soma principal.</p>{report&&<div className="overflow-x-auto"><table aria-label="Composição e cobertura nutricional" className="w-full text-left text-sm"><thead><tr>{['Nutriente','Total conhecido','Cobertura','Meta informada','Adequação',...(other?['Comparação']:[])].map(k=><th scope="col" className="p-2" key={k}>{k}</th>)}</tr></thead><tbody>{Object.entries(report.nutrients).map(([k,n])=><tr key={k} className="border-t"><td className="p-2">{label[k]??k} ({n.unit})</td><td className="p-2">{fmt(n.value??n.subtotal)}{n.value===null?' parcial':''}</td><td className="p-2">{n.known}/{n.count}{n.traceCount?' · traços: '+n.traceCount:''}</td><td className="p-2 min-w-28"><Input aria-label={'Meta '+(label[k]??k)} type="number" min="0" step="any" value={goals[k]??''} onChange={e=>setGoals(old=>{const next={...old};const v=Number(e.target.value);if(v>0&&Number.isFinite(v))next[k]=v;else delete next[k];return next;})}/></td><td className="p-2">{n.adequacy===null?'—':fmt(n.adequacy,1)+'%'}</td>{other&&<td className="p-2">{other.nutrients[k]?.value==null?'—':fmt(other.nutrients[k].value)}</td>}</tr>)}</tbody></table></div>}</Card>{x.detail&&<ProteinQuality key={x.detail.id} snapshot={x.detail.snapshot??x.detail.summary}/>}<Amino protein={report?.nutrients.protein?.value??null}/></div>}
-function Amino({protein}:{protein:number|null}){const [p,setP]=useState<number|null>(null),[amounts,setAmounts]=useState<Record<string,number>>({}),[ref,setRef]=useState<Record<string,number>>({}),[source,setSource]=useState(''),[review,setReview]=useState(false);let result:ReturnType<typeof aminoAcidScore>|null=null;try{if(review)result=aminoAcidScore(p??protein??0,amounts,ref,source);}catch{}return <Card className="gap-3"><CardTitle>Aminoácidos essenciais — AAS</CardTitle><p className="text-sm text-muted-foreground">A base atual não fornece perfil completo. Informe os valores analisados do plano e uma referência apropriada em mg/g de proteína; não há valores presumidos. Para PDCAAS/DIAAS, utilize o painel de evidências por alimento acima.</p><N name="Proteína total do perfil (g)" value={p??protein} onChange={setP}/><Field name="Fonte e população da referência"><Input value={source} onChange={e=>{setSource(e.target.value);setReview(false);}}/></Field>{essentialGroups.map(k=><div key={k} className="grid grid-cols-1 gap-2 sm:grid-cols-2"><N name={label[k]+' total (mg)'} value={Number.isFinite(amounts[k])?amounts[k]:null} onChange={v=>{setAmounts(old=>({...old,[k]:v??NaN}));setReview(false);}}/><N name={label[k]+' referência (mg/g)'} value={Number.isFinite(ref[k])?ref[k]:null} onChange={v=>{setRef(old=>({...old,[k]:v??NaN}));setReview(false);}}/></div>)}<label className="flex gap-2 text-sm"><input type="checkbox" checked={review} onChange={e=>setReview(e.target.checked)}/>Conferi o perfil completo e a adequação da referência à população.</label>{result?<p role="status" className="rounded-lg bg-muted p-3">AAS: {fmt(result.score,1)}% · limitante: {label[result.limiting]} · sem ajuste de digestibilidade.</p>:review?<p role="alert">Preencha todos os valores e a fonte.</p>:null}</Card>}
-function Solver({base,plans,write}:{base:string;plans:Plan[];write:boolean}){const [id,setId]=useState('');const {detail,error}=useDetail(base,id);return <div className="flex flex-col gap-3"><Card><CardTitle>Otimização discreta de porções</CardTitle><PlanSelect plans={plans} value={id} onChange={setId}/>{error&&<p role="alert">{error}</p>}</Card>{detail&&<SolveEditor key={detail.id} base={base} detail={detail} write={write}/>}</div>}
-function SolveEditor({base,detail,write}:{base:string;detail:Detail;write:boolean}){const snap=detail.snapshot??detail.summary;const original=snap.meals.flatMap(m=>m.items);const [items,setItems]=useState<OptimizeItem[]>(()=>original.map(i=>({food:i.food,grams:i.grams,pricePerKg:null,options:[i.grams*.5,i.grams,i.grams*1.5,i.grams*2],fixed:false}))),[ranges,setRanges]=useState<Partial<Record<NutrientKey,{min:number;max:number}>>>({}),[budget,setBudget]=useState<number|null>(null),[altPrices,setAltPrices]=useState<Record<string,number|null>>({}),[suggestions,setSuggestions]=useState<ReturnType<typeof substitutionSuggestions>|null>(null),[result,setResult]=useState<ReturnType<typeof optimize>|null>(null),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
-useEffect(()=>{setSuggestions(null);},[items,altPrices,ranges,budget]);const total=items.every(i=>i.pricePerKg!==null)?items.reduce((s,i)=>s+i.pricePerKg!*i.grams/1000,0):null;const change=(i:number,patch:Partial<OptimizeItem>)=>{setItems(old=>old.map((x,j)=>i===j?{...x,...patch}:x));setResult(null);};return <Card className="gap-4"><p className="text-sm text-muted-foreground">Busca local e limitada a 50 mil nós. Mantém os alimentos do plano, porções discretas e itens fixados; não substitui alimentos nem relaxa limites. Preços por kg informados por você. Custo mensal: estimativa de 30 dias iguais.</p>{items.map((i,j)=><div key={j} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-3"><div><strong>{i.food.name}</strong><p>{fmt(i.grams)} g atuais</p></div><N name={'Preço/kg '+i.food.name} value={i.pricePerKg} onChange={v=>change(j,{pricePerKg:v})}/><label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={i.fixed} onChange={e=>change(j,{fixed:e.target.checked})}/>Fixar porção</label><p className="sm:col-span-3 text-xs text-muted-foreground">Grade: {i.options.map(x=>fmt(x,1)+' g').join(' / ')}</p></div>)}<div className="grid gap-2 sm:grid-cols-2">{nutrientKeys.map(k=><div key={k} className="rounded-lg border p-3"><label className="flex gap-2 text-sm"><input type="checkbox" checked={Boolean(ranges[k])} onChange={e=>{setRanges(old=>{const n={...old};if(e.target.checked)n[k]={min:0,max:k==='kcal'?10000:1000};else delete n[k];return n;});setResult(null);}}/>{label[k]} · limite rígido</label>{ranges[k]&&<><N name={'Mínimo '+label[k]} value={Number.isFinite(ranges[k]!.min)?ranges[k]!.min:null} onChange={v=>{setRanges(old=>({...old,[k]:{...old[k]!,min:v??NaN}}));setResult(null);}}/><N name={'Máximo '+label[k]} value={Number.isFinite(ranges[k]!.max)?ranges[k]!.max:null} onChange={v=>{setRanges(old=>({...old,[k]:{...old[k]!,max:v??NaN}}));setResult(null);}}/></>}</div>)}</div><N name="Orçamento diário máximo (R$)" value={budget} onChange={v=>{setBudget(v);setResult(null);}}/><details className="rounded-lg border p-3"><summary className="font-semibold cursor-pointer">Sugestões de substituição (opcional)</summary><p className="text-sm mt-2">Compara uma alternativa já cadastrada por vez. Mantém as demais porções, os limites rígidos e o orçamento. Não aplica alterações ao plano.</p>{original.flatMap((i,j)=>(i.alternatives??[]).map((a,k)=><div key={j+'-'+k} className="mt-3 grid gap-2 sm:grid-cols-2"><p className="text-sm">{i.food.name} → {a.food.name} · {fmt(a.grams)} g</p><N name={'Preço/kg alternativa '+a.food.name} value={altPrices[j+'-'+k]??null} onChange={v=>setAltPrices(old=>({...old,[j+'-'+k]:v}))}/></div>))}<Button className="mt-3" variant="outline" disabled={!Object.keys(ranges).length||items.some(i=>i.pricePerKg===null)} onClick={()=>{try{setSuggestions(substitutionSuggestions(items,original.map((i,j)=>(i.alternatives??[]).map((a,k)=>({...a,pricePerKg:altPrices[j+'-'+k]??null}))),ranges,[...detail.draft.restrictions,...detail.draft.aversions],budget??undefined));setMessage('');}catch(e){setMessage(e instanceof Error?e.message:'Falha');}}}>Comparar alternativas</Button>{suggestions&&<div className="mt-3">{suggestions.length?suggestions.map((x,j)=><p key={j} className="border-t py-2 text-sm"><strong>{items[x.index].food.name} → {x.foodName} · {fmt(x.grams)} g</strong> — total do dia {money(x.cost)}. {x.reason}</p>):<p>Sem alternativas viáveis com preços e critérios informados.</p>}</div>}</details><p>Custo atual: {money(total)} / dia · {money(total===null?null:total*30)} / 30 dias</p><Button disabled={!items.length||items.some(i=>i.pricePerKg===null)||!Object.keys(ranges).length||busy} onClick={()=>{try{setMessage('');setResult(optimize({items,limits:ranges,restrictions:detail.draft.restrictions,budget:budget??undefined}));}catch(e){setMessage(e instanceof Error?e.message:'Erro');}}}>Calcular proposta</Button>{message&&<p role="status">{message}</p>}{result&&<div className="rounded-xl border p-3"><strong>{result.status==='feasible'?'Proposta viável':result.status==='limit'?'Busca limitada':'Sem solução viável'}</strong><p>{result.reason}</p><p>{result.nodes} nós · custo {money(result.cost)} / dia · {money(result.cost===null?null:result.cost*30)} / 30 dias</p>{result.grams&&<>{result.grams.map((g,j)=><p key={j} className="text-sm">{items[j].food.name}: {fmt(items[j].grams)} → {fmt(g)} g</p>)}{write&&<Button disabled={busy} onClick={async()=>{if(!confirm('Criar cópia em rascunho com as porções propostas? O plano original permanece intacto.'))return;setBusy(true);try{const d=await api<{id:string}>(base+'/diet-plans/'+detail.id+'/duplicate','POST',{});let j=0;const draft={...detail.draft,reviewed:false,meals:detail.draft.meals.map(m=>({...m,items:m.items.map(i=>({...i,grams:result.grams![j++]}))}))};await api(base+'/diet-plans/'+d.id,'PUT',{revision:1,draft});setMessage('Proposta gravada como cópia em rascunho. Revise no editor de planos.');}catch(e){setMessage(e instanceof Error?e.message:'Falha');}finally{setBusy(false);}}}>Aprovar e criar rascunho</Button>}</>}</div>}</Card>}
-function Weekly({base,patient,plans,write}:{base:string;patient:string;plans:Plan[];write:boolean}){const [start,setStart]=useState(monday),[data,setData]=useState<Week|null>(null),[days,setDays]=useState<(string|null)[]>(Array(7).fill(null)),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);const path=base+'/weekly/'+patient;let dates:string[]=[];try{dates=weekDates(start);}catch{}async function load(){setMessage('');try{const r=await api<Week>(path+'?start='+start);setData(r);setDays(r.days.map(d=>d.planId));}catch(e){setData(null);setMessage(e instanceof Error?e.message:'Falha');}}useEffect(()=>{setData(null);setDays(Array(7).fill(null));},[start]);const published=plans.filter(p=>p.estado==='publicado');return <Card className="gap-4"><CardTitle>Cardápio semanal</CardTitle><Field name="Segunda-feira da semana"><Input type="date" value={start} onChange={e=>setStart(e.target.value)}/></Field><Button disabled={!dates.length||busy} onClick={()=>void load()}>Carregar semana</Button>{data&&<><p className="text-sm">Revisão {data.revision} · utilize somente versões publicadas.</p>{dates.map((d,i)=><div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2" key={d}><Field name={d}><select aria-label={'Plano '+d} className={css} disabled={!write||busy} value={days[i]??''} onChange={e=>setDays(old=>old.map((x,j)=>i===j?e.target.value||null:x))}><option value="">Sem plano</option>{published.map(p=><option key={p.id} value={p.id}>{p.titulo} · v{p.versao}</option>)}{days[i]&&!published.some(p=>p.id===days[i])&&<option value={days[i]!}>Versão arquivada — substituir</option>}</select></Field><div className="flex gap-2 items-end">{write&&<><Button variant="outline" disabled={i===0} onClick={()=>setDays(old=>{const a=[...old];[a[i-1],a[i]]=[a[i],a[i-1]];return a;})}>Subir</Button><Button variant="outline" disabled={i===6} onClick={()=>setDays(old=>{const a=[...old];[a[i+1],a[i]]=[a[i],a[i+1]];return a;})}>Descer</Button></>}</div></div>)}{write&&<Button disabled={busy} onClick={async()=>{setBusy(true);try{const r=await api<Week>(path,'PUT',{start,revision:data.revision,days});setData(r);setDays(r.days.map(d=>d.planId));setMessage('Semana salva.');}catch(e){setMessage(e instanceof Error?e.message:'Falha');}finally{setBusy(false);}}}>Salvar semana</Button>}<h3 className="font-semibold">Lista de compras da semana salva</h3><p className="text-xs text-muted-foreground">Peso comestível; receitas desmembradas por rendimento. Sem perdas de limpeza ou embalagem presumidas.</p>{data.shopping.map((r,i)=><p key={i} className="border-b py-1 text-sm">{r.name} · {fmt(r.grams)} g</p>)}{!data.shopping.length&&<p>Sem ingredientes.</p>}</>}{message&&<p role="status">{message}</p>}</Card>}
-function AccessPanel({base,patient,plans,write}:{base:string;patient:string;plans:Plan[];write:boolean}){const [plan,setPlan]=useState(''),[access,setAccess]=useState<Access[]>([]),[journal,setJournal]=useState<Journal|null>(null),[code,setCode]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);const path=base+'/patient-access/'+patient;async function load(){try{const [a,j]=await Promise.all([api<{items:Access[]}>(path),api<Journal>(base+'/patient-journal/'+patient)]);setAccess(a.items);setJournal(j);}catch(e){setMessage(e instanceof Error?e.message:'Falha');}}useEffect(()=>{void load();},[path]);return <Card className="gap-3"><CardTitle>Acesso restrito do paciente</CardTitle><p className="text-sm text-muted-foreground">O código é exibido uma única vez, expira em 30 dias e pode ser revogado. O paciente só recebe o plano publicado e a semana atribuída ao seu cadastro. Não envie dados reais nesta homologação. No desktop, a base local não é compartilhada com a web sem sincronização (P12).</p>{write&&<><PlanSelect plans={plans.filter(p=>p.estado==='publicado')} value={plan} onChange={setPlan}/><Button disabled={!plan||busy} onClick={async()=>{setBusy(true);try{const r=await api<{code:string}>(path,'POST',{planId:plan});setCode(r.code);await load();}catch(e){setMessage(e instanceof Error?e.message:'Falha');}finally{setBusy(false);}}}>Gerar código de acesso</Button></>}{code&&<div className="rounded-lg border p-3"><p className="text-sm">Código confidencial (copie e entregue por canal seguro):</p><p className="break-all font-mono select-all">{code}</p><Button variant="outline" onClick={()=>setCode('')}>Ocultar código</Button></div>}{!window.nutriwayDesktop&&<Button variant="outline" asChild><Link to="/paciente">Abrir portal do paciente</Link></Button>}{access.map(a=><div key={a.accessId} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm"><span>Acesso {a.accessId} · expira {a.expires_at.slice(0,10)} · {a.revoked_at?'Revogado':'Emitido'}</span>{write&&!a.revoked_at&&<Button size="sm" variant="outline" onClick={async()=>{if(confirm('Revogar este acesso?'))try{await api(path+'/revoke','POST',{accessId:a.accessId});await load();}catch(e){setMessage(e instanceof Error?e.message:'Falha');}}}>Revogar</Button>}</div>)}<h3 className="font-semibold">Diário e evolução (autorrelato)</h3><Button variant="outline" onClick={()=>void load()}>Atualizar registros</Button>{journal&&<><p>Adesão: {journal.adherence.percent===null?'Sem dias completos':fmt(journal.adherence.percent,1)+'%'} · {journal.adherence.completeDays} dias completos autorrelatados.</p>{journal.items.slice(-100).map(r=><div key={r.operationId} className="rounded-lg border p-2 text-sm"><strong>{r.day} · {r.kind}</strong>{r.kind==='photo'&&typeof r.payload.data==='string'?<><img className="max-h-40 max-w-full rounded" src={r.payload.data} alt="Foto alimentar autorrelatada"/><p>{String(r.payload.caption??'')}</p></>:<p className="break-words">{Object.entries(r.payload).map(([k,v])=>k+': '+String(v)).join(' · ')}</p>}</div>)}</>}{message&&<p role="alert">{message}</p>}</Card>}
+import { useEffect, useState, type ReactNode } from 'react';
+import {
+  calendarDates,
+  calendarSuggestion,
+  substitutionSuggestions,
+  type CalendarMode,
+} from '../../../../packages/shared/src/consolidation';
+import { ProteinQuality } from './ProteinQuality';
+import { Link } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Card, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import {
+  labReport,
+  optimize,
+  weekDates,
+  aminoAcidScore,
+  essentialGroups,
+  type Snapshot,
+  type OptimizeItem,
+} from '../../../../packages/shared/src/planning';
+import { nutrientKeys, type Draft, type NutrientKey } from '../../../../packages/shared/src/nutrition';
+const css = 'w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const fmt = (x: number | null | undefined, d = 2) =>
+  x == null ? '—' : x.toLocaleString('pt-BR', { maximumFractionDigits: d });
+const money = (x: number | null | undefined) =>
+  x == null ? '—' : x.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const label: Record<string, string> = {
+  kcal: 'Energia',
+  protein: 'Proteínas',
+  carb: 'Carboidratos',
+  fat: 'Lipídeos',
+  fiber: 'Fibras',
+  histidine: 'Histidina',
+  isoleucine: 'Isoleucina',
+  leucine: 'Leucina',
+  lysine: 'Lisina',
+  methionine_cysteine: 'Metionina + cisteína',
+  phenylalanine_tyrosine: 'Fenilalanina + tirosina',
+  threonine: 'Treonina',
+  tryptophan: 'Triptofano',
+  valine: 'Valina',
+};
+type Space = { id: string; nome: string; papel: string };
+type Patient = { id: string; nome: string; arquivado: number };
+type Plan = { id: string; paciente_id: string; titulo: string; estado: string; versao: number };
+type Detail = { id: string; draft: Draft; status: string; summary: Snapshot; snapshot: Snapshot | null };
+type PatientPlan = {
+  title: string;
+  notes: string;
+  meals: {
+    name: string;
+    time: string;
+    items: { name: string; grams: number; alternatives: { name: string; grams: number }[] }[];
+  }[];
+};
+type Week = {
+  revision: number;
+  days: { date: string; planId: string | null; plan: PatientPlan | null }[];
+  shopping: { id: string; name: string; grams: number; source: string; edition: string }[];
+};
+type Journal = {
+  items: { operationId: string; day: string; kind: string; payload: Record<string, unknown> }[];
+  adherence: { completeDays: number; percent: number | null };
+  limit: number;
+};
+type Access = { accessId: string; plan_id: string; expires_at: string; revoked_at: string | null };
+async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  if (window.nutriwayDesktop?.clinicRequest) {
+    const r = await window.nutriwayDesktop.clinicRequest(path, method, body);
+    if (r.status >= 400) throw Error((r.data as { error?: string }).error ?? 'Falha local');
+    return r.data as T;
+  }
+  const r = await fetch('/api' + path, {
+    method,
+    credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const j = await r.json();
+  if (!r.ok) throw Error(j.error ?? 'Falha');
+  return j as T;
+}
+function Field({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
+      {name}
+      {children}
+    </label>
+  );
+}
+function N({
+  name,
+  value,
+  onChange,
+}: {
+  name: string;
+  value: number | null;
+  onChange: (v: number | null) => void;
+}) {
+  return (
+    <Field name={name}>
+      <Input
+        type="number"
+        step="any"
+        min="0"
+        value={value ?? ''}
+        onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
+      />
+    </Field>
+  );
+}
+const monday = () => {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return (
+    d.getFullYear() +
+    '-' +
+    String(d.getMonth() + 1).padStart(2, '0') +
+    '-' +
+    String(d.getDate()).padStart(2, '0')
+  );
+};
+export function Planning() {
+  const [spaces, setSpaces] = useState<Space[]>([]),
+    [w, setW] = useState(''),
+    [error, setError] = useState(''),
+    [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    api<{ items: Space[] }>('/workspaces')
+      .then((r) => {
+        if (active) {
+          setSpaces(r.items);
+          setW(r.items[0]?.id ?? '');
+        }
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  return (
+    <div className="flex flex-col gap-4">
+      <header>
+        <h1 className="text-2xl font-bold">Planejamento nutricional</h1>
+        <p className="text-sm text-muted-foreground">
+          Laboratório, economia, semana alimentar e acompanhamento do paciente.
+        </p>
+      </header>
+      {loading ? (
+        <p role="status">Carregando…</p>
+      ) : !w ? (
+        <Card>
+          <p role="alert">{error || 'Nenhum consultório disponível.'}</p>
+          <Button asChild>
+            <Link to="/clinica">Entrar no consultório</Link>
+          </Button>
+        </Card>
+      ) : (
+        <>
+          <Field name="Consultório">
+            <select aria-label="Consultório" className={css} value={w} onChange={(e) => setW(e.target.value)}>
+              {spaces.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nome}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Workspace key={w} w={w} write={spaces.find((s) => s.id === w)?.papel !== 'viewer'} />
+        </>
+      )}
+    </div>
+  );
+}
+function Workspace({ w, write }: { w: string; write: boolean }) {
+  const base = '/w/' + w;
+  const [patients, setPatients] = useState<Patient[]>([]),
+    [plans, setPlans] = useState<Plan[]>([]),
+    [patient, setPatient] = useState(''),
+    [tab, setTab] = useState<'lab' | 'solver' | 'week' | 'calendar' | 'portal'>('lab'),
+    [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    Promise.all([api<{ items: Patient[] }>(base + '/patients'), api<{ items: Plan[] }>(base + '/diet-plans')])
+      .then(([p, q]) => {
+        if (active) {
+          setPatients(p.items);
+          setPlans(q.items);
+        }
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, [base]);
+  const rows = plans.filter((p) => p.paciente_id === patient);
+  return (
+    <div className="flex flex-col gap-4">
+      {error && <p role="alert">{error}</p>}
+      <Field name="Paciente">
+        <select
+          aria-label="Paciente"
+          className={css}
+          value={patient}
+          onChange={(e) => setPatient(e.target.value)}
+        >
+          <option value="">Selecionar paciente</option>
+          {patients
+            .filter((p) => !p.arquivado)
+            .map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.nome}
+              </option>
+            ))}
+        </select>
+      </Field>
+      <nav aria-label="Módulos de planejamento" className="flex flex-wrap gap-2">
+        {(['lab', 'solver', 'week', 'calendar', 'portal'] as const).map((t) => (
+          <Button key={t} variant={tab === t ? 'default' : 'outline'} onClick={() => setTab(t)}>
+            {
+              {
+                lab: 'Laboratório',
+                solver: 'Otimização e custos',
+                week: 'Cardápio semanal',
+                calendar: 'Calendário e variedade',
+                portal: 'Portal do paciente',
+              }[t]
+            }
+          </Button>
+        ))}
+      </nav>
+      {!patient ? (
+        <Card>
+          <p>Selecione o paciente para trabalhar com seus planos.</p>
+        </Card>
+      ) : (
+        <div key={patient + '-' + tab}>
+          {tab === 'lab' ? (
+            <Lab base={base} plans={rows} />
+          ) : tab === 'solver' ? (
+            <Solver base={base} plans={rows} write={write} />
+          ) : tab === 'week' ? (
+            <Weekly base={base} patient={patient} plans={rows} write={write} />
+          ) : tab === 'calendar' ? (
+            <CalendarPlanner base={base} patient={patient} plans={rows} write={write} />
+          ) : (
+            <AccessPanel base={base} patient={patient} plans={rows} write={write} />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+function PlanSelect({
+  plans,
+  value,
+  onChange,
+  name = 'Plano',
+}: {
+  plans: Plan[];
+  value: string;
+  onChange: (v: string) => void;
+  name?: string;
+}) {
+  return (
+    <Field name={name}>
+      <select aria-label={name} className={css} value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Selecionar plano</option>
+        {plans.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.titulo} · v{p.versao} · {p.estado}
+          </option>
+        ))}
+      </select>
+    </Field>
+  );
+}
+function useDetail(base: string, id: string) {
+  const [detail, setDetail] = useState<Detail | null>(null),
+    [error, setError] = useState('');
+  useEffect(() => {
+    setDetail(null);
+    setError('');
+    if (!id) return;
+    let live = true;
+    api<Detail>(base + '/diet-plans/' + id)
+      .then((d) => {
+        if (live) setDetail(d);
+      })
+      .catch((e) => {
+        if (live) setError(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [base, id]);
+  return { detail, error };
+}
+function Lab({ base, plans }: { base: string; plans: Plan[] }) {
+  const [a, setA] = useState(''),
+    [b, setB] = useState(''),
+    [goals, setGoals] = useState<Record<string, number>>({});
+  const x = useDetail(base, a),
+    y = useDetail(base, b);
+  let report: ReturnType<typeof labReport> | null = null,
+    other: ReturnType<typeof labReport> | null = null,
+    reportError = '';
+  try {
+    if (x.detail) report = labReport(x.detail.snapshot ?? x.detail.summary, goals);
+    if (y.detail) other = labReport(y.detail.snapshot ?? y.detail.summary, goals);
+  } catch (e) {
+    reportError = e instanceof Error ? e.message : 'Não foi possível calcular o laboratório';
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="gap-3">
+        <CardTitle>Laboratório nutricional</CardTitle>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <PlanSelect plans={plans} value={a} onChange={setA} />
+          <PlanSelect name="Comparar com" plans={plans.filter((p) => p.id !== a)} value={b} onChange={setB} />
+        </div>
+        {x.error || y.error || reportError ? <p role="alert">{x.error || y.error || reportError}</p> : null}
+        <p className="text-sm text-muted-foreground">
+          Metas são informadas pelo profissional. Dados ausentes ou traços permanecem desconhecidos; adequação
+          não é diagnóstico de deficiência. Substituições não entram na soma principal.
+        </p>
+        {report && (
+          <div className="overflow-x-auto">
+            <table aria-label="Composição e cobertura nutricional" className="w-full text-left text-sm">
+              <thead>
+                <tr>
+                  {[
+                    'Nutriente',
+                    'Total conhecido',
+                    'Cobertura',
+                    'Meta informada',
+                    'Adequação',
+                    ...(other ? ['Comparação'] : []),
+                  ].map((k) => (
+                    <th scope="col" className="p-2" key={k}>
+                      {k}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(report.nutrients).map(([k, n]) => (
+                  <tr key={k} className="border-t">
+                    <td className="p-2">
+                      {label[k] ?? k} ({n.unit})
+                    </td>
+                    <td className="p-2">
+                      {fmt(n.value ?? n.subtotal)}
+                      {n.value === null ? ' parcial' : ''}
+                    </td>
+                    <td className="p-2">
+                      {n.known}/{n.count}
+                      {n.traceCount ? ' · traços: ' + n.traceCount : ''}
+                    </td>
+                    <td className="p-2 min-w-28">
+                      <Input
+                        aria-label={'Meta ' + (label[k] ?? k)}
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={goals[k] ?? ''}
+                        onChange={(e) =>
+                          setGoals((old) => {
+                            const next = { ...old };
+                            const v = Number(e.target.value);
+                            if (v > 0 && Number.isFinite(v)) next[k] = v;
+                            else delete next[k];
+                            return next;
+                          })
+                        }
+                      />
+                    </td>
+                    <td className="p-2">{n.adequacy === null ? '—' : fmt(n.adequacy, 1) + '%'}</td>
+                    {other && (
+                      <td className="p-2">
+                        {other.nutrients[k]?.value == null ? '—' : fmt(other.nutrients[k].value)}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+      {x.detail && <ProteinQuality key={x.detail.id} snapshot={x.detail.snapshot ?? x.detail.summary} />}
+      <Amino protein={report?.nutrients.protein?.value ?? null} />
+    </div>
+  );
+}
+function Amino({ protein }: { protein: number | null }) {
+  const [p, setP] = useState<number | null>(null),
+    [amounts, setAmounts] = useState<Record<string, number>>({}),
+    [ref, setRef] = useState<Record<string, number>>({}),
+    [source, setSource] = useState(''),
+    [review, setReview] = useState(false);
+  let result: ReturnType<typeof aminoAcidScore> | null = null;
+  try {
+    if (review) result = aminoAcidScore(p ?? protein ?? 0, amounts, ref, source);
+  } catch {}
+  return (
+    <Card className="gap-3">
+      <CardTitle>Aminoácidos essenciais — AAS</CardTitle>
+      <p className="text-sm text-muted-foreground">
+        A base atual não fornece perfil completo. Informe os valores analisados do plano e uma referência
+        apropriada em mg/g de proteína; não há valores presumidos. Para PDCAAS/DIAAS, utilize o painel de
+        evidências por alimento acima.
+      </p>
+      <N name="Proteína total do perfil (g)" value={p ?? protein} onChange={setP} />
+      <Field name="Fonte e população da referência">
+        <Input
+          value={source}
+          onChange={(e) => {
+            setSource(e.target.value);
+            setReview(false);
+          }}
+        />
+      </Field>
+      {essentialGroups.map((k) => (
+        <div key={k} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <N
+            name={label[k] + ' total (mg)'}
+            value={Number.isFinite(amounts[k]) ? amounts[k] : null}
+            onChange={(v) => {
+              setAmounts((old) => ({ ...old, [k]: v ?? NaN }));
+              setReview(false);
+            }}
+          />
+          <N
+            name={label[k] + ' referência (mg/g)'}
+            value={Number.isFinite(ref[k]) ? ref[k] : null}
+            onChange={(v) => {
+              setRef((old) => ({ ...old, [k]: v ?? NaN }));
+              setReview(false);
+            }}
+          />
+        </div>
+      ))}
+      <label className="flex gap-2 text-sm">
+        <input type="checkbox" checked={review} onChange={(e) => setReview(e.target.checked)} />
+        Conferi o perfil completo e a adequação da referência à população.
+      </label>
+      {result ? (
+        <p role="status" className="rounded-lg bg-muted p-3">
+          AAS: {fmt(result.score, 1)}% · limitante: {label[result.limiting]} · sem ajuste de digestibilidade.
+        </p>
+      ) : review ? (
+        <p role="alert">Preencha todos os valores e a fonte.</p>
+      ) : null}
+    </Card>
+  );
+}
+function Solver({ base, plans, write }: { base: string; plans: Plan[]; write: boolean }) {
+  const [id, setId] = useState('');
+  const { detail, error } = useDetail(base, id);
+  return (
+    <div className="flex flex-col gap-3">
+      <Card>
+        <CardTitle>Otimização discreta de porções</CardTitle>
+        <PlanSelect plans={plans} value={id} onChange={setId} />
+        {error && <p role="alert">{error}</p>}
+      </Card>
+      {detail && <SolveEditor key={detail.id} base={base} detail={detail} write={write} />}
+    </div>
+  );
+}
+function SolveEditor({ base, detail, write }: { base: string; detail: Detail; write: boolean }) {
+  const snap = detail.snapshot ?? detail.summary;
+  const original = snap.meals.flatMap((m) => m.items);
+  const [items, setItems] = useState<OptimizeItem[]>(() =>
+      original.map((i) => ({
+        food: i.food,
+        grams: i.grams,
+        pricePerKg: null,
+        options: [i.grams * 0.5, i.grams, i.grams * 1.5, i.grams * 2],
+        fixed: false,
+      })),
+    ),
+    [ranges, setRanges] = useState<Partial<Record<NutrientKey, { min: number; max: number }>>>({}),
+    [budget, setBudget] = useState<number | null>(null),
+    [altPrices, setAltPrices] = useState<Record<string, number | null>>({}),
+    [suggestions, setSuggestions] = useState<ReturnType<typeof substitutionSuggestions> | null>(null),
+    [result, setResult] = useState<ReturnType<typeof optimize> | null>(null),
+    [message, setMessage] = useState(''),
+    [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setSuggestions(null);
+  }, [items, altPrices, ranges, budget]);
+  const total = items.every((i) => i.pricePerKg !== null)
+    ? items.reduce((s, i) => s + (i.pricePerKg! * i.grams) / 1000, 0)
+    : null;
+  const change = (i: number, patch: Partial<OptimizeItem>) => {
+    setItems((old) => old.map((x, j) => (i === j ? { ...x, ...patch } : x)));
+    setResult(null);
+  };
+  return (
+    <Card className="gap-4">
+      <p className="text-sm text-muted-foreground">
+        Busca local e limitada a 50 mil nós. Mantém os alimentos do plano, porções discretas e itens fixados;
+        não substitui alimentos nem relaxa limites. Preços por kg informados por você. Custo mensal:
+        estimativa de 30 dias iguais.
+      </p>
+      {items.map((i, j) => (
+        <div key={j} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-3">
+          <div>
+            <strong>{i.food.name}</strong>
+            <p>{fmt(i.grams)} g atuais</p>
+          </div>
+          <N
+            name={'Preço/kg ' + i.food.name}
+            value={i.pricePerKg}
+            onChange={(v) => change(j, { pricePerKg: v })}
+          />
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={i.fixed}
+              onChange={(e) => change(j, { fixed: e.target.checked })}
+            />
+            Fixar porção
+          </label>
+          <p className="sm:col-span-3 text-xs text-muted-foreground">
+            Grade: {i.options.map((x) => fmt(x, 1) + ' g').join(' / ')}
+          </p>
+        </div>
+      ))}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {nutrientKeys.map((k) => (
+          <div key={k} className="rounded-lg border p-3">
+            <label className="flex gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={Boolean(ranges[k])}
+                onChange={(e) => {
+                  setRanges((old) => {
+                    const n = { ...old };
+                    if (e.target.checked) n[k] = { min: 0, max: k === 'kcal' ? 10000 : 1000 };
+                    else delete n[k];
+                    return n;
+                  });
+                  setResult(null);
+                }}
+              />
+              {label[k]} · limite rígido
+            </label>
+            {ranges[k] && (
+              <>
+                <N
+                  name={'Mínimo ' + label[k]}
+                  value={Number.isFinite(ranges[k]!.min) ? ranges[k]!.min : null}
+                  onChange={(v) => {
+                    setRanges((old) => ({ ...old, [k]: { ...old[k]!, min: v ?? NaN } }));
+                    setResult(null);
+                  }}
+                />
+                <N
+                  name={'Máximo ' + label[k]}
+                  value={Number.isFinite(ranges[k]!.max) ? ranges[k]!.max : null}
+                  onChange={(v) => {
+                    setRanges((old) => ({ ...old, [k]: { ...old[k]!, max: v ?? NaN } }));
+                    setResult(null);
+                  }}
+                />
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+      <N
+        name="Orçamento diário máximo (R$)"
+        value={budget}
+        onChange={(v) => {
+          setBudget(v);
+          setResult(null);
+        }}
+      />
+      <details className="rounded-lg border p-3">
+        <summary className="font-semibold cursor-pointer">Sugestões de substituição (opcional)</summary>
+        <p className="text-sm mt-2">
+          Compara uma alternativa já cadastrada por vez. Mantém as demais porções, os limites rígidos e o
+          orçamento. Não aplica alterações ao plano.
+        </p>
+        {original.flatMap((i, j) =>
+          (i.alternatives ?? []).map((a, k) => (
+            <div key={j + '-' + k} className="mt-3 grid gap-2 sm:grid-cols-2">
+              <p className="text-sm">
+                {i.food.name} → {a.food.name} · {fmt(a.grams)} g
+              </p>
+              <N
+                name={'Preço/kg alternativa ' + a.food.name}
+                value={altPrices[j + '-' + k] ?? null}
+                onChange={(v) => setAltPrices((old) => ({ ...old, [j + '-' + k]: v }))}
+              />
+            </div>
+          )),
+        )}
+        <Button
+          className="mt-3"
+          variant="outline"
+          disabled={!Object.keys(ranges).length || items.some((i) => i.pricePerKg === null)}
+          onClick={() => {
+            try {
+              setSuggestions(
+                substitutionSuggestions(
+                  items,
+                  original.map((i, j) =>
+                    (i.alternatives ?? []).map((a, k) => ({
+                      ...a,
+                      pricePerKg: altPrices[j + '-' + k] ?? null,
+                    })),
+                  ),
+                  ranges,
+                  [...detail.draft.restrictions, ...detail.draft.aversions],
+                  budget ?? undefined,
+                ),
+              );
+              setMessage('');
+            } catch (e) {
+              setMessage(e instanceof Error ? e.message : 'Falha');
+            }
+          }}
+        >
+          Comparar alternativas
+        </Button>
+        {suggestions && (
+          <div className="mt-3">
+            {suggestions.length ? (
+              suggestions.map((x, j) => (
+                <p key={j} className="border-t py-2 text-sm">
+                  <strong>
+                    {items[x.index].food.name} → {x.foodName} · {fmt(x.grams)} g
+                  </strong>{' '}
+                  — total do dia {money(x.cost)}. {x.reason}
+                </p>
+              ))
+            ) : (
+              <p>Sem alternativas viáveis com preços e critérios informados.</p>
+            )}
+          </div>
+        )}
+      </details>
+      <p>
+        Custo atual: {money(total)} / dia · {money(total === null ? null : total * 30)} / 30 dias
+      </p>
+      <Button
+        disabled={
+          !items.length || items.some((i) => i.pricePerKg === null) || !Object.keys(ranges).length || busy
+        }
+        onClick={() => {
+          try {
+            setMessage('');
+            setResult(
+              optimize({
+                items,
+                limits: ranges,
+                restrictions: detail.draft.restrictions,
+                budget: budget ?? undefined,
+              }),
+            );
+          } catch (e) {
+            setMessage(e instanceof Error ? e.message : 'Erro');
+          }
+        }}
+      >
+        Calcular proposta
+      </Button>
+      {message && <p role="status">{message}</p>}
+      {result && (
+        <div className="rounded-xl border p-3">
+          <strong>
+            {result.status === 'feasible'
+              ? 'Proposta viável'
+              : result.status === 'limit'
+                ? 'Busca limitada'
+                : 'Sem solução viável'}
+          </strong>
+          <p>{result.reason}</p>
+          <p>
+            {result.nodes} nós · custo {money(result.cost)} / dia ·{' '}
+            {money(result.cost === null ? null : result.cost * 30)} / 30 dias
+          </p>
+          {result.grams && (
+            <>
+              {result.grams.map((g, j) => (
+                <p key={j} className="text-sm">
+                  {items[j].food.name}: {fmt(items[j].grams)} → {fmt(g)} g
+                </p>
+              ))}
+              {write && (
+                <Button
+                  disabled={busy}
+                  onClick={async () => {
+                    if (
+                      !confirm(
+                        'Criar cópia em rascunho com as porções propostas? O plano original permanece intacto.',
+                      )
+                    )
+                      return;
+                    setBusy(true);
+                    try {
+                      const d = await api<{ id: string }>(
+                        base + '/diet-plans/' + detail.id + '/duplicate',
+                        'POST',
+                        {},
+                      );
+                      let j = 0;
+                      const draft = {
+                        ...detail.draft,
+                        reviewed: false,
+                        meals: detail.draft.meals.map((m) => ({
+                          ...m,
+                          items: m.items.map((i) => ({ ...i, grams: result.grams![j++] })),
+                        })),
+                      };
+                      await api(base + '/diet-plans/' + d.id, 'PUT', { revision: 1, draft });
+                      setMessage('Proposta gravada como cópia em rascunho. Revise no editor de planos.');
+                    } catch (e) {
+                      setMessage(e instanceof Error ? e.message : 'Falha');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Aprovar e criar rascunho
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
+function Weekly({
+  base,
+  patient,
+  plans,
+  write,
+}: {
+  base: string;
+  patient: string;
+  plans: Plan[];
+  write: boolean;
+}) {
+  const [start, setStart] = useState(monday),
+    [data, setData] = useState<Week | null>(null),
+    [days, setDays] = useState<(string | null)[]>(Array(7).fill(null)),
+    [message, setMessage] = useState(''),
+    [busy, setBusy] = useState(false);
+  const path = base + '/weekly/' + patient;
+  let dates: string[] = [];
+  try {
+    dates = weekDates(start);
+  } catch {}
+  async function load() {
+    setMessage('');
+    try {
+      const r = await api<Week>(path + '?start=' + start);
+      setData(r);
+      setDays(r.days.map((d) => d.planId));
+    } catch (e) {
+      setData(null);
+      setMessage(e instanceof Error ? e.message : 'Falha');
+    }
+  }
+  useEffect(() => {
+    setData(null);
+    setDays(Array(7).fill(null));
+  }, [start]);
+  const published = plans.filter((p) => p.estado === 'publicado');
+  return (
+    <Card className="gap-4">
+      <CardTitle>Cardápio semanal</CardTitle>
+      <Field name="Segunda-feira da semana">
+        <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+      </Field>
+      <Button disabled={!dates.length || busy} onClick={() => void load()}>
+        Carregar semana
+      </Button>
+      {data && (
+        <>
+          <p className="text-sm">Revisão {data.revision} · utilize somente versões publicadas.</p>
+          {dates.map((d, i) => (
+            <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2" key={d}>
+              <Field name={d}>
+                <select
+                  aria-label={'Plano ' + d}
+                  className={css}
+                  disabled={!write || busy}
+                  value={days[i] ?? ''}
+                  onChange={(e) =>
+                    setDays((old) => old.map((x, j) => (i === j ? e.target.value || null : x)))
+                  }
+                >
+                  <option value="">Sem plano</option>
+                  {published.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.titulo} · v{p.versao}
+                    </option>
+                  ))}
+                  {days[i] && !published.some((p) => p.id === days[i]) && (
+                    <option value={days[i]!}>Versão arquivada — substituir</option>
+                  )}
+                </select>
+              </Field>
+              <div className="flex gap-2 items-end">
+                {write && (
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={i === 0}
+                      onClick={() =>
+                        setDays((old) => {
+                          const a = [...old];
+                          [a[i - 1], a[i]] = [a[i], a[i - 1]];
+                          return a;
+                        })
+                      }
+                    >
+                      Subir
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={i === 6}
+                      onClick={() =>
+                        setDays((old) => {
+                          const a = [...old];
+                          [a[i + 1], a[i]] = [a[i], a[i + 1]];
+                          return a;
+                        })
+                      }
+                    >
+                      Descer
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+          {write && (
+            <Button
+              disabled={busy}
+              onClick={async () => {
+                setBusy(true);
+                try {
+                  const r = await api<Week>(path, 'PUT', { start, revision: data.revision, days });
+                  setData(r);
+                  setDays(r.days.map((d) => d.planId));
+                  setMessage('Semana salva.');
+                } catch (e) {
+                  setMessage(e instanceof Error ? e.message : 'Falha');
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Salvar semana
+            </Button>
+          )}
+          <h3 className="font-semibold">Lista de compras da semana salva</h3>
+          <p className="text-xs text-muted-foreground">
+            Peso comestível; receitas desmembradas por rendimento. Sem perdas de limpeza ou embalagem
+            presumidas.
+          </p>
+          {data.shopping.map((r, i) => (
+            <p key={i} className="border-b py-1 text-sm">
+              {r.name} · {fmt(r.grams)} g
+            </p>
+          ))}
+          {!data.shopping.length && <p>Sem ingredientes.</p>}
+        </>
+      )}
+      {message && <p role="status">{message}</p>}
+    </Card>
+  );
+}
+function AccessPanel({
+  base,
+  patient,
+  plans,
+  write,
+}: {
+  base: string;
+  patient: string;
+  plans: Plan[];
+  write: boolean;
+}) {
+  const [plan, setPlan] = useState(''),
+    [access, setAccess] = useState<Access[]>([]),
+    [journal, setJournal] = useState<Journal | null>(null),
+    [code, setCode] = useState(''),
+    [message, setMessage] = useState(''),
+    [busy, setBusy] = useState(false);
+  const path = base + '/patient-access/' + patient;
+  async function load() {
+    try {
+      const [a, j] = await Promise.all([
+        api<{ items: Access[] }>(path),
+        api<Journal>(base + '/patient-journal/' + patient),
+      ]);
+      setAccess(a.items);
+      setJournal(j);
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : 'Falha');
+    }
+  }
+  useEffect(() => {
+    void load();
+  }, [path]);
+  return (
+    <Card className="gap-3">
+      <CardTitle>Acesso restrito do paciente</CardTitle>
+      <p className="text-sm text-muted-foreground">
+        O código é exibido uma única vez, expira em 30 dias e pode ser revogado. O paciente só recebe o plano
+        publicado e a semana atribuída ao seu cadastro. Não envie dados reais nesta homologação. No desktop, a
+        base local não é compartilhada com a web sem sincronização (P12).
+      </p>
+      {write && (
+        <>
+          <PlanSelect plans={plans.filter((p) => p.estado === 'publicado')} value={plan} onChange={setPlan} />
+          <Button
+            disabled={!plan || busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                const r = await api<{ code: string }>(path, 'POST', { planId: plan });
+                setCode(r.code);
+                await load();
+              } catch (e) {
+                setMessage(e instanceof Error ? e.message : 'Falha');
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            Gerar código de acesso
+          </Button>
+        </>
+      )}
+      {code && (
+        <div className="rounded-lg border p-3">
+          <p className="text-sm">Código confidencial (copie e entregue por canal seguro):</p>
+          <p className="break-all font-mono select-all">{code}</p>
+          <Button variant="outline" onClick={() => setCode('')}>
+            Ocultar código
+          </Button>
+        </div>
+      )}
+      {!window.nutriwayDesktop && (
+        <Button variant="outline" asChild>
+          <Link to="/paciente">Abrir portal do paciente</Link>
+        </Button>
+      )}
+      {access.map((a) => (
+        <div key={a.accessId} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm">
+          <span>
+            Acesso {a.accessId} · expira {a.expires_at.slice(0, 10)} · {a.revoked_at ? 'Revogado' : 'Emitido'}
+          </span>
+          {write && !a.revoked_at && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={async () => {
+                if (confirm('Revogar este acesso?'))
+                  try {
+                    await api(path + '/revoke', 'POST', { accessId: a.accessId });
+                    await load();
+                  } catch (e) {
+                    setMessage(e instanceof Error ? e.message : 'Falha');
+                  }
+              }}
+            >
+              Revogar
+            </Button>
+          )}
+        </div>
+      ))}
+      <h3 className="font-semibold">Diário e evolução (autorrelato)</h3>
+      <Button variant="outline" onClick={() => void load()}>
+        Atualizar registros
+      </Button>
+      {journal && (
+        <>
+          <p>
+            Adesão:{' '}
+            {journal.adherence.percent === null
+              ? 'Sem dias completos'
+              : fmt(journal.adherence.percent, 1) + '%'}{' '}
+            · {journal.adherence.completeDays} dias completos autorrelatados.
+          </p>
+          {journal.items.slice(-100).map((r) => (
+            <div key={r.operationId} className="rounded-lg border p-2 text-sm">
+              <strong>
+                {r.day} · {r.kind}
+              </strong>
+              {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
+                <>
+                  <img
+                    className="max-h-40 max-w-full rounded"
+                    src={r.payload.data}
+                    alt="Foto alimentar autorrelatada"
+                  />
+                  <p>{String(r.payload.caption ?? '')}</p>
+                </>
+              ) : (
+                <p className="break-words">
+                  {Object.entries(r.payload)
+                    .map(([k, v]) => k + ': ' + String(v))
+                    .join(' · ')}
+                </p>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+      {message && <p role="alert">{message}</p>}
+    </Card>
+  );
+}
 
-type CalendarData={revisions:Record<string,number>;days:Week['days'];shopping:Week['shopping']};
-function CalendarPlanner({base,patient,plans,write}:{base:string;patient:string;plans:Plan[];write:boolean}){
- const [mode,setMode]=useState<CalendarMode>('month'),[start,setStart]=useState(()=>monday().slice(0,7)+'-01'),[data,setData]=useState<CalendarData|null>(null),[ids,setIds]=useState<(string|null)[]>([]),[prices,setPrices]=useState<Record<string,number|null>>({}),[overrides,setOverrides]=useState<Record<string,number|null>>({}),[candidates,setCandidates]=useState<string[]>([]),[variety,setVariety]=useState<number|null>(2),[repeat,setRepeat]=useState<number|null>(2),[budget,setBudget]=useState<number|null>(null),[proposal,setProposal]=useState<ReturnType<typeof calendarSuggestion>|null>(null),[busy,setBusy]=useState(false),[msg,setMsg]=useState('');
- const published=plans.filter(p=>p.estado==='publicado');const path=base+'/calendar/'+patient;let dates:string[]=[];try{dates=calendarDates(start,mode);}catch{}
- useEffect(()=>{setData(null);setIds([]);setProposal(null);setMsg('');},[mode,start]);
- useEffect(()=>{setProposal(null);},[prices,overrides,candidates,variety,repeat,budget]);
- const changeMode=(v:CalendarMode)=>{setMode(v);setStart(v==='week'?monday():v==='month'?monday().slice(0,7)+'-01':new Date().toISOString().slice(0,10));};
- async function load(){setBusy(true);setMsg('');try{const d=await api<CalendarData>(path+'?'+new URLSearchParams({mode,start}));setData(d);setIds(d.days.map(x=>x.planId));setProposal(null);}catch(e){setData(null);setMsg(e instanceof Error?e.message:'Falha');}finally{setBusy(false);}}
- async function save(){if(!data||!write)return;setBusy(true);try{await api(path,'PUT',{mode,start,revisions:data.revisions,days:ids});await load();setMsg('Calendário salvo.');}catch(e){setMsg(e instanceof Error?e.message:'Falha');}finally{setBusy(false);}}
- function suggest(){try{setMsg('');const options=candidates.map(id=>({id,costs:dates.map(day=>Object.hasOwn(overrides,id+'|'+day)?overrides[id+'|'+day]:prices[id]??null)}));setProposal(calendarSuggestion(dates,options,variety??0,repeat??0,budget??undefined));}catch(e){setProposal(null);setMsg(e instanceof Error?e.message:'Falha');}}
- return <div className="flex flex-col gap-4"><Card className="gap-3"><CardTitle>Cardápios por período</CardTitle><div className="grid gap-3 sm:grid-cols-2"><Field name="Visualização"><select aria-label="Visualização" className={css} value={mode} onChange={e=>changeMode(e.target.value as CalendarMode)}><option value="day">Diário</option><option value="week">Semanal</option><option value="month">Mensal</option></select></Field><Field name="Início do período"><Input type="date" value={start} onChange={e=>setStart(e.target.value)}/></Field></div><Button disabled={!dates.length||busy} onClick={()=>void load()}>Carregar calendário</Button>{data&&<><div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{dates.map((d,i)=><div key={d} className="rounded-lg border p-3"><Field name={d}><select aria-label={'Plano de '+d} className={css} value={ids[i]??''} disabled={!write||busy} onChange={e=>setIds(old=>old.map((v,j)=>j===i?e.target.value||null:v))}><option value="">Sem plano</option>{published.map(p=><option value={p.id} key={p.id}>{p.titulo} · v{p.versao}</option>)}{ids[i]&&!published.some(p=>p.id===ids[i])&&<option value={ids[i]!}>Arquivado — revisar</option>}</select></Field>{data.days[i]?.plan&&ids[i]===data.days[i].planId&&<div className="mt-2 text-xs">{data.days[i].plan!.meals.map((m,j)=><p key={j}>{m.time} {m.name} · {m.items.length} itens</p>)}</div>}</div>)}</div>{write&&<Button disabled={busy} onClick={()=>void save()}>Salvar calendário</Button>}<h3 className="font-semibold">Compras do período salvo</h3>{data.shopping.map(r=><p key={r.source+r.edition+r.id}>{r.name} · {fmt(r.grams)} g</p>)}</>}{msg&&<p role="status">{msg}</p>}</Card>{data&&<Card className="gap-3"><CardTitle>Propostas de variedade e economia</CardTitle><p className="text-sm">Selecione somente planos publicados considerados adequados pelo nutricionista. Variedade é o número de planos distintos no período; o limite de repetição é consecutivo. Custo diário estimado por plano, com substituição de preço por data. Nenhum alimento é trocado e nenhuma sugestão é gravada sem confirmação.</p>{published.map(p=><div key={p.id} className="rounded-lg border p-3"><label className="flex gap-2 text-sm"><input type="checkbox" checked={candidates.includes(p.id)} onChange={e=>setCandidates(old=>e.target.checked?[...old,p.id]:old.filter(x=>x!==p.id))}/>{p.titulo} · v{p.versao}</label>{candidates.includes(p.id)&&<><N name={'Custo diário padrão '+p.titulo} value={prices[p.id]??null} onChange={v=>setPrices(old=>({...old,[p.id]:v}))}/><details><summary>Preços variáveis por data</summary><div className="grid gap-2 sm:grid-cols-3">{dates.map(d=><N key={d} name={'Custo em '+d} value={overrides[p.id+'|'+d]??null} onChange={v=>setOverrides(old=>{const next={...old};if(v===null)delete next[p.id+'|'+d];else next[p.id+'|'+d]=v;return next;})}/>)}</div></details></>}</div>)}<div className="grid gap-3 sm:grid-cols-3"><N name="Mínimo de planos distintos" value={variety} onChange={setVariety}/><N name="Máximo de dias consecutivos iguais" value={repeat} onChange={setRepeat}/><N name="Orçamento do período (R$)" value={budget} onChange={setBudget}/></div><Button disabled={!candidates.length||busy} onClick={suggest}>Calcular sugestão de cardápio</Button>{proposal&&<div className="rounded-lg border p-3"><p>{proposal.reason}</p><p>Total: {money(proposal.cost)} · {proposal.nodes} nós</p>{proposal.ids&&<><div className="grid gap-1 sm:grid-cols-2">{proposal.ids.map((id,i)=><p key={dates[i]} className="text-sm">{dates[i]} — {published.find(p=>p.id===id)?.titulo}</p>)}</div>{write&&<Button variant="outline" onClick={()=>{if(confirm('Copiar a sugestão para o calendário em edição? Revise e salve depois.')){setIds([...proposal.ids!]);setMsg('Sugestão copiada para edição; ainda não foi salva.');}}}>Revisar sugestão no calendário</Button>}</>}</div>}</Card>}</div>
+type CalendarData = { revisions: Record<string, number>; days: Week['days']; shopping: Week['shopping'] };
+function CalendarPlanner({
+  base,
+  patient,
+  plans,
+  write,
+}: {
+  base: string;
+  patient: string;
+  plans: Plan[];
+  write: boolean;
+}) {
+  const [mode, setMode] = useState<CalendarMode>('month'),
+    [start, setStart] = useState(() => monday().slice(0, 7) + '-01'),
+    [data, setData] = useState<CalendarData | null>(null),
+    [ids, setIds] = useState<(string | null)[]>([]),
+    [prices, setPrices] = useState<Record<string, number | null>>({}),
+    [overrides, setOverrides] = useState<Record<string, number | null>>({}),
+    [candidates, setCandidates] = useState<string[]>([]),
+    [variety, setVariety] = useState<number | null>(2),
+    [repeat, setRepeat] = useState<number | null>(2),
+    [budget, setBudget] = useState<number | null>(null),
+    [proposal, setProposal] = useState<ReturnType<typeof calendarSuggestion> | null>(null),
+    [busy, setBusy] = useState(false),
+    [msg, setMsg] = useState('');
+  const published = plans.filter((p) => p.estado === 'publicado');
+  const path = base + '/calendar/' + patient;
+  let dates: string[] = [];
+  try {
+    dates = calendarDates(start, mode);
+  } catch {}
+  useEffect(() => {
+    setData(null);
+    setIds([]);
+    setProposal(null);
+    setMsg('');
+  }, [mode, start]);
+  useEffect(() => {
+    setProposal(null);
+  }, [prices, overrides, candidates, variety, repeat, budget]);
+  const changeMode = (v: CalendarMode) => {
+    setMode(v);
+    setStart(
+      v === 'week'
+        ? monday()
+        : v === 'month'
+          ? monday().slice(0, 7) + '-01'
+          : new Date().toISOString().slice(0, 10),
+    );
+  };
+  async function load() {
+    setBusy(true);
+    setMsg('');
+    try {
+      const d = await api<CalendarData>(path + '?' + new URLSearchParams({ mode, start }));
+      setData(d);
+      setIds(d.days.map((x) => x.planId));
+      setProposal(null);
+    } catch (e) {
+      setData(null);
+      setMsg(e instanceof Error ? e.message : 'Falha');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function save() {
+    if (!data || !write) return;
+    setBusy(true);
+    try {
+      await api(path, 'PUT', { mode, start, revisions: data.revisions, days: ids });
+      await load();
+      setMsg('Calendário salvo.');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : 'Falha');
+    } finally {
+      setBusy(false);
+    }
+  }
+  function suggest() {
+    try {
+      setMsg('');
+      const options = candidates.map((id) => ({
+        id,
+        costs: dates.map((day) =>
+          Object.hasOwn(overrides, id + '|' + day) ? overrides[id + '|' + day] : (prices[id] ?? null),
+        ),
+      }));
+      setProposal(calendarSuggestion(dates, options, variety ?? 0, repeat ?? 0, budget ?? undefined));
+    } catch (e) {
+      setProposal(null);
+      setMsg(e instanceof Error ? e.message : 'Falha');
+    }
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Card className="gap-3">
+        <CardTitle>Cardápios por período</CardTitle>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field name="Visualização">
+            <select
+              aria-label="Visualização"
+              className={css}
+              value={mode}
+              onChange={(e) => changeMode(e.target.value as CalendarMode)}
+            >
+              <option value="day">Diário</option>
+              <option value="week">Semanal</option>
+              <option value="month">Mensal</option>
+            </select>
+          </Field>
+          <Field name="Início do período">
+            <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          </Field>
+        </div>
+        <Button disabled={!dates.length || busy} onClick={() => void load()}>
+          Carregar calendário
+        </Button>
+        {data && (
+          <>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {dates.map((d, i) => (
+                <div key={d} className="rounded-lg border p-3">
+                  <Field name={d}>
+                    <select
+                      aria-label={'Plano de ' + d}
+                      className={css}
+                      value={ids[i] ?? ''}
+                      disabled={!write || busy}
+                      onChange={(e) =>
+                        setIds((old) => old.map((v, j) => (j === i ? e.target.value || null : v)))
+                      }
+                    >
+                      <option value="">Sem plano</option>
+                      {published.map((p) => (
+                        <option value={p.id} key={p.id}>
+                          {p.titulo} · v{p.versao}
+                        </option>
+                      ))}
+                      {ids[i] && !published.some((p) => p.id === ids[i]) && (
+                        <option value={ids[i]!}>Arquivado — revisar</option>
+                      )}
+                    </select>
+                  </Field>
+                  {data.days[i]?.plan && ids[i] === data.days[i].planId && (
+                    <div className="mt-2 text-xs">
+                      {data.days[i].plan!.meals.map((m, j) => (
+                        <p key={j}>
+                          {m.time} {m.name} · {m.items.length} itens
+                        </p>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+            {write && (
+              <Button disabled={busy} onClick={() => void save()}>
+                Salvar calendário
+              </Button>
+            )}
+            <h3 className="font-semibold">Compras do período salvo</h3>
+            {data.shopping.map((r) => (
+              <p key={r.source + r.edition + r.id}>
+                {r.name} · {fmt(r.grams)} g
+              </p>
+            ))}
+          </>
+        )}
+        {msg && <p role="status">{msg}</p>}
+      </Card>
+      {data && (
+        <Card className="gap-3">
+          <CardTitle>Propostas de variedade e economia</CardTitle>
+          <p className="text-sm">
+            Selecione somente planos publicados considerados adequados pelo nutricionista. Variedade é o
+            número de planos distintos no período; o limite de repetição é consecutivo. Custo diário estimado
+            por plano, com substituição de preço por data. Nenhum alimento é trocado e nenhuma sugestão é
+            gravada sem confirmação.
+          </p>
+          {published.map((p) => (
+            <div key={p.id} className="rounded-lg border p-3">
+              <label className="flex gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={candidates.includes(p.id)}
+                  onChange={(e) =>
+                    setCandidates((old) =>
+                      e.target.checked ? [...old, p.id] : old.filter((x) => x !== p.id),
+                    )
+                  }
+                />
+                {p.titulo} · v{p.versao}
+              </label>
+              {candidates.includes(p.id) && (
+                <>
+                  <N
+                    name={'Custo diário padrão ' + p.titulo}
+                    value={prices[p.id] ?? null}
+                    onChange={(v) => setPrices((old) => ({ ...old, [p.id]: v }))}
+                  />
+                  <details>
+                    <summary>Preços variáveis por data</summary>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      {dates.map((d) => (
+                        <N
+                          key={d}
+                          name={'Custo em ' + d}
+                          value={overrides[p.id + '|' + d] ?? null}
+                          onChange={(v) =>
+                            setOverrides((old) => {
+                              const next = { ...old };
+                              if (v === null) delete next[p.id + '|' + d];
+                              else next[p.id + '|' + d] = v;
+                              return next;
+                            })
+                          }
+                        />
+                      ))}
+                    </div>
+                  </details>
+                </>
+              )}
+            </div>
+          ))}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <N name="Mínimo de planos distintos" value={variety} onChange={setVariety} />
+            <N name="Máximo de dias consecutivos iguais" value={repeat} onChange={setRepeat} />
+            <N name="Orçamento do período (R$)" value={budget} onChange={setBudget} />
+          </div>
+          <Button disabled={!candidates.length || busy} onClick={suggest}>
+            Calcular sugestão de cardápio
+          </Button>
+          {proposal && (
+            <div className="rounded-lg border p-3">
+              <p>{proposal.reason}</p>
+              <p>
+                Total: {money(proposal.cost)} · {proposal.nodes} nós
+              </p>
+              {proposal.ids && (
+                <>
+                  <div className="grid gap-1 sm:grid-cols-2">
+                    {proposal.ids.map((id, i) => (
+                      <p key={dates[i]} className="text-sm">
+                        {dates[i]} — {published.find((p) => p.id === id)?.titulo}
+                      </p>
+                    ))}
+                  </div>
+                  {write && (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        if (
+                          confirm('Copiar a sugestão para o calendário em edição? Revise e salve depois.')
+                        ) {
+                          setIds([...proposal.ids!]);
+                          setMsg('Sugestão copiada para edição; ainda não foi salva.');
+                        }
+                      }}
+                    >
+                      Revisar sugestão no calendário
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
+    </div>
+  );
 }

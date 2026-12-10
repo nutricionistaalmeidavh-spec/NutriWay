@@ -3,7 +3,13 @@ import * as LabelPrimitive from '@radix-ui/react-label';
 import { cn } from '@/lib/utils';
 
 function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>) {
-  return <LabelPrimitive.Root data-slot="label" className={cn('flex flex-col gap-1.5 text-[13px] font-semibold text-[#3F5146] select-none', className)} {...props} />;
+  return (
+    <LabelPrimitive.Root
+      data-slot="label"
+      className={cn('flex flex-col gap-1.5 text-[13px] font-semibold text-[#3F5146] select-none', className)}
+      {...props}
+    />
+  );
 }
 
 export { Label };
