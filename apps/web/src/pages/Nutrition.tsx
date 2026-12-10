@@ -239,27 +239,25 @@ function useCatalog(w: string) {
     [reload, setReload] = useState(0);
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError('');
-    const timer = setTimeout(
-      () =>
-        api<{ items: Food[]; total: number }>(
-          '/w/' + w + '/foods?' + new URLSearchParams({ q, source, offset: String(offset) }),
-        )
-          .then((r) => {
-            if (active) {
-              setItems(r.items);
-              setTotal(r.total);
-            }
-          })
-          .catch((e) => {
-            if (active) setError(e.message);
-          })
-          .finally(() => {
-            if (active) setLoading(false);
-          }),
-      150,
-    );
+    const timer = setTimeout(() => {
+      setLoading(true);
+      setError('');
+      void api<{ items: Food[]; total: number }>(
+        '/w/' + w + '/foods?' + new URLSearchParams({ q, source, offset: String(offset) }),
+      )
+        .then((r) => {
+          if (active) {
+            setItems(r.items);
+            setTotal(r.total);
+          }
+        })
+        .catch((e) => {
+          if (active) setError(e.message);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    }, 150);
     return () => {
       active = false;
       clearTimeout(timer);
@@ -833,6 +831,13 @@ function ImportUSDA({
     </Card>
   );
 }
+function fetchPlanContext(base: string) {
+  return Promise.all([
+    api<{ items: Patient[] }>(base + '/patients'),
+    api<{ items: Consultation[] }>(base + '/consultations'),
+    api<{ items: PlanRow[] }>(base + '/diet-plans'),
+  ]);
+}
 export function DietPlans() {
   return (
     <NutritionShell
@@ -856,17 +861,26 @@ function Plans({ w, write }: { w: string; write: boolean }) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   async function load() {
-    const [p, c, r] = await Promise.all([
-      api<{ items: Patient[] }>(base + '/patients'),
-      api<{ items: Consultation[] }>(base + '/consultations'),
-      api<{ items: PlanRow[] }>(base + '/diet-plans'),
-    ]);
+    const [p, c, r] = await fetchPlanContext(base);
     setPatients(p.items);
     setConsults(c.items);
     setRows(r.items);
   }
   useEffect(() => {
-    void load().catch((e) => setError(e.message));
+    let live = true;
+    fetchPlanContext(base)
+      .then(([p, c, r]) => {
+        if (!live) return;
+        setPatients(p.items);
+        setConsults(c.items);
+        setRows(r.items);
+      })
+      .catch((e) => {
+        if (live) setError(e.message);
+      });
+    return () => {
+      live = false;
+    };
   }, [base]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;

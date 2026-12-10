@@ -7,7 +7,7 @@ import {
   parsePeriodization,
   substitutionSuggestions,
 } from '../packages/shared/src/consolidation.ts';
-import { nutrientKeys, type Food } from '../packages/shared/src/nutrition.ts';
+import { type Food } from '../packages/shared/src/nutrition.ts';
 const food: Food = {
   id: 'rice',
   code: 'rice',

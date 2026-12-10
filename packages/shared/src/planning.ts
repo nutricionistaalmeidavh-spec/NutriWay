@@ -1,11 +1,4 @@
-import {
-  aggregate,
-  nutrientKeys,
-  matchingTerms,
-  type Food,
-  type Total,
-  type NutrientKey,
-} from './nutrition.ts';
+import { nutrientKeys, matchingTerms, type Food, type Total, type NutrientKey } from './nutrition.ts';
 export type Snapshot = {
   meals: {
     name: string;

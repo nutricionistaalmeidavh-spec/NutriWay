@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type ReactNode } from 'react';
+import { useState, useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -155,7 +155,7 @@ export function PatientPortal() {
     [pass, setPass] = useState(''),
     [stored, setStored] = useState(() => hasVault()),
     [online, setOnline] = useState(navigator.onLine),
-    [clock, setClock] = useState(Date.now()),
+    [clock, setClock] = useState(() => Date.now()),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState(''),
     [tab, setTab] = useState<'plan' | 'week' | 'journal'>('plan'),
@@ -243,6 +243,9 @@ export function PatientPortal() {
     setMsg('Registros enviados e plano atualizado.');
   }
   // One automatic attempt per reconnect; failed entries stay encrypted for explicit retry.
+  const retrySync = useEffectEvent(() => {
+    void run(sync);
+  });
   useEffect(() => {
     if (!online) {
       retryOnReconnect.current = true;
@@ -250,7 +253,7 @@ export function PatientPortal() {
     }
     if (!credential || !home || !pending.length || busy || !retryOnReconnect.current) return;
     retryOnReconnect.current = false;
-    void run(sync);
+    retrySync();
   }, [online, credential, home, pending.length, busy]);
   async function add() {
     if (!home || !usable) throw Error('Acesso expirado; reconecte.');

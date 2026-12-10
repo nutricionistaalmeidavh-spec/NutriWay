@@ -386,8 +386,8 @@ export function taggedDocumentPdf(doc: DocumentData, logo?: Logo): Uint8Array {
       ' /MarkInfo << /Marked true >> /Lang (pt-BR) /ViewerPreferences << /DisplayDocTitle true >> >>',
   );
   const info = add('<< /Title ' + unicode(doc.title) + ' /Creator (NutriWay) >>');
-  let pdf = '%PDF-1.7\n',
-    offsets = [0];
+  let pdf = '%PDF-1.7\n';
+  const offsets = [0];
   objects.forEach((o, i) => {
     offsets.push(pdf.length);
     pdf += i + 1 + ' 0 obj\n' + o + '\nendobj\n';

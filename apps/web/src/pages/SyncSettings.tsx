@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useResetOnChange } from '@/lib/hooks';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,20 @@ function show(v: unknown) {
   }
   return String(v);
 }
+type SyncAction =
+  'connect' | 'patients' | 'reconcile' | 'workspace' | 'disconnect' | 'autoStatus' | 'autoStop';
+async function call<T>(action: SyncAction, input?: unknown): Promise<T> {
+  const desktop = window.nutriwayDesktop;
+  if (!desktop?.syncRequest) throw Error('Sincronização indisponível');
+  return (await desktop.syncRequest(action, input)) as T;
+}
+async function local<T>(path: string): Promise<T> {
+  const desktop = window.nutriwayDesktop;
+  if (!desktop?.clinicRequest) throw Error('Entre no desktop');
+  const r = await desktop.clinicRequest(path, 'GET');
+  if (r.status !== 200) throw Error('Entre no consultório local');
+  return r.data as T;
+}
 export function SyncSettings() {
   const desktop = window.nutriwayDesktop;
   const [origin, setOrigin] = useState(''),
@@ -49,15 +64,8 @@ export function SyncSettings() {
     [conflict, setConflict] = useState<Result | null>(null),
     [auto, setAuto] = useState(false),
     [autoStatus, setAutoStatus] = useState<AutoStatus | null>(null);
-  const call = async <T,>(
-    action: 'connect' | 'patients' | 'reconcile' | 'workspace' | 'disconnect' | 'autoStatus' | 'autoStop',
-    input?: unknown,
-  ) => {
-    if (!desktop?.syncRequest) throw Error('Sincronização indisponível');
-    return (await desktop.syncRequest(action, input)) as T;
-  };
   useEffect(() => {
-    if (!desktop?.syncRequest) return;
+    if (!window.nutriwayDesktop?.syncRequest) return;
     let live = true;
     const refresh = () =>
       void call<AutoStatus>('autoStatus')
@@ -72,12 +80,6 @@ export function SyncSettings() {
       clearInterval(timer);
     };
   }, []);
-  const local = async <T,>(path: string) => {
-    if (!desktop?.clinicRequest) throw Error('Entre no desktop');
-    const r = await desktop.clinicRequest(path, 'GET');
-    if (r.status !== 200) throw Error('Entre no consultório local');
-    return r.data as T;
-  };
   useEffect(() => {
     let live = true;
     local<{ items: Space[] }>('/workspaces')
@@ -95,11 +97,13 @@ export function SyncSettings() {
       live = false;
     };
   }, []);
-  useEffect(() => {
-    let live = true;
+  useResetOnChange([localWorkspace], () => {
     setLocalPatient('');
     setLocalPatients([]);
     setConflict(null);
+  });
+  useEffect(() => {
+    let live = true;
     if (localWorkspace)
       local<{ items: Patient[] }>('/w/' + localWorkspace + '/patients')
         .then((r) => {
@@ -112,9 +116,7 @@ export function SyncSettings() {
       live = false;
     };
   }, [localWorkspace]);
-  useEffect(() => {
-    setConflict(null);
-  }, [localPatient, remotePatient, kind, remoteWorkspace]);
+  useResetOnChange([localPatient, remotePatient, kind, remoteWorkspace], () => setConflict(null));
   async function connect() {
     setBusy(true);
     setError('');

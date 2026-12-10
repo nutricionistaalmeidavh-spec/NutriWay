@@ -115,7 +115,7 @@ async function getWeek(db: SqlPort, w: string, pid: string, start: string, patie
   );
   return {
     revision: row?.revision ?? 0,
-    days: days.map(({ snapshot, ...d }) => d),
+    days: days.map(({ snapshot: _snapshot, ...d }) => d),
     shopping: shoppingList(days.flatMap((d) => (d.snapshot ? [d.snapshot] : []))),
   };
 }
@@ -231,7 +231,7 @@ export async function planningApi(c: Ctx): Promise<Response> {
       );
       return json({
         revisions: Object.fromEntries(starts.map((k) => [k, rows.get(k)!.revision])),
-        days: items.map(({ snapshot, ...d }) => d),
+        days: items.map(({ snapshot: _snapshot, ...d }) => d),
         shopping: shoppingList(items.flatMap((d) => (d.snapshot ? [d.snapshot] : []))),
       });
     }

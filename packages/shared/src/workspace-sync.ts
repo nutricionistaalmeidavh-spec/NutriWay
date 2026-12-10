@@ -60,7 +60,7 @@ export function mergeReplica(
       const av = rowContent(table, a),
         cv = rowContent(table, c),
         bv = rowContent(table, old);
-      let selected: ReplicaRow | null = null;
+      let selected: ReplicaRow | null;
       if (av === cv) selected = a ?? c;
       else if (!old && (!a || !c)) selected = a ?? c;
       else if (old && a && c && av === bv) selected = c;
