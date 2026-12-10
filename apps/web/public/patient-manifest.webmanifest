@@ -1,0 +1,17 @@
+{
+  "name": "NutriWay — Meu plano",
+  "short_name": "NutriWay",
+  "start_url": "/#/paciente",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f3f6f2",
+  "theme_color": "#2f7d4f",
+  "icons": [
+    {
+      "src": "/patient-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

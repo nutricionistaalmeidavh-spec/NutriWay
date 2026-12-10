@@ -7,6 +7,7 @@ import { Painel } from '@/pages/Painel';
 import { Consulta } from '@/pages/Consulta';
 import { Plano } from '@/pages/Plano';
 import { Clinica } from '@/pages/Clinica';
+import { PatientPortal } from '@/pages/Patient';
 import { Planning } from '@/pages/Planning';
 import { Foods, DietPlans } from '@/pages/Nutrition';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
@@ -33,6 +34,7 @@ createRoot(document.getElementById('root')!).render(
     <MotionConfig reducedMotion="user">
     <HashRouter>
       <Routes>
+        <Route path="paciente" element={<PatientPortal />} />
         <Route element={<Layout />}>
           <Route index element={<Painel />} />
           <Route path="consulta" element={<Consulta />} />
