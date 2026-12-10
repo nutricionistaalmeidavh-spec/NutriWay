@@ -75,6 +75,26 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
  const [,w,entity,rid,sub]=p;const member=await db.first<{papel:Role}>(s("SELECT papel FROM membros WHERE workspace_id=? AND nutricionista_id=? AND ativo=1",w,user));if(!member)return err(403,'Acesso negado');if(method!=='GET'&&member.papel==='viewer')return err(403,'Somente leitura');
  if(['foods','recipes','diet-plans'].includes(entity))return await nutritionApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
  if(['lab','weekly','patient-access','patient-journal'].includes(entity))return await planningApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
+
+ if(entity==='support'||entity==='document-brand'){
+  const support=entity==='support';if(support&&(!rid||!await db.first(s("SELECT id FROM pacientes WHERE workspace_id=? AND id=?",w,rid))))return err(404,'Paciente inexistente');
+  const table=support?'clinical_support':'document_brand',where=support?'workspace_id=? AND patient_id=?':'workspace_id=?',args=support?[w,rid!]:[w];
+  const row=await db.first<{revision:number;value_json:string}>(s("SELECT revision,value_json FROM "+table+" WHERE "+where,...args));
+  if(method==='GET')return json({revision:row?.revision??0,value:row?JSON.parse(row.value_json):null});
+  if(method!=='PUT')return err(405,'Operação inválida');const rev=b.revision,v=b.value;
+  if(typeof rev!=='number'||!Number.isSafeInteger(rev)||rev<0||!v||typeof v!=='object'||Array.isArray(v))return err(400,'Dados inválidos');
+  const x=v as Record<string,unknown>;let value:unknown;
+  if(support){const profiles=['geral','esportiva','gestante','bariatrica','gastrointestinal','pediatria','vegetariana','geriatria'];const checked=x.checked;
+   if(typeof x.specialty!=='string'||!profiles.includes(x.specialty)||!Array.isArray(checked)||checked.length>3||new Set(checked).size!==checked.length||checked.some(i=>!Number.isInteger(i)||i<0||i>2))return err(400,'Checklist inválido');
+   for(const k of ['returnDate','target','training','rest'])if(typeof x[k]!=='string'||(x[k] as string).length>30)return err(400,'Campo inválido');
+   value={specialty:x.specialty,checked,returnDate:x.returnDate,target:x.target,training:x.training,rest:x.rest};
+  }else{if(typeof x.name!=='string'||x.name.length>160||typeof x.logo!=='string'||x.logo.length>45000||x.logo!==''&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(x.logo))return err(400,'Marca inválida');value={name:x.name,logo:x.logo};}
+  const current=row?.revision??0;if(current!==rev)return err(409,'Versão alterada; recarregue antes de salvar');
+  const cond="COALESCE((SELECT revision FROM "+table+" WHERE "+where+"),0)=CAST(? AS INTEGER)";
+  const columns=support?'workspace_id,patient_id,revision,value_json':'workspace_id,revision,value_json',keys=support?'workspace_id,patient_id':'workspace_id';
+  try{await db.batch([guarded(w,user,hash,'save',entity,rid??w,cond,[...args,String(rev)]),s("INSERT INTO "+table+"("+columns+") VALUES ("+(support?'?,?,?,?':'?,?,?')+") ON CONFLICT("+keys+") DO UPDATE SET revision=excluded.revision,value_json=excluded.value_json",...args,String(rev+1),JSON.stringify(value))]);}catch{return err(409,'Versão alterada ou acesso revogado');}
+  return json({revision:rev+1,value});
+ }
  // Every entity lookup uses the server-validated workspace; FK constraints guard relationships.
  if(entity==='members'&&method==='GET')return json({items:await db.all(s("SELECT n.id,n.nome,m.papel,m.ativo FROM membros m JOIN nutricionistas n ON n.id=m.nutricionista_id WHERE m.workspace_id=?",w))});
  if(entity==='invites'&&method==='POST'){if(member.papel!=='owner')return err(403,'Somente proprietário');const role=b.role;if(role!=='professional'&&role!=='viewer')return err(400,'Papel inválido');const code=random();await db.batch([s("INSERT INTO workspace_invites(token_hash,workspace_id,role,expires_at) VALUES (?,?,?,?)",await digest(code),w,role,new Date(Date.now()+86400000).toISOString())]);return json({code},201);}
