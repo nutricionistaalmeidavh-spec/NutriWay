@@ -1,81 +1,146 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'motion/react';
-import { CalendarDays, Clock, Play, Plus, Utensils } from 'lucide-react';
+import { motion } from 'motion/react';
+import { CalendarDays, Clock, LogIn, Plus, Utensils } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge, badgeVariants } from '@/components/ui/badge';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
-import { agendaHoje, planosPendentes, type StatusConsulta } from '@/data/mock';
-import type { VariantProps } from 'class-variance-authority';
+import { api, ApiError, type ConsultationRow, type DietPlanRow, type Workspace } from '@/lib/api';
 
-const status: Record<
-  StatusConsulta,
-  { label: string; variant: VariantProps<typeof badgeVariants>['variant'] }
-> = {
-  feita: { label: 'Concluída', variant: 'muted' },
-  proxima: { label: 'Próxima', variant: 'default' },
-  confirmada: { label: 'Confirmada', variant: 'secondary' },
-  pendente: { label: 'A confirmar', variant: 'warning' },
-};
+type State =
+  | { kind: 'loading' }
+  | { kind: 'signed-out' }
+  | { kind: 'error'; message: string }
+  | { kind: 'no-workspace' }
+  | { kind: 'ready'; workspace: Workspace; consultations: ConsultationRow[]; plans: DietPlanRow[] };
 
 const avatares = [
   'bg-[#DCEBFF] text-[#1E4E8C]',
-  'bg-[#FDE7C8] text-[#764104]',
+  'bg-[#FDE7C8] text-[#9A5B0B]',
   'bg-[#F6DDE8] text-[#8C2453]',
   'bg-[#E4F2E8] text-[#1F5C38]',
   'bg-[#E9E3FA] text-[#4B3191]',
   'bg-[#DDF1F3] text-[#165A62]',
 ];
-const iniciais = (nome: string) =>
+const iniciais = (nome = '?') =>
   nome
     .split(' ')
+    .filter(Boolean)
     .map((p) => p[0])
     .slice(0, 2)
-    .join('');
+    .join('')
+    .toUpperCase();
+const hojeISO = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const hora = (data: string) => (data.length >= 16 ? data.slice(11, 16) : '—');
+const dataLonga = () =>
+  new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
-function Anel({ progresso }: { progresso: number }) {
-  const C = 2 * Math.PI * 16;
-  const cor = progresso >= 0.85 ? '#2F7D4F' : progresso >= 0.5 ? '#4CAF6E' : '#E8A33D';
-  return (
-    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true" className="shrink-0">
-      <circle cx="20" cy="20" r="16" fill="none" stroke="#E1E9E2" strokeWidth="5" />
-      <motion.circle
-        cx="20"
-        cy="20"
-        r="16"
-        fill="none"
-        stroke={cor}
-        strokeWidth="5"
-        strokeLinecap="round"
-        strokeDasharray={C}
-        transform="rotate(-90 20 20)"
-        initial={{ strokeDashoffset: C }}
-        animate={{ strokeDashoffset: C * (1 - progresso) }}
-        transition={{ duration: 0.8, ease: 'easeOut' }}
-      />
-    </svg>
-  );
+function statusDa(c: ConsultationRow, agora: string) {
+  if (c.estado === 'concluida') return { label: 'Concluída', variant: 'muted' as const, feita: true };
+  if (c.estado === 'cancelada' || c.confirmation === 'cancelada')
+    return { label: 'Cancelada', variant: 'muted' as const, feita: true };
+  if (c.confirmation === 'confirmada')
+    return { label: 'Confirmada', variant: 'secondary' as const, feita: false };
+  return { label: c.data < agora ? 'Em aberto' : 'A confirmar', variant: 'warning' as const, feita: false };
 }
 
 export function Painel() {
-  const reduced = useReducedMotion();
-  const hoje = planosPendentes.filter((p) => p.urgente).length;
+  const [state, setState] = useState<State>({ kind: 'loading' });
+
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        const { items } = await api<{ items: Workspace[] }>('/workspaces');
+        const workspace = items[0];
+        if (!workspace) {
+          if (live) setState({ kind: 'no-workspace' });
+          return;
+        }
+        const base = '/w/' + workspace.id;
+        const [c, p] = await Promise.all([
+          api<{ items: ConsultationRow[] }>(base + '/consultations'),
+          api<{ items: DietPlanRow[] }>(base + '/diet-plans'),
+        ]);
+        if (live) setState({ kind: 'ready', workspace, consultations: c.items, plans: p.items });
+      } catch (e) {
+        if (!live) return;
+        if (e instanceof ApiError && (e.status === 401 || e.status === 404)) setState({ kind: 'signed-out' });
+        else setState({ kind: 'error', message: e instanceof Error ? e.message : 'Falha ao carregar' });
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  if (state.kind === 'loading')
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Carregando seu dia…
+      </p>
+    );
+
+  if (state.kind !== 'ready')
+    return (
+      <Card className="max-w-xl gap-3">
+        <CardTitle>
+          {state.kind === 'signed-out'
+            ? 'Entre para ver o seu dia'
+            : state.kind === 'no-workspace'
+              ? 'Crie ou aceite um consultório'
+              : 'Não foi possível carregar o painel'}
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          {state.kind === 'error'
+            ? state.message
+            : 'A agenda, as consultas e os planos aparecem aqui depois do acesso ao consultório.'}
+        </p>
+        <div className="flex flex-wrap gap-2.5">
+          <Button asChild>
+            <Link to="/clinica">
+              <LogIn aria-hidden="true" />
+              Ir para Pacientes e consultas
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/demo">Ver demonstração</Link>
+          </Button>
+        </div>
+      </Card>
+    );
+
+  const hoje = hojeISO();
+  const agora = hoje + 'T' + new Date().toTimeString().slice(0, 5);
+  const doDia = state.consultations
+    .filter((c) => c.data.startsWith(hoje))
+    .sort((a, b) => (a.data < b.data ? -1 : 1));
+  const proxima = doDia.find(
+    (c) => c.estado === 'rascunho' && c.confirmation !== 'cancelada' && c.data >= agora,
+  );
+  const rascunhos = state.plans.filter((p) => p.estado === 'rascunho');
+
   return (
     <>
-      <section className="flex min-h-[140px] flex-wrap overflow-hidden rounded-[20px] bg-salvia">
+      <section className="flex min-h-[150px] flex-wrap overflow-hidden rounded-[20px] bg-salvia">
         <div className="flex flex-col justify-center gap-1 px-7 py-5">
-          <p className="text-[13px] text-[#2E4A36]">Agenda ilustrativa</p>
-          <h1 className="text-[26px] font-extrabold tracking-tight">Seu consultório, hoje</h1>
+          <p className="text-[13px] text-[#2E4A36] first-letter:uppercase">{dataLonga()}</p>
+          <h1 className="text-[26px] font-extrabold tracking-tight">{state.workspace.nome}</h1>
           <p className="text-[15px] text-[#22382A]">
-            {agendaHoje.length} consultas hoje e {hoje} planos para entregar.
+            {doDia.length === 1 ? '1 consulta hoje' : `${doDia.length} consultas hoje`} e{' '}
+            {rascunhos.length === 1 ? '1 plano em rascunho' : `${rascunhos.length} planos em rascunho`}.
           </p>
         </div>
         <div className="flex flex-[1_1_200px] justify-center md:justify-end">
           <img
             src={`${import.meta.env.BASE_URL}hero-bowl.jpg`}
-            alt="Tigela com iogurte, kiwi, morango, mirtilo e granola"
-            className="h-[150px] w-full object-cover md:h-[180px] md:w-[191px] md:[mask-image:linear-gradient(to_right,transparent,#000_22%)]"
+            alt=""
+            className="h-[130px] w-full object-cover md:h-[150px] md:w-[160px] md:[mask-image:linear-gradient(to_right,transparent,#000_22%)]"
           />
         </div>
       </section>
@@ -85,124 +150,122 @@ export function Painel() {
           <CardHeader>
             <CardTitle>Agenda de hoje</CardTitle>
             <Button asChild variant="link" size="sm">
-              <Link to="/agenda">Semana inteira</Link>
+              <Link to="/clinica">Agendar consulta</Link>
             </Button>
           </CardHeader>
-          <motion.ul
-            className="flex flex-col"
-            initial={reduced ? false : 'hidden'}
-            animate="show"
-            variants={{ show: { transition: { staggerChildren: 0.05 } } }}
-          >
-            {agendaHoje.map((c, i) => (
-              <motion.li
-                key={c.hora}
-                variants={{ hidden: { opacity: 0, x: -6 }, show: { opacity: 1, x: 0 } }}
-                className={cn(
-                  'flex flex-wrap items-center gap-3 rounded-[14px] px-2.5 py-3',
-                  c.status === 'proxima' && 'bg-accent',
-                  c.status === 'feita' && 'bg-muted',
-                )}
-              >
-                <span className="w-[46px] text-sm font-bold text-muted-foreground">{c.hora}</span>
-                <Avatar>
-                  <AvatarFallback className={avatares[i % 6]}>{iniciais(c.paciente)}</AvatarFallback>
-                </Avatar>
-                <div className="min-w-0 flex-[1_1_140px]">
-                  <p className="text-[15px] font-semibold">{c.paciente}</p>
-                  <p className="text-[13px] text-muted-foreground">{c.tipo}</p>
-                </div>
-                <Badge variant={status[c.status].variant}>{status[c.status].label}</Badge>
-              </motion.li>
-            ))}
-          </motion.ul>
+          {doDia.length === 0 ? (
+            <p className="rounded-[14px] bg-muted px-4 py-6 text-center text-sm text-muted-foreground">
+              Nenhuma consulta marcada para hoje.
+            </p>
+          ) : (
+            <motion.ul
+              className="flex flex-col"
+              initial="hidden"
+              animate="show"
+              variants={{ show: { transition: { staggerChildren: 0.05 } } }}
+            >
+              {doDia.map((c, i) => {
+                const s = statusDa(c, agora);
+                return (
+                  <motion.li
+                    key={c.id}
+                    variants={{ hidden: { opacity: 0, x: -6 }, show: { opacity: 1, x: 0 } }}
+                    className={cn(
+                      'flex flex-wrap items-center gap-3 rounded-[14px] px-2.5 py-3',
+                      c.id === proxima?.id && 'bg-accent',
+                      s.feita && 'opacity-60',
+                    )}
+                  >
+                    <span className="w-[46px] text-sm font-bold text-muted-foreground">{hora(c.data)}</span>
+                    <Avatar>
+                      <AvatarFallback className={avatares[i % avatares.length]}>
+                        {iniciais(c.nome)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <p className="min-w-0 flex-[1_1_140px] text-[15px] font-semibold">
+                      {c.nome ?? 'Paciente'}
+                    </p>
+                    <Badge variant={c.id === proxima?.id ? 'default' : s.variant}>
+                      {c.id === proxima?.id ? 'Próxima' : s.label}
+                    </Badge>
+                  </motion.li>
+                );
+              })}
+            </motion.ul>
+          )}
         </Card>
 
         <div className="flex min-w-0 flex-[2_1_330px] flex-col gap-[22px]">
           <Card>
             <p className="flex items-center gap-2 text-[13px] font-bold text-primary">
               <Clock className="size-[18px]" aria-hidden="true" />
-              Próximo atendimento · exemplo
+              Próximo atendimento
             </p>
-            <div className="flex items-center gap-3.5">
-              <Avatar className="size-[52px] rounded-2xl">
-                <AvatarFallback className="bg-[#FDE7C8] text-lg text-[#764104]">CM</AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="text-lg font-bold">Carlos Mendes</p>
-                <p className="text-[13px] text-muted-foreground">32 anos · Primeira consulta</p>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="muted" className="bg-[#F2F6F1] text-[13px] font-semibold text-[#3F5146]">
-                <CalendarDays aria-hidden="true" />
-                09:30 · Presencial
-              </Badge>
-              <Badge variant="secondary">Nutrição esportiva</Badge>
-            </div>
-            <div className="flex flex-wrap gap-2.5">
-              <Button asChild className="flex-1">
-                <Link to="/consulta">
-                  <Play className="size-4 fill-current" aria-hidden="true" />
-                  Iniciar consulta
-                </Link>
-              </Button>
-              <Button asChild variant="outline">
-                <Link to="/consulta">Prontuário</Link>
-              </Button>
-            </div>
+            {proxima ? (
+              <>
+                <div className="flex items-center gap-3.5">
+                  <Avatar className="size-[52px] rounded-2xl">
+                    <AvatarFallback className="bg-[#FDE7C8] text-lg text-[#9A5B0B]">
+                      {iniciais(proxima.nome)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="text-lg font-bold">{proxima.nome ?? 'Paciente'}</p>
+                    <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                      <CalendarDays className="size-3.5" aria-hidden="true" />
+                      Hoje, {hora(proxima.data)}
+                    </p>
+                  </div>
+                </div>
+                <Button asChild>
+                  <Link to="/clinica">Abrir consulta</Link>
+                </Button>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">Nenhum atendimento pendente para hoje.</p>
+            )}
           </Card>
 
           <Card className="gap-3">
             <CardHeader>
-              <CardTitle>Planos a entregar</CardTitle>
-              <Badge variant="warning" className="bg-[#FFE9D6] text-[#A3480C]">
-                {hoje} hoje
-              </Badge>
+              <CardTitle>Planos em rascunho</CardTitle>
+              <Badge variant="warning">{rascunhos.length}</Badge>
             </CardHeader>
             <CardContent className="flex flex-col gap-2.5">
-              {planosPendentes.map((p) => (
-                <div
-                  key={p.paciente}
-                  className="flex flex-wrap items-center gap-3.5 rounded-[14px] bg-muted px-3.5 py-3"
-                >
-                  <Anel progresso={p.progresso} />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-semibold">{p.paciente}</p>
-                    <p className="text-[13px] text-muted-foreground">{p.etapa}</p>
-                  </div>
-                  <span
-                    className={cn(
-                      'text-[13px] font-bold',
-                      p.urgente ? 'text-warning' : 'text-muted-foreground',
-                    )}
+              {rascunhos.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhum plano aguardando publicação.</p>
+              ) : (
+                rascunhos.slice(0, 6).map((p) => (
+                  <Link
+                    key={p.id}
+                    to="/dietas"
+                    className="flex items-center gap-3.5 rounded-[14px] bg-muted px-3.5 py-3 transition-colors hover:bg-accent"
                   >
-                    {p.prazo}
-                  </span>
-                  {p.paciente === 'Carlos Mendes' && (
-                    <Button asChild variant="link" size="sm">
-                      <Link to="/plano">Abrir exemplo</Link>
-                    </Button>
-                  )}
-                </div>
-              ))}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[15px] font-semibold">{p.paciente}</p>
+                      <p className="text-[13px] text-muted-foreground">{p.titulo}</p>
+                    </div>
+                    <span className="text-[13px] text-muted-foreground">v{p.versao}</span>
+                  </Link>
+                ))
+              )}
             </CardContent>
           </Card>
 
           <div className="grid grid-cols-2 gap-3">
             <Link
-              to="/consulta"
+              to="/clinica"
               className="flex flex-col gap-2.5 rounded-[18px] bg-secondary p-[18px] text-[15px] font-bold text-secondary-foreground transition-transform hover:-translate-y-0.5"
             >
               <Plus className="size-6" aria-hidden="true" />
-              Consulta de exemplo
+              Nova consulta
             </Link>
             <Link
-              to="/plano"
+              to="/dietas"
               className="flex flex-col gap-2.5 rounded-[18px] bg-[#FFF1DC] p-[18px] text-[15px] font-bold text-[#8A4B06] transition-transform hover:-translate-y-0.5"
             >
               <Utensils className="size-6" aria-hidden="true" />
-              Plano de exemplo
+              Novo plano
             </Link>
           </div>
         </div>

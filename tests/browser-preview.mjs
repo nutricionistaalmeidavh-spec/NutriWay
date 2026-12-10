@@ -15,7 +15,7 @@ try {
     page.on('console', (msg) => {
       if (msg.type() === 'error') errors.push(msg.text());
     });
-    await page.goto('http://127.0.0.1:4173/#/');
+    await page.goto('http://127.0.0.1:4173/#/demo');
     await page.getByText('Seu consultório, hoje').waitFor();
     const overflow = () => page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     console.log('viewport', width);

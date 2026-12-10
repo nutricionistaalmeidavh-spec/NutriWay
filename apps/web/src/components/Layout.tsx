@@ -12,20 +12,21 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   type LucideIcon,
+  PlayCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const itens: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/', label: 'Hoje', icon: House },
   { to: '/agenda', label: 'Agenda', icon: CalendarDays },
-  { to: '/consulta', label: 'Pacientes', icon: Users },
+  { to: '/clinica', label: 'Pacientes e consultas', icon: Users },
   { to: '/dietas', label: 'Planos', icon: Utensils },
   { to: '/alimentos', label: 'Alimentos e receitas', icon: BookOpen },
   { to: '/planejamento', label: 'Planejamento', icon: CalendarDays },
   { to: '/apoio', label: 'Apoio clínico', icon: ClipboardList },
   { to: '/documentos', label: 'Documentos', icon: FileText },
-  { to: '/clinica', label: 'Consultório (teste)', icon: Users },
   { to: '/config', label: 'Configurações', icon: Settings },
+  { to: '/demo', label: 'Demonstração', icon: PlayCircle },
 ];
 
 export function Layout() {

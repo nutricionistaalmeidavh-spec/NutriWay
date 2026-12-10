@@ -14,20 +14,19 @@ Core sem API ou assinatura paga obrigatória; nuvem e serviços gerenciados opci
 
 ## Status
 
-PR #1 integrou a estrutura inicial, schema D1 preliminar e três protótipos visuais. PR #2 implementou o preview React; P0/P1 consolidam fundação e demo. Ver [estado e gates](docs/IMPLEMENTATION-P0-P1.md). Não é aplicação clínica pronta.
+P0–P15 implementados em nível de pré-produção: autenticação e consultórios, pacientes e consultas, avaliação (adulto e pediatria OMS), catálogo TACO e receitas, editor de dietas versionado, laboratório e qualidade proteica, planejamento, portal do paciente, desktop offline com SQLite, sincronização, apoio clínico e PDFs. Validação clínica independente, revisão LGPD e licenças de redistribuição (TACO/OMS) continuam obrigatórias antes de uso com pacientes reais. Ver [consolidação](docs/CONSOLIDACAO.md) e [roadmap P0–P16](docs/ROADMAP.md).
 
-- [Roadmap P0–P16](docs/ROADMAP.md)
-- [Direção visual original](docs/UI.md)
-- [Revisão e critérios de UI](docs/UI-REVIEW.md)
+- `/` — painel do dia com dados reais do consultório
+- `/clinica`, `/dietas`, `/alimentos`, `/planejamento`, `/apoio`, `/documentos` — áreas clínicas
+- `/demo` — demonstração com dados fictícios (usada no QA visual do P1)
+- [Direção visual](docs/UI.md) · [Revisão e critérios de UI](docs/UI-REVIEW.md)
 
-Os protótipos em docs/design são referência do canvas, não código de produção.
-
-## apps/web (início do P1)
-Telas Painel, Consulta e Plano com dados fictícios em React + Vite, shadcn/ui (Tailwind v4 + Radix), lucide-react e motion. Ainda falta cumprir o gate do P1 em docs/UI-REVIEW.md.
+## Desenvolvimento
 
 ```bash
 npm ci
-npm run check
+npm run check   # format:check, lint, typecheck, testes e build
 npm run dev -w @nutriway/web
 ```
-Novos componentes shadcn: `npx shadcn@latest add <nome>` em apps/web.
+
+UI: shadcn/ui (Tailwind v4 + Radix) em `apps/web/src/components/ui`, ícones lucide-react, animações motion. Novos componentes: `npx shadcn@latest add <nome>` em `apps/web`. Código formatado com Prettier e verificado com ESLint.

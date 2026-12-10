@@ -7,9 +7,9 @@ import { Card, CardFooter, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { etapasConsulta } from '@/data/mock';
+import { etapasConsulta } from '@/data/demo';
 
-export function Consulta() {
+export function DemoConsulta() {
   const reduced = useReducedMotion();
   const [atual, setAtual] = useState(2);
   const etapa = etapasConsulta[atual];
@@ -72,7 +72,7 @@ export function Consulta() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <Button asChild variant="outline" size="icon">
-            <Link to="/" aria-label="Voltar ao painel">
+            <Link to="/demo" aria-label="Voltar ao painel de demonstração">
               <ChevronLeft aria-hidden="true" />
             </Link>
           </Button>
@@ -86,7 +86,7 @@ export function Consulta() {
             {alterado ? 'Rascunho em memória' : 'Exemplo · sem salvamento'}
           </span>
           <Button asChild>
-            <Link to="/plano">Ir para o plano</Link>
+            <Link to="/demo/plano">Ir para o plano</Link>
           </Button>
         </div>
       </header>

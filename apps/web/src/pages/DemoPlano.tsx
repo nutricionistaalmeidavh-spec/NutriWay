@@ -6,12 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { itemEnergy, energyMessage } from '../../../../packages/shared/src/preview';
 import { Progress } from '@/components/ui/progress';
-import { META_KCAL, refeicoesDoRecordatorio, type Refeicao } from '@/data/mock';
+import { META_KCAL, refeicoesDoRecordatorio, type Refeicao } from '@/data/demo';
 
 const fmt = (n: number) => n.toLocaleString('pt-BR');
 const kcalRefeicao = (r: Refeicao) => r.itens.reduce((s, i) => s + itemEnergy(i), 0);
 
-export function Plano() {
+export function DemoPlano() {
   const reduced = useReducedMotion();
   const [refeicoes, setRefeicoes] = useState<Refeicao[]>([]);
   const total = refeicoes.reduce((s, r) => s + kcalRefeicao(r), 0);
@@ -60,7 +60,7 @@ export function Plano() {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-4">
           <Button asChild variant="outline" size="icon">
-            <Link to="/consulta" aria-label="Voltar à consulta">
+            <Link to="/demo/consulta" aria-label="Voltar à consulta">
               <ChevronLeft aria-hidden="true" />
             </Link>
           </Button>

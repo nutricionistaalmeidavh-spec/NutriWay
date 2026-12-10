@@ -1,11 +1,12 @@
 import { Component, lazy, StrictMode, Suspense, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'motion/react';
-import { HashRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from '@/components/Layout';
 import { Painel } from '@/pages/Painel';
-import { Consulta } from '@/pages/Consulta';
-import { Plano } from '@/pages/Plano';
+const DemoPainel = lazy(() => import('@/pages/DemoPainel').then((m) => ({ default: m.DemoPainel })));
+const DemoConsulta = lazy(() => import('@/pages/DemoConsulta').then((m) => ({ default: m.DemoConsulta })));
+const DemoPlano = lazy(() => import('@/pages/DemoPlano').then((m) => ({ default: m.DemoPlano })));
 const Clinica = lazy(() => import('@/pages/Clinica').then((m) => ({ default: m.Clinica })));
 const PatientPortal = lazy(() => import('@/pages/Patient').then((m) => ({ default: m.PatientPortal })));
 const Settings = lazy(() => import('@/pages/Settings').then((m) => ({ default: m.Settings })));
@@ -62,8 +63,11 @@ createRoot(document.getElementById('root')!).render(
               <Route path="paciente" element={<PatientPortal />} />
               <Route element={<Layout />}>
                 <Route index element={<Painel />} />
-                <Route path="consulta" element={<Consulta />} />
-                <Route path="plano" element={<Plano />} />
+                <Route path="demo" element={<DemoPainel />} />
+                <Route path="demo/consulta" element={<DemoConsulta />} />
+                <Route path="demo/plano" element={<DemoPlano />} />
+                <Route path="consulta" element={<Navigate to="/clinica" replace />} />
+                <Route path="plano" element={<Navigate to="/dietas" replace />} />
                 <Route path="clinica" element={<Clinica />} />
                 <Route path="alimentos" element={<Foods />} />
                 <Route path="dietas" element={<DietPlans />} />

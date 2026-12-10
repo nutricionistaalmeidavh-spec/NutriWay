@@ -6,7 +6,7 @@ Fontes das telas: `docs/design/*.dc.html` (cópia do canvas, referência para o 
 ## Identidade
 - Fonte: Plus Jakarta Sans (400–800)
 - Verde principal `#2F7D4F` · hover `#1F5C38` · fundo `#F3F6F2` · texto `#15241B` · texto secundário `#56685C`
-- Faixa de boas-vindas em verde-sálvia `#B5C3A9` com foto de alimentos (`docs/design/assets/hero-bowl.jpg`, gerada por IA)
+- Faixa de boas-vindas em verde-sálvia `#B5C3A9` com foto de alimentos (`apps/web/public/hero-bowl.jpg`, gerada por IA)
 - Cards brancos sem borda, raio 18–22 px; avatares com iniciais em tons pastel; ícones em traço
 - Desktop-first (1440 px); no celular o menu vira barra de ícones no topo
 
