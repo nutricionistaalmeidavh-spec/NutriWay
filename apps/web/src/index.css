@@ -61,22 +61,59 @@
 }
 
 @layer base {
-  * { @apply border-border outline-ring/50; }
-  body { @apply bg-background text-foreground font-sans antialiased; }
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
 }
 
 /* Shared accessible surfaces and motion preferences. */
 @layer base {
- :focus-visible { outline: 2px solid #1f5c38; outline-offset: 3px; }
- img,svg { max-width: 100%; }
+  :focus-visible {
+    outline: 2px solid #1f5c38;
+    outline-offset: 3px;
+  }
+  img,
+  svg {
+    max-width: 100%;
+  }
 }
-@media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior:auto !important; } }
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
 
 @media print {
- body:has(#nw-print-document) { background: white; color: black; }
- *:has(#nw-print-document) > :not(:has(#nw-print-document)):not(#nw-print-document) { display: none !important; }
- body *:has(#nw-print-document) { display: block !important; min-height: 0 !important; height: auto !important; padding: 0 !important; margin: 0 !important; overflow: visible !important; }
- #nw-print-document { border: 0; padding: 0; }
- #nw-print-document h3 { break-after: avoid; }
- @page { margin: 15mm; }
+  body:has(#nw-print-document) {
+    background: white;
+    color: black;
+  }
+  *:has(#nw-print-document) > :not(:has(#nw-print-document)):not(#nw-print-document) {
+    display: none !important;
+  }
+  body *:has(#nw-print-document) {
+    display: block !important;
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+  #nw-print-document {
+    border: 0;
+    padding: 0;
+  }
+  #nw-print-document h3 {
+    break-after: avoid;
+  }
+  @page {
+    margin: 15mm;
+  }
 }

@@ -1,78 +1,250 @@
-import assert from 'node:assert/strict';import {mkdir} from 'node:fs/promises';
-const origin='http://127.0.0.1:4174';const {chromium}=await import(process.env.PLAYWRIGHT_MODULE);
-const call=async(path,method='GET',data,cookie='')=>{const r=await fetch(origin+'/api'+path,{method,headers:{origin,cookie,'content-type':'application/json'},...(data===undefined?{}:{body:JSON.stringify(data)})});return {status:r.status,data:await r.json(),cookie:r.headers.get('set-cookie')?.split(';')[0]??''};};
-const health=await fetch(origin+'/health');assert.equal(health.status,200);assert.equal((await call('/workspaces')).status,401);
-const a=await call('/register','POST',{name:'QA Worker A',email:'qa-a@example.invalid',password:'senha fictícia robusta 2026 A'});assert.equal(a.status,201);assert.ok(a.cookie.startsWith('nw_session='));
-const b=await call('/register','POST',{name:'QA Worker B',email:'qa-b@example.invalid',password:'senha fictícia robusta 2026 B'});assert.equal(b.status,201);
-assert.equal((await call('/w/'+a.data.workspaceId+'/patients','GET',undefined,b.cookie)).status,403);
-assert.equal((await call('/login','POST',{email:'qa-a@example.invalid',password:'senha fictícia robusta 2026 A'})).status,200);
-assert.equal((await call('/logout','POST',{},a.cookie)).status,200);assert.equal((await call('/workspaces','GET',undefined,a.cookie)).status,401);
-const browser=await chromium.launch({headless:true});await mkdir('artifacts/clinical',{recursive:true});
-try{
- const page=await browser.newPage({viewport:{width:1366,height:900},reducedMotion:'reduce'});page.on('pageerror',e=>console.error('RENDER:',e.message));page.on('console',m=>{if(m.type()==='error')console.error('BROWSER:',m.text().slice(0,500));});
- await page.goto(origin+'/#/clinica');await page.getByRole('button',{name:'Criar conta de teste',exact:true}).click();await page.getByLabel('Nome profissional').fill('QA Navegador');await page.getByLabel('E-mail',{exact:true}).fill('qa-ui@example.invalid');await page.getByLabel('Senha (mínimo 12 caracteres)').fill('senha fictícia robusta UI');await page.getByRole('button',{name:'Criar conta',exact:true}).click();await page.getByRole('button',{name:'Guardei o código'}).click();
- await page.getByLabel('Nome do paciente').fill('Paciente fictício UI');await page.getByRole('button',{name:'Cadastrar paciente'}).click();await page.getByText('Paciente salvo.',{exact:true}).waitFor();await page.getByRole('button',{name:'Editar',exact:true}).click();await page.getByLabel('Nome do paciente').fill('Paciente revisado UI');await page.getByRole('button',{name:'Salvar paciente'}).click();await page.getByRole('button',{name:'Paciente revisado UI',exact:true}).waitFor();
- await page.getByLabel('Paciente para atendimento').selectOption({label:'Paciente revisado UI'});await page.getByLabel('Data e hora').fill('2026-12-09T10:00');await page.getByRole('button',{name:'Agendar consulta'}).click();await page.getByRole('button',{name:'Confirmar',exact:true}).click();await page.getByRole('button',{name:'Desconfirmar',exact:true}).waitFor();
- page.once('dialog',d=>d.accept());await page.getByLabel('Modelo de anamnese').selectOption('pediatrica');assert.match(await page.getByLabel('Queixa e objetivos').inputValue(),/responsável/);
- await page.getByRole('button',{name:'Salvar rascunho',exact:true}).click();await page.getByText('Rascunho salvo.',{exact:true}).waitFor();
- await page.getByRole('button',{name:'3. Antropometria',exact:true}).click();await page.getByLabel('Protocolo de avaliação').selectOption('pediatric');await page.getByLabel('Idade completa (meses)').fill('120');await page.getByLabel('Peso (kg)',{exact:true}).fill('37.379925');await page.getByLabel('Comprimento/altura (cm)').fill('150');
- await page.getByText('Referência incorporada: WHO2007', {exact:false}).waitFor();
- await page.getByLabel(/Conferi origem, indicador/).check();await page.getByText(/Escore-z:/).waitFor();
- await page.getByLabel('Tabela LMS alternativa (TXT/TSV, até 1 MB)').setInputFiles({name:'who-example.tsv',mimeType:'text/plain',buffer:Buffer.from('sex\tage\tl\tm\ts\n2\t120\t-1.4864\t16.6133\t0.12307')});
- await page.getByLabel(/Conferi origem, indicador/).check();await page.getByRole('button',{name:'Registrar avaliação pediátrica'}).click();await page.getByText('Avaliação registrada.',{exact:true}).waitFor();
- await page.screenshot({path:'artifacts/clinical/pediatria.png',fullPage:true});
- page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Concluir consulta',exact:true}).click();await page.getByText('Consulta concluída.',{exact:true}).waitFor();
- await page.goto(origin+'/#/alimentos');
- await page.getByLabel('Fonte',{exact:true}).selectOption('TACO');
- await page.getByLabel('Buscar por nome, código ou grupo').fill('arroz');
- await page.getByRole('button',{name:'Arroz, integral, cozido',exact:true}).waitFor();
- await page.getByRole('button',{name:'Novo alimento',exact:true}).click();
- await page.getByLabel('Nome do alimento').fill('Alimento QA 100');
- await page.getByLabel('Energia (kcal)').fill('100');await page.getByLabel('Proteínas (g)').fill('10');await page.getByLabel('Carboidratos (g)').fill('15');await page.getByLabel('Lipídeos (g)').fill('0');await page.getByLabel('Fibras (g)').fill('1');
- await page.getByLabel('Informação de alérgenos conferida no rótulo/fonte').check();
- await page.getByRole('button',{name:'Salvar alimento'}).click();await page.getByText('Alimento cadastrado.',{exact:true}).waitFor();
- await page.goto(origin+'/#/dietas');await page.getByLabel('Paciente',{exact:true}).selectOption({label:'Paciente revisado UI'});
- await page.getByLabel('Título do plano').fill('Plano QA');
- await page.getByRole('button',{name:'Criar rascunho'}).click();
- await page.getByRole('button',{name:'Adicionar alimento',exact:true}).click();
- await page.getByLabel('Buscar alimento no catálogo').fill('Alimento QA 100');await page.getByRole('button',{name:/^Alimento QA 100/}).click();
- await page.getByLabel('Gramas de Alimento QA 100').fill('150');
- await page.getByLabel('Meta diária (kcal)').fill('150');
- await page.getByRole('button',{name:'Desfazer'}).click();assert.equal(await page.getByLabel('Meta diária (kcal)').inputValue(),'');
- await page.getByLabel('Meta diária (kcal)').fill('150');
- await page.getByLabel('Restrições clínicas (separe por ;)').fill('Alimento QA');await page.getByText('Restrições identificadas — publicação bloqueada').waitFor();
- await page.getByLabel('Restrições clínicas (separe por ;)').fill('');
- await page.getByLabel('Revisei alimentos, porções, substituições, restrições e recordatório.').check();
- await page.getByRole('button',{name:'Salvar rascunho',exact:true}).click();await page.getByText('Rascunho salvo.',{exact:true}).waitFor();
- await page.screenshot({path:'artifacts/clinical/plano.png',fullPage:true});
- page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Publicar versão'}).click();
- await page.getByText('Versão preservada. Para alterar, crie nova versão.').waitFor();
- await page.goto(origin+'/#/planejamento');await page.getByLabel('Paciente',{exact:true}).selectOption({label:'Paciente revisado UI'});
- await page.getByLabel('Plano',{exact:true}).selectOption({label:'Plano QA · v1 · publicado'});try{await page.getByRole('table',{name:'Composição e cobertura nutricional'}).waitFor({timeout:10000});await page.getByRole('columnheader',{name:'Cobertura'}).waitFor({timeout:5000});}catch(e){console.error('LAB:',(await page.locator('body').innerText()).slice(0,3000));await page.screenshot({path:'artifacts/clinical/lab-failure.png',fullPage:true});throw e;}
- await page.getByText('Qualidade proteica — AAS, PDCAAS e DIAAS',{exact:true}).waitFor();
- await page.getByText('Importar referências adicionais (offline)',{exact:true}).click();
- const groups=['histidine','isoleucine','leucine','lysine','methionine_cysteine','phenylalanine_tyrosine','threonine','tryptophan','valine'];
- const fixture={id:'qa-protein',fdcId:'',name:'Perfil QA fictício',protein100g:10,aaMgPerG:Object.fromEntries(groups.map(k=>[k,100])),fecalFraction:.8,ilealMgPerG:Object.fromEntries(groups.map(k=>[k,80])),species:'fixture',source:'fixture sintético',compositionSource:'fixture sintético',method:'fixture sintético',measurementIds:['QA'],origin:'manual'};
- await page.getByLabel('Perfis normalizados JSON (incluindo DIAAS)').setInputFiles({name:'fixture-protein.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([fixture]))});
- await page.getByText('1 perfis normalizados disponíveis nesta sessão.',{exact:true}).waitFor();
- await page.getByLabel('Buscar evidência para Alimento QA 100').fill('qa-protein');
- await page.getByRole('combobox',{name:'Evidência Alimento QA 100'}).selectOption('qa-protein');
- await page.getByLabel(/Conferi todos os vínculos selecionados/).check();
- await page.getByText('131,15%',{exact:true}).waitFor();await page.getByText('100%',{exact:true}).waitFor();
- await page.screenshot({path:'artifacts/clinical/qualidade-proteica.png',fullPage:true});
- await page.getByRole('button',{name:'Otimização e custos'}).click();await page.getByLabel('Plano',{exact:true}).selectOption({label:'Plano QA · v1 · publicado'});await page.getByLabel('Preço/kg Alimento QA 100').fill('10');await page.getByLabel('Energia · limite rígido').check();await page.getByLabel('Mínimo Energia').fill('150');await page.getByLabel('Máximo Energia').fill('150');await page.getByRole('button',{name:'Calcular proposta'}).click();await page.getByText('Proposta viável',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Cardápio semanal'}).click();await page.getByRole('button',{name:'Carregar semana'}).click();const daySelect=page.getByRole('combobox',{name:/^Plano \d{4}-\d{2}-\d{2}$/}).first();await daySelect.selectOption({label:'Plano QA · v1'});await page.getByRole('button',{name:'Salvar semana'}).click();await page.getByText('Semana salva.',{exact:true}).waitFor();await page.getByText('Alimento QA 100 · 150 g',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Portal do paciente',exact:true}).click();await page.getByLabel('Plano',{exact:true}).selectOption({label:'Plano QA · v1 · publicado'});await page.getByRole('button',{name:'Gerar código de acesso'}).click();const grant=page.locator('p.font-mono.select-all');await grant.waitFor();const code=(await grant.textContent()).trim();assert.match(code,/^[a-f0-9]{64}$/);
- const portal=await browser.newContext({viewport:{width:390,height:844}});try{const patient=await portal.newPage();await patient.goto(origin+'/#/paciente');await patient.getByLabel('Código de acesso').fill(code);await patient.getByRole('button',{name:'Entrar / atualizar plano'}).click();await patient.getByRole('heading',{name:'Plano QA',exact:true}).waitFor();await patient.getByLabel('Criar senha do cofre (12+ caracteres)').fill('senha local ficticia 2026');await patient.getByRole('button',{name:'Ativar cofre offline'}).click();await patient.getByText('Cofre criptografado neste dispositivo.',{exact:true}).waitFor();await patient.getByRole('button',{name:'Preparar aplicativo offline'}).click();await patient.getByText(/Aplicativo offline preparado/).waitFor();await patient.reload();await patient.getByLabel('Senha do cofre local').fill('senha local ficticia 2026');await patient.getByRole('button',{name:'Desbloquear cofre'}).click();await patient.getByRole('heading',{name:'Plano QA',exact:true}).waitFor();
- await portal.setOffline(true);await patient.reload();await patient.getByLabel('Senha do cofre local').fill('senha local ficticia 2026');await patient.getByRole('button',{name:'Desbloquear cofre'}).click();await patient.getByRole('button',{name:'Diário',exact:true}).click();await patient.getByLabel('Quantidade em ml').fill('250');await patient.getByRole('button',{name:'Registrar',exact:true}).click();await patient.getByText(/Registro salvo no cofre/).waitFor();await patient.screenshot({path:'artifacts/clinical/portal-offline.png',fullPage:true});const raw=await patient.evaluate(()=>localStorage.getItem('nutriway.patient.vault.v1'));assert.ok(raw&&!raw.includes('Plano QA')&&!raw.includes(code));
- await portal.setOffline(false);await patient.getByLabel('Código de acesso').fill(code);await patient.getByRole('button',{name:'Entrar / atualizar plano'}).click();await patient.getByRole('button',{name:'Enviar pendências (1)'}).click();await patient.getByText('Registros enviados e plano atualizado.',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Atualizar registros'}).click();await page.getByText('ml: 250',{exact:true}).waitFor();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Revogar',exact:true}).click();await patient.getByRole('button',{name:'Enviar pendências (0)'}).click();await patient.getByText('Acesso expirado ou revogado',{exact:true}).waitFor();
- }finally{await portal.close();}
- await page.goto(origin+'/#/dietas');await page.getByRole('button',{name:/Plano QA.*publicado/}).click();
- await page.getByRole('button',{name:'Nova versão'}).click();
- await page.getByText(/Versão 2 · revisão 1 · rascunho/).waitFor();
- assert.equal(await page.getByLabel('Gramas de Alimento QA 100').inputValue(),'150');
- await page.goto(origin+'/#/clinica');
- await page.getByRole('button',{name:'Sair',exact:true}).click();await page.getByRole('button',{name:'Entrar',exact:true}).waitFor();
- console.log('Worker/D1 clinical browser flow passed');
-}finally{await browser.close();}
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+const origin = 'http://127.0.0.1:4174';
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE);
+const call = async (path, method = 'GET', data, cookie = '') => {
+  const r = await fetch(origin + '/api' + path, {
+    method,
+    headers: { origin, cookie, 'content-type': 'application/json' },
+    ...(data === undefined ? {} : { body: JSON.stringify(data) }),
+  });
+  return { status: r.status, data: await r.json(), cookie: r.headers.get('set-cookie')?.split(';')[0] ?? '' };
+};
+const health = await fetch(origin + '/health');
+assert.equal(health.status, 200);
+assert.equal((await call('/workspaces')).status, 401);
+const a = await call('/register', 'POST', {
+  name: 'QA Worker A',
+  email: 'qa-a@example.invalid',
+  password: 'senha fictícia robusta 2026 A',
+});
+assert.equal(a.status, 201);
+assert.ok(a.cookie.startsWith('nw_session='));
+const b = await call('/register', 'POST', {
+  name: 'QA Worker B',
+  email: 'qa-b@example.invalid',
+  password: 'senha fictícia robusta 2026 B',
+});
+assert.equal(b.status, 201);
+assert.equal((await call('/w/' + a.data.workspaceId + '/patients', 'GET', undefined, b.cookie)).status, 403);
+assert.equal(
+  (await call('/login', 'POST', { email: 'qa-a@example.invalid', password: 'senha fictícia robusta 2026 A' }))
+    .status,
+  200,
+);
+assert.equal((await call('/logout', 'POST', {}, a.cookie)).status, 200);
+assert.equal((await call('/workspaces', 'GET', undefined, a.cookie)).status, 401);
+const browser = await chromium.launch({ headless: true });
+await mkdir('artifacts/clinical', { recursive: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, reducedMotion: 'reduce' });
+  page.on('pageerror', (e) => console.error('RENDER:', e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error') console.error('BROWSER:', m.text().slice(0, 500));
+  });
+  await page.goto(origin + '/#/clinica');
+  await page.getByRole('button', { name: 'Criar conta de teste', exact: true }).click();
+  await page.getByLabel('Nome profissional').fill('QA Navegador');
+  await page.getByLabel('E-mail', { exact: true }).fill('qa-ui@example.invalid');
+  await page.getByLabel('Senha (mínimo 12 caracteres)').fill('senha fictícia robusta UI');
+  await page.getByRole('button', { name: 'Criar conta', exact: true }).click();
+  await page.getByRole('button', { name: 'Guardei o código' }).click();
+  await page.getByLabel('Nome do paciente').fill('Paciente fictício UI');
+  await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
+  await page.getByText('Paciente salvo.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Editar', exact: true }).click();
+  await page.getByLabel('Nome do paciente').fill('Paciente revisado UI');
+  await page.getByRole('button', { name: 'Salvar paciente' }).click();
+  await page.getByRole('button', { name: 'Paciente revisado UI', exact: true }).waitFor();
+  await page.getByLabel('Paciente para atendimento').selectOption({ label: 'Paciente revisado UI' });
+  await page.getByLabel('Data e hora').fill('2026-12-09T10:00');
+  await page.getByRole('button', { name: 'Agendar consulta' }).click();
+  await page.getByRole('button', { name: 'Confirmar', exact: true }).click();
+  await page.getByRole('button', { name: 'Desconfirmar', exact: true }).waitFor();
+  page.once('dialog', (d) => d.accept());
+  await page.getByLabel('Modelo de anamnese').selectOption('pediatrica');
+  assert.match(await page.getByLabel('Queixa e objetivos').inputValue(), /responsável/);
+  await page.getByRole('button', { name: 'Salvar rascunho', exact: true }).click();
+  await page.getByText('Rascunho salvo.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '3. Antropometria', exact: true }).click();
+  await page.getByLabel('Protocolo de avaliação').selectOption('pediatric');
+  await page.getByLabel('Idade completa (meses)').fill('120');
+  await page.getByLabel('Peso (kg)', { exact: true }).fill('37.379925');
+  await page.getByLabel('Comprimento/altura (cm)').fill('150');
+  await page.getByText('Referência incorporada: WHO2007', { exact: false }).waitFor();
+  await page.getByLabel(/Conferi origem, indicador/).check();
+  await page.getByText(/Escore-z:/).waitFor();
+  await page.getByLabel('Tabela LMS alternativa (TXT/TSV, até 1 MB)').setInputFiles({
+    name: 'who-example.tsv',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('sex\tage\tl\tm\ts\n2\t120\t-1.4864\t16.6133\t0.12307'),
+  });
+  await page.getByLabel(/Conferi origem, indicador/).check();
+  await page.getByRole('button', { name: 'Registrar avaliação pediátrica' }).click();
+  await page.getByText('Avaliação registrada.', { exact: true }).waitFor();
+  await page.screenshot({ path: 'artifacts/clinical/pediatria.png', fullPage: true });
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Concluir consulta', exact: true }).click();
+  await page.getByText('Consulta concluída.', { exact: true }).waitFor();
+  await page.goto(origin + '/#/alimentos');
+  await page.getByLabel('Fonte', { exact: true }).selectOption('TACO');
+  await page.getByLabel('Buscar por nome, código ou grupo').fill('arroz');
+  await page.getByRole('button', { name: 'Arroz, integral, cozido', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Novo alimento', exact: true }).click();
+  await page.getByLabel('Nome do alimento').fill('Alimento QA 100');
+  await page.getByLabel('Energia (kcal)').fill('100');
+  await page.getByLabel('Proteínas (g)').fill('10');
+  await page.getByLabel('Carboidratos (g)').fill('15');
+  await page.getByLabel('Lipídeos (g)').fill('0');
+  await page.getByLabel('Fibras (g)').fill('1');
+  await page.getByLabel('Informação de alérgenos conferida no rótulo/fonte').check();
+  await page.getByRole('button', { name: 'Salvar alimento' }).click();
+  await page.getByText('Alimento cadastrado.', { exact: true }).waitFor();
+  await page.goto(origin + '/#/dietas');
+  await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente revisado UI' });
+  await page.getByLabel('Título do plano').fill('Plano QA');
+  await page.getByRole('button', { name: 'Criar rascunho' }).click();
+  await page.getByRole('button', { name: 'Adicionar alimento', exact: true }).click();
+  await page.getByLabel('Buscar alimento no catálogo').fill('Alimento QA 100');
+  await page.getByRole('button', { name: /^Alimento QA 100/ }).click();
+  await page.getByLabel('Gramas de Alimento QA 100').fill('150');
+  await page.getByLabel('Meta diária (kcal)').fill('150');
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  assert.equal(await page.getByLabel('Meta diária (kcal)').inputValue(), '');
+  await page.getByLabel('Meta diária (kcal)').fill('150');
+  await page.getByLabel('Restrições clínicas (separe por ;)').fill('Alimento QA');
+  await page.getByText('Restrições identificadas — publicação bloqueada').waitFor();
+  await page.getByLabel('Restrições clínicas (separe por ;)').fill('');
+  await page.getByLabel('Revisei alimentos, porções, substituições, restrições e recordatório.').check();
+  await page.getByRole('button', { name: 'Salvar rascunho', exact: true }).click();
+  await page.getByText('Rascunho salvo.', { exact: true }).waitFor();
+  await page.screenshot({ path: 'artifacts/clinical/plano.png', fullPage: true });
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Publicar versão' }).click();
+  await page.getByText('Versão preservada. Para alterar, crie nova versão.').waitFor();
+  await page.goto(origin + '/#/planejamento');
+  await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente revisado UI' });
+  await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano QA · v1 · publicado' });
+  try {
+    await page.getByRole('table', { name: 'Composição e cobertura nutricional' }).waitFor({ timeout: 10000 });
+    await page.getByRole('columnheader', { name: 'Cobertura' }).waitFor({ timeout: 5000 });
+  } catch (e) {
+    console.error('LAB:', (await page.locator('body').innerText()).slice(0, 3000));
+    await page.screenshot({ path: 'artifacts/clinical/lab-failure.png', fullPage: true });
+    throw e;
+  }
+  await page.getByText('Qualidade proteica — AAS, PDCAAS e DIAAS', { exact: true }).waitFor();
+  await page.getByText('Importar referências adicionais (offline)', { exact: true }).click();
+  const groups = [
+    'histidine',
+    'isoleucine',
+    'leucine',
+    'lysine',
+    'methionine_cysteine',
+    'phenylalanine_tyrosine',
+    'threonine',
+    'tryptophan',
+    'valine',
+  ];
+  const fixture = {
+    id: 'qa-protein',
+    fdcId: '',
+    name: 'Perfil QA fictício',
+    protein100g: 10,
+    aaMgPerG: Object.fromEntries(groups.map((k) => [k, 100])),
+    fecalFraction: 0.8,
+    ilealMgPerG: Object.fromEntries(groups.map((k) => [k, 80])),
+    species: 'fixture',
+    source: 'fixture sintético',
+    compositionSource: 'fixture sintético',
+    method: 'fixture sintético',
+    measurementIds: ['QA'],
+    origin: 'manual',
+  };
+  await page.getByLabel('Perfis normalizados JSON (incluindo DIAAS)').setInputFiles({
+    name: 'fixture-protein.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([fixture])),
+  });
+  await page.getByText('1 perfis normalizados disponíveis nesta sessão.', { exact: true }).waitFor();
+  await page.getByLabel('Buscar evidência para Alimento QA 100').fill('qa-protein');
+  await page.getByRole('combobox', { name: 'Evidência Alimento QA 100' }).selectOption('qa-protein');
+  await page.getByLabel(/Conferi todos os vínculos selecionados/).check();
+  await page.getByText('131,15%', { exact: true }).waitFor();
+  await page.getByText('100%', { exact: true }).waitFor();
+  await page.screenshot({ path: 'artifacts/clinical/qualidade-proteica.png', fullPage: true });
+  await page.getByRole('button', { name: 'Otimização e custos' }).click();
+  await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano QA · v1 · publicado' });
+  await page.getByLabel('Preço/kg Alimento QA 100').fill('10');
+  await page.getByLabel('Energia · limite rígido').check();
+  await page.getByLabel('Mínimo Energia').fill('150');
+  await page.getByLabel('Máximo Energia').fill('150');
+  await page.getByRole('button', { name: 'Calcular proposta' }).click();
+  await page.getByText('Proposta viável', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Cardápio semanal' }).click();
+  await page.getByRole('button', { name: 'Carregar semana' }).click();
+  const daySelect = page.getByRole('combobox', { name: /^Plano \d{4}-\d{2}-\d{2}$/ }).first();
+  await daySelect.selectOption({ label: 'Plano QA · v1' });
+  await page.getByRole('button', { name: 'Salvar semana' }).click();
+  await page.getByText('Semana salva.', { exact: true }).waitFor();
+  await page.getByText('Alimento QA 100 · 150 g', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Portal do paciente', exact: true }).click();
+  await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano QA · v1 · publicado' });
+  await page.getByRole('button', { name: 'Gerar código de acesso' }).click();
+  const grant = page.locator('p.font-mono.select-all');
+  await grant.waitFor();
+  const code = (await grant.textContent()).trim();
+  assert.match(code, /^[a-f0-9]{64}$/);
+  const portal = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  try {
+    const patient = await portal.newPage();
+    await patient.goto(origin + '/#/paciente');
+    await patient.getByLabel('Código de acesso').fill(code);
+    await patient.getByRole('button', { name: 'Entrar / atualizar plano' }).click();
+    await patient.getByRole('heading', { name: 'Plano QA', exact: true }).waitFor();
+    await patient.getByLabel('Criar senha do cofre (12+ caracteres)').fill('senha local ficticia 2026');
+    await patient.getByRole('button', { name: 'Ativar cofre offline' }).click();
+    await patient.getByText('Cofre criptografado neste dispositivo.', { exact: true }).waitFor();
+    await patient.getByRole('button', { name: 'Preparar aplicativo offline' }).click();
+    await patient.getByText(/Aplicativo offline preparado/).waitFor();
+    await patient.reload();
+    await patient.getByLabel('Senha do cofre local').fill('senha local ficticia 2026');
+    await patient.getByRole('button', { name: 'Desbloquear cofre' }).click();
+    await patient.getByRole('heading', { name: 'Plano QA', exact: true }).waitFor();
+    await portal.setOffline(true);
+    await patient.reload();
+    await patient.getByLabel('Senha do cofre local').fill('senha local ficticia 2026');
+    await patient.getByRole('button', { name: 'Desbloquear cofre' }).click();
+    await patient.getByRole('button', { name: 'Diário', exact: true }).click();
+    await patient.getByLabel('Quantidade em ml').fill('250');
+    await patient.getByRole('button', { name: 'Registrar', exact: true }).click();
+    await patient.getByText(/Registro salvo no cofre/).waitFor();
+    await patient.screenshot({ path: 'artifacts/clinical/portal-offline.png', fullPage: true });
+    const raw = await patient.evaluate(() => localStorage.getItem('nutriway.patient.vault.v1'));
+    assert.ok(raw && !raw.includes('Plano QA') && !raw.includes(code));
+    await portal.setOffline(false);
+    await patient.getByLabel('Código de acesso').fill(code);
+    await patient.getByRole('button', { name: 'Entrar / atualizar plano' }).click();
+    await patient.getByRole('button', { name: 'Enviar pendências (1)' }).click();
+    await patient.getByText('Registros enviados e plano atualizado.', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Atualizar registros' }).click();
+    await page.getByText('ml: 250', { exact: true }).waitFor();
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Revogar', exact: true }).click();
+    await patient.getByRole('button', { name: 'Enviar pendências (0)' }).click();
+    await patient.getByText('Acesso expirado ou revogado', { exact: true }).waitFor();
+  } finally {
+    await portal.close();
+  }
+  await page.goto(origin + '/#/dietas');
+  await page.getByRole('button', { name: /Plano QA.*publicado/ }).click();
+  await page.getByRole('button', { name: 'Nova versão' }).click();
+  await page.getByText(/Versão 2 · revisão 1 · rascunho/).waitFor();
+  assert.equal(await page.getByLabel('Gramas de Alimento QA 100').inputValue(), '150');
+  await page.goto(origin + '/#/clinica');
+  await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
+  console.log('Worker/D1 clinical browser flow passed');
+} finally {
+  await browser.close();
+}
