@@ -5,13 +5,14 @@ import {readFile,writeFile} from 'node:fs/promises';
 import {openDemoStore} from './src/demo-store.ts';
 import {openClinicalStore} from './src/clinical-store.ts';
 import {createClinicalBridge} from './src/clinical-bridge.ts';
+import {RemoteSync} from './src/remote-sync.ts';
 import {makeClinicalBackup,restoreClinicalBackup} from './src/clinical-backup.ts';
 const here=dirname(fileURLToPath(import.meta.url)),root=resolve(here,'../web/dist');
 protocol.registerSchemesAsPrivileged([{scheme:'nutriway',privileges:{standard:true,secure:true,supportFetchAPI:true}}]);
 const origin='nutriway://app';
 const csp="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'";
 const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.jpg':'image/jpeg','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2','.woff':'font/woff'};
-let win,store,clinicalStore,clinicalBridge,maintenance=false,inflight=0;
+let win,store,clinicalStore,clinicalBridge,remoteSync,maintenance=false,inflight=0;
 function trusted(event){const f=event.senderFrame;if(!win||event.sender!==win.webContents||!f||f.parent!==null||!f.url.startsWith(origin+'/'))throw new Error('IPC não autorizado');}
 if(!app.requestSingleInstanceLock())app.quit();
 else {
@@ -30,11 +31,18 @@ else {
   for(const [channel,fn] of Object.entries({'demo:load':()=>store.load(),'demo:save':value=>store.save(value),'demo:backup':()=>store.backup(),'demo:restore':()=>{store.restore();return store.load();}})){
    ipcMain.handle(channel,(event,value)=>{trusted(event);return fn(value);});
   }
-  ipcMain.handle('clinic:request',async(event,path,method,data)=>{trusted(event);if(maintenance)return {status:503,data:{error:'Manutenção local'}};inflight++;try{if(!clinicalBridge){clinicalStore=openClinicalStore(resolve(app.getPath('userData'),'clinical-preview'));clinicalBridge=createClinicalBridge(clinicalStore);}return await clinicalBridge(path,method,data);}finally{inflight--;}});
+  ipcMain.handle('clinic:request',async(event,path,method,data)=>{trusted(event);if(maintenance)return {status:503,data:{error:'Manutenção local'}};inflight++;try{if(!clinicalBridge){clinicalStore=openClinicalStore(resolve(app.getPath('userData'),'clinical-preview'));clinicalBridge=createClinicalBridge(clinicalStore);}if(path==='/logout'||path==='/login'||path==='/register'){await remoteSync?.disconnect();remoteSync=undefined;}return await clinicalBridge(path,method,data);}finally{inflight--;}});
+  ipcMain.handle('sync:request',async(event,action,input)=>{trusted(event);if(maintenance||inflight||!clinicalBridge||!clinicalStore)throw Error('Entre no consultório local ou aguarde a operação');inflight++;try{const ws=await clinicalBridge('/workspaces','GET');if(ws.status!==200)throw Error('Sessão local inválida');remoteSync??=new RemoteSync(clinicalStore,clinicalBridge);
+   if(action==='connect')return await remoteSync.connect(input?.origin,input?.email,input?.password);
+   if(action==='patients')return await remoteSync.patients(input?.workspace);
+   if(action==='reconcile')return await remoteSync.reconcile(input);
+   if(action==='disconnect'){await remoteSync.disconnect();remoteSync=undefined;return {ok:true};}
+   throw Error('Operação de sincronização inválida');
+  }finally{inflight--;}});
   ipcMain.handle('document:export',async(event,format,bytes)=>{trusted(event);if(!['pdf','json'].includes(format)||!(bytes instanceof Uint8Array)||bytes.byteLength>96*1024*1024)throw Error('Documento inválido');if(format==='pdf'&&Buffer.from(bytes.subarray(0,5)).toString()!=='%PDF-')throw Error('PDF inválido');const file=await dialog.showSaveDialog(win,{title:'Exportar documento',defaultPath:'nutriway-documento.'+format,filters:[{name:format.toUpperCase(),extensions:[format]}]});if(file.canceled||!file.filePath)return false;await writeFile(file.filePath,bytes);return true;});
   ipcMain.handle('clinical:backup',async(event,mode,password)=>{trusted(event);if(!['backup','restore'].includes(mode)||typeof password!=='string'||password.length<12||password.length>512||maintenance||inflight)throw Error('Operação inválida ou banco ocupado');if(!clinicalBridge)throw Error('Entre no consultório local');maintenance=true;try{const ws=await clinicalBridge('/workspaces','GET');if(ws.status!==200||!ws.data.items?.length||ws.data.items.some(x=>x.papel!=='owner'))throw Error('Operação reservada ao proprietário local');const dir=resolve(app.getPath('userData'),'clinical-preview');
    if(mode==='backup'){const file=await dialog.showSaveDialog(win,{title:'Backup integral cifrado (todos os dados desta instalação)',defaultPath:'nutriway-'+new Date().toISOString().slice(0,10)+'.nwb',filters:[{name:'NutriWay Backup',extensions:['nwb']}]});if(file.canceled||!file.filePath)return false;await makeClinicalBackup(dir,file.filePath,password);return true;}
-   const file=await dialog.showOpenDialog(win,{title:'Restaurar backup integral',properties:['openFile'],filters:[{name:'NutriWay Backup',extensions:['nwb']}]});if(file.canceled||!file.filePaths[0])return false;const confirm=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancelar','Restaurar'],defaultId:0,cancelId:0,message:'Substituir o banco clínico local completo? Uma cópia anterior permanecerá no computador. Será necessário entrar novamente.'});if(confirm.response!==1)return false;clinicalStore.close();clinicalStore=undefined;clinicalBridge=undefined;await restoreClinicalBackup(dir,file.filePaths[0],password);win.webContents.reload();return true;
+   const file=await dialog.showOpenDialog(win,{title:'Restaurar backup integral',properties:['openFile'],filters:[{name:'NutriWay Backup',extensions:['nwb']}]});if(file.canceled||!file.filePaths[0])return false;const confirm=await dialog.showMessageBox(win,{type:'warning',buttons:['Cancelar','Restaurar'],defaultId:0,cancelId:0,message:'Substituir o banco clínico local completo? Uma cópia anterior permanecerá no computador. Será necessário entrar novamente.'});if(confirm.response!==1)return false;await remoteSync?.disconnect();remoteSync=undefined;clinicalStore.close();clinicalStore=undefined;clinicalBridge=undefined;await restoreClinicalBackup(dir,file.filePaths[0],password);win.webContents.reload();return true;
   }finally{maintenance=false;}});
   win=new BrowserWindow({width:1366,height:900,minWidth:390,minHeight:650,title:'NutriWay — demonstração',webPreferences:{preload:resolve(here,'preload.cjs'),contextIsolation:true,sandbox:true,nodeIntegration:false,webSecurity:true,webviewTag:false}});
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',(event,url)=>{if(!url.startsWith(origin+'/'))event.preventDefault();});win.webContents.on('will-attach-webview',event=>event.preventDefault());
