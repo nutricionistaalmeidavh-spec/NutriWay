@@ -41,6 +41,18 @@ try{
   const plan=await clinic('/w/'+w+'/diet-plans','POST',{patientId:patient.data.id,title:'Plano offline QA',mode:'blank'});assert.equal(plan.status,201);
   const p='/w/'+w+'/diet-plans/'+plan.data.id;const d={title:'Plano offline QA',targetKcal:150,restrictions:[],aversions:[],reviewed:true,meals:[{name:'Almoço',time:'12:00',targetKcal:150,items:[{foodId:food.data.id,grams:150,substitutions:[]}]}]};
   const saved=await clinic(p,'PUT',{revision:1,draft:d});assert.equal(saved.status,200);assert.equal(saved.data.totals.kcal.value,150);assert.equal((await clinic(p+'/publish','POST',{revision:2,reviewed:true})).status,200);
+  const supportPath='/w/'+w+'/support/'+patient.data.id;
+  const review=await clinic(supportPath,'PUT',{revision:0,value:{specialty:'geral',checked:[1],returnDate:'2026-12-20',target:'80',training:'2200',rest:'2000'}});assert.equal(review.status,200);
+  assert.equal((await clinic(supportPath)).data.value.checked[0],1);
+  const brandPath='/w/'+w+'/document-brand';assert.equal((await clinic(brandPath,'PUT',{revision:0,value:{name:'Clínica Fictícia',logo:''}})).status,200);
+  await exec("location.hash='#/documentos'");await status('Documentos e relatórios');
+  const select=async(label,value)=>{await until(()=>exec(`[...document.querySelectorAll('label')].some(e=>e.textContent.startsWith(${JSON.stringify(label)})&&[...e.querySelectorAll('option')].some(o=>o.value===${JSON.stringify(value)}))`),'select '+label);await exec(`(()=>{const e=[...document.querySelectorAll('label')].find(e=>e.textContent.startsWith(${JSON.stringify(label)})&&e.querySelector('select')).querySelector('select');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,${JSON.stringify(value)});e.dispatchEvent(new Event('change',{bubbles:true}));})()`);};
+  await select('Paciente',patient.data.id);await select('Versão publicada',plan.data.id);
+  await until(()=>exec("[...document.querySelectorAll('label')].some(e=>e.textContent.includes('Identificação profissional'))"),'document fields');
+  await exec("(()=>{const e=[...document.querySelectorAll('label')].find(e=>e.textContent.includes('Identificação profissional')).querySelector('input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'Nutricionista fictício CRN 000');e.dispatchEvent(new Event('input',{bubbles:true}));})()");
+  await click('Gerar prévia');await until(()=>exec("document.querySelector('#nw-print-document')?.innerText.includes('Almoço')"),'document preview');assert.equal(await exec("document.querySelector('#nw-print-document')?.innerText.includes('Paciente offline')"),true);
+  mkdirSync('artifacts/desktop',{recursive:true});writeFileSync(resolve('artifacts/desktop/desktop-documento.png'),(await win.webContents.capturePage()).toPNG());const pdf=await win.webContents.printToPDF({printBackground:true,pageSize:'A4'});assert.equal(pdf.subarray(0,5).toString(),'%PDF-');assert.ok(pdf.length>1000);writeFileSync(resolve('artifacts/desktop/desktop-documento.pdf'),pdf);
+
  }else{
   assert.equal((await clinic('/workspaces')).status,401);
   assert.equal((await clinic('/login','POST',{email:'offline@example.invalid',password:'senha fictícia longa 2026'})).status,200);
@@ -48,7 +60,7 @@ try{
   const w=ws.data.items[0].id,patients=await clinic('/w/'+w+'/patients');assert.equal(patients.data.items[0].nome,'Paciente offline');
   const records=await clinic('/w/'+w+'/evolution/'+patients.data.items[0].id);assert.equal(records.data.items.length,1);
   const plans=await clinic('/w/'+w+'/diet-plans');assert.equal(plans.status,200);assert.equal(plans.data.items.length,1);
-  const plan=await clinic('/w/'+w+'/diet-plans/'+plans.data.items[0].id);assert.equal(plan.status,200);assert.equal(plan.data.snapshot.totals.kcal.value,150);
+  const plan=await clinic('/w/'+w+'/diet-plans/'+plans.data.items[0].id);assert.equal(plan.status,200);assert.equal(plan.data.snapshot.totals.kcal.value,150);assert.deepEqual((await clinic('/w/'+w+'/support/'+patients.data.items[0].id)).data.value.checked,[1]);assert.equal((await clinic('/w/'+w+'/document-brand')).data.value.name,'Clínica Fictícia');
  }
  log('Native desktop phase passed: '+phase);app.exit(0);
 }catch(error){log(String(error.stack||error));app.exit(1);}
