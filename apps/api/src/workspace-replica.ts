@@ -1,5 +1,5 @@
 import {statement as s,type SqlPort,type SqlStatement} from '../../../packages/shared/src/contracts.ts';
-import {replicaKeys,rowKey,rowContent,type Replica,type ReplicaRow,type ReplicaTable} from '../../../packages/shared/src/workspace-sync.ts';
+import {replicaLimits,replicaKeys,rowKey,rowContent,type Replica,type ReplicaRow,type ReplicaTable} from '../../../packages/shared/src/workspace-sync.ts';
 import {calculateAssessment,type AssessmentInput} from '../../../packages/shared/src/assessment.ts';
 import {calculateGrowth,type GrowthInput} from '../../../packages/shared/src/growth.ts';
 import {NutritionError,parseDraft,parseFood,stableJson,type FoodRow} from './nutrition.ts';
@@ -31,17 +31,17 @@ const immutable=new Set<ReplicaTable>(['alimentos','nutrition_food_meta','consul
 const revisionColumn=(t:ReplicaTable)=>t==='pacientes'||t==='consultas'?'versao':['plan_drafts','weekly_menus','clinical_support','document_brand'].includes(t)?'revision':null;
 const generation=async(db:SqlPort,w:string)=>(await db.first<{generation:number}>(s('SELECT generation FROM workspace_replica_generation WHERE workspace_id=?',w)))?.generation??0;
 export async function readReplica(db:SqlPort,w:string){
- const first=await generation(db,w),data:Replica={};let count=0;
- for(const t of tables){const keys=replicaKeys[t];data[t]=await db.all<ReplicaRow>(s('SELECT '+columns[t].split(' ').join(',')+' FROM '+t+' WHERE workspace_id=?'+(keys.length?' ORDER BY '+keys.join(','):'' )+' LIMIT 2001',w));count+=data[t].length;if(count>2000)fail(413,'Réplica acima de 2000 registros; sincronização em lotes ainda não disponível');}
+ const first=await generation(db,w),data:Replica={};let count=0,estimated=0;
+ for(const t of tables){const keys=replicaKeys[t],cols=columns[t].split(' ');const usage=await db.first<{count:number;bytes:number}>(s('SELECT COUNT(*) AS count,COALESCE(SUM(length(CAST(json_array('+cols.join(',')+') AS BLOB))),0) AS bytes FROM '+t+' WHERE workspace_id=?',w));count+=usage?.count??0;estimated+=usage?.bytes??0;if(count>replicaLimits.records||estimated>replicaLimits.bytes)fail(413,'Réplica acima da cota self-host: '+replicaLimits.records+' registros ou 32 MB');data[t]=await db.all<ReplicaRow>(s('SELECT '+cols.join(',')+' FROM '+t+' WHERE workspace_id=?'+(keys.length?' ORDER BY '+keys.join(','):'' )+' LIMIT '+(replicaLimits.records+1),w));if(data[t].length!==(usage?.count??0))fail(409,'Consultório alterado durante leitura; tente novamente');}
  if(first!==await generation(db,w))fail(409,'Consultório alterado durante leitura; tente novamente');
- if(new TextEncoder().encode(JSON.stringify(data)).length>7_000_000)fail(413,'Réplica acima de 7 MB');
- return {generation:first,data};
+ const bytes=new TextEncoder().encode(JSON.stringify(data)).length;if(bytes>replicaLimits.bytes)fail(413,'Réplica acima de 32 MB');
+ return {generation:first,data,usage:{records:count,bytes,limits:replicaLimits}};
 }
 function parseReplica(value:unknown):Replica{
  if(!value||typeof value!=='object'||Array.isArray(value))return fail(400,'Réplica inválida');
  const x=value as Replica;const data:Replica={};let count=0;
  if(Object.keys(x).length!==tables.length||Object.keys(x).some(t=>!tables.includes(t as ReplicaTable)))return fail(400,'Entidade de réplica inválida');
- for(const t of tables){const list=x[t];if(!Array.isArray(list))return fail(400,'Lista ausente');count+=list.length;if(count>2000)return fail(413,'Réplica acima de 2000 registros');const cols=columns[t].split(' ');const keys=new Set<string>();
+ for(const t of tables){const list=x[t];if(!Array.isArray(list))return fail(400,'Lista ausente');count+=list.length;if(count>replicaLimits.records)return fail(413,'Réplica acima de '+replicaLimits.records+' registros');const cols=columns[t].split(' ');const keys=new Set<string>();
   data[t]=list.map(raw=>{if(!raw||typeof raw!=='object'||Array.isArray(raw)||Object.keys(raw).length!==cols.length||cols.some(k=>!Object.hasOwn(raw,k)))return fail(400,'Campos inválidos: '+t);
    const row:ReplicaRow={};for(const k of cols){const v=raw[k];if(v!==null&&typeof v!=='string'&&!(typeof v==='number'&&Number.isFinite(v)))return fail(400,'Valor inválido: '+t);
     if(typeof v==='string'&&v.length>2_000_000)return fail(413,'Campo excessivo');if(k.endsWith('_json')&&v!==null){if(typeof v!=='string')return fail(400,'JSON inválido');try{JSON.parse(v);}catch{return fail(400,'JSON inválido');}}row[k]=v;}
@@ -84,7 +84,7 @@ function insert(w:string,t:ReplicaTable,row:ReplicaRow):SqlStatement{
  const cols=columns[t].split(' ');return s('INSERT INTO '+t+'(workspace_id,'+cols.join(',')+') SELECT ?,'+cols.map(k=>"json_extract(value,'$."+k+"')").join(',')+' FROM json_each(?)',w,JSON.stringify([row]));
 }
 function update(w:string,t:ReplicaTable,row:ReplicaRow,fields:string[]):SqlStatement{
- const keys=replicaKeys[t];return s('UPDATE '+t+' SET '+fields.map(k=>k+"=json_extract(?,'$."+k+"')").join(',')+' WHERE workspace_id=?'+keys.map(k=>' AND '+k+'=?').join(''),...fields.map(()=>JSON.stringify(row)),w,...keys.map(k=>String(row[k])));
+ const keys=replicaKeys[t];return s('WITH incoming(doc) AS (SELECT ?) UPDATE '+t+' SET '+fields.map(k=>k+"=json_extract((SELECT doc FROM incoming),'$."+k+"')").join(',')+' WHERE workspace_id=?'+keys.map(k=>' AND '+k+'=?').join(''),JSON.stringify(row),w,...keys.map(k=>String(row[k])));
 }
 export async function applyReplica(db:SqlPort,w:string,expected:unknown,value:unknown,guard:(condition:string,args:string[])=>SqlStatement){
  if(typeof expected!=='number'||!Number.isSafeInteger(expected)||expected<0)return fail(400,'Geração inválida');
