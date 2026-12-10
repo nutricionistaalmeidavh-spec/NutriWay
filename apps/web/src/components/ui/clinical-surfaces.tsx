@@ -121,3 +121,12 @@ export function WeightTrend({ points }: { points: { date: string; value: number 
 export function ClinicalHelp({ text }: { text: string }) {
   return <details className="nw-help text-sm"><summary>Como usar esta área?</summary><p className="mt-2 text-muted-foreground">{text}</p></details>;
 }
+
+export function MoveButtons({ index, length, name, onMove }: {
+  index: number; length: number; name: string; onMove: (from: number, to: number) => void;
+}) {
+  return <div className="flex gap-1">
+    <Button type="button" variant="outline" size="sm" disabled={index === 0} aria-label={'Mover ' + name + ' para cima'} onClick={() => onMove(index,index-1)}>↑</Button>
+    <Button type="button" variant="outline" size="sm" disabled={index === length-1} aria-label={'Mover ' + name + ' para baixo'} onClick={() => onMove(index,index+1)}>↓</Button>
+  </div>;
+}

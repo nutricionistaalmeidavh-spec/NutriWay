@@ -330,3 +330,19 @@ input:not([type='checkbox']):not([type='radio']) {
   dialog.nw-dialog:has(#nw-print-document) { position: static !important; width: 100% !important; max-height: none !important; border: 0 !important; box-shadow: none !important; }
   dialog.nw-dialog::backdrop { background: transparent !important; }
 }
+
+.nw-gallery-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .5rem;
+  padding: 1rem;
+  min-height: 115px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow: var(--nw-shadow-1);
+  text-align: left;
+  transition: border-color 180ms, box-shadow 180ms;
+}
+.nw-gallery-item:hover { border-color: var(--primary); box-shadow: var(--nw-shadow-2); }

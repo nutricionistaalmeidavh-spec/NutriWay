@@ -128,8 +128,9 @@ try {
   await page.getByRole('button', { name: 'Salvar rascunho', exact: true }).click();
   await page.getByText('Rascunho salvo.', { exact: true }).waitFor();
   await page.screenshot({ path: 'artifacts/clinical/plano.png', fullPage: true });
-  page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'Publicar versão' }).click();
+  await page.getByRole('dialog', { name: 'Revisar publicação' }).waitFor();
+  await page.getByRole('button', { name: 'Confirmar publicação' }).click();
   await page.getByText('Versão preservada. Para alterar, crie nova versão.').waitFor();
   await page.goto(origin + '/#/planejamento');
   await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente revisado UI' });

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { moveItem } from '@/lib/reorder';
 import { Link } from 'react-router-dom';
 import { Plus, Undo2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ClinicalDialog, Coverage } from '@/components/ui/clinical-surfaces';
+import { ClinicalDialog, Coverage, MoveButtons, ClinicalHelp } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -339,6 +340,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
   const c = useCatalog(w);
   const [tab, setTab] = useState<'list' | 'food' | 'recipe' | 'import'>('list'),
     [selected, setSelected] = useState<Food | null>(null),
+    [gallery, setGallery] = useState(false),
     [message, setMessage] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
@@ -394,7 +396,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
         </p>
       )}
       {(tab === 'list' || tab === 'food') && (
-        <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="grid min-w-0 gap-4">
           <Card className="gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="Buscar por nome, código ou grupo" value={c.q} onChange={c.setQ} />
@@ -416,7 +418,8 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
               {c.total} resultados · {c.loading ? 'carregando' : 'por 100 g'}
             </p>
             {c.error && <p role="alert">{c.error}</p>}
-            <div className="max-h-[560px] overflow-auto">
+            <div className="flex gap-2"><Button size="sm" variant={!gallery ? 'default' : 'outline'} aria-pressed={!gallery} onClick={() => setGallery(false)}>Lista</Button><Button size="sm" variant={gallery ? 'default' : 'outline'} aria-pressed={gallery} onClick={() => setGallery(true)}>Galeria</Button></div>
+            {gallery ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{c.items.map(f => <button key={f.id} className="nw-gallery-item" onClick={() => setSelected(f)}><span className="text-xs font-semibold text-primary">{f.recipe ? 'Receita' : f.group || 'Alimento'}</span><strong>{f.name}</strong><span className="text-sm">{fmt(f.nutrients.kcal)} kcal / 100 g</span><span className="text-xs text-muted-foreground">{f.source} · {f.edition}</span></button>)}</div> : <div className="max-h-[560px] overflow-auto">
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-card">
                   <tr>
@@ -449,7 +452,8 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                 </tbody>
               </table>
               {!c.items.length && !c.loading && <p className="p-3">Nenhum alimento encontrado.</p>}
-            </div>
+            </div>}
+            {gallery && !c.items.length && !c.loading && <p>Nenhum alimento encontrado.</p>}
             <div className="flex justify-between gap-2">
               <Button
                 variant="outline"
@@ -467,8 +471,9 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
               </Button>
             </div>
           </Card>
-          <Card className="gap-3 self-start">
-            <CardTitle>{selected?.name ?? 'Composição nutricional'}</CardTitle>
+          {selected && <ClinicalDialog title={selected.name} variant="drawer" onClose={() => setSelected(null)}>
+          <Card tone="inset" className="gap-3">
+            <CardTitle>Composição nutricional por 100 g</CardTitle>
             {selected ? (
               <>
                 <p className="text-sm">
@@ -531,7 +536,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
             <p className="text-xs text-muted-foreground">
               Fonte TACO: NEPA/UNICAMP, 4ª edição, 2011. Valores em traços/ausentes não são zeros.
             </p>
-          </Card>
+          </Card></ClinicalDialog>}
         </div>
       )}
       {tab === 'food' && (
@@ -1071,6 +1076,10 @@ function PlanEditor({
     [picker, setPicker] = useState<{ meal: number; item?: number; recall?: number } | null>(null),
     [incomplete, setIncomplete] = useState(false),
     [targets, setTargets] = useState(false);
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [collapsedMeals, setCollapsedMeals] = useState<number[]>([]);
+  const [dragMeal, setDragMeal] = useState<number | null>(null);
   const editable = write && detail.status === 'rascunho';
   const remember = (f: Food) => setFoods((old) => new Map(old).set(f.id, f));
   const update = (fn: (d: Draft) => Draft) => {
@@ -1271,8 +1280,9 @@ function PlanEditor({
               />
             </Field>
           </Card>
+          <Card tone="inset" className="gap-3"><div className="flex flex-wrap justify-between items-center gap-2"><CardTitle>Periodização nutricional (opcional)</CardTitle><Button variant="outline" onClick={() => setPeriodOpen(true)}>Configurar periodização</Button></div><p className="text-sm">{draft.periodization ? draft.periodization.label : 'Não configurada'}</p></Card>
+          {periodOpen && <ClinicalDialog title="Periodização nutricional" variant="drawer" onClose={() => setPeriodOpen(false)}>
           <Card className="gap-3">
-            <CardTitle>Periodização nutricional (opcional)</CardTitle>
             <label className="flex gap-2 text-sm">
               <input
                 type="checkbox"
@@ -1350,7 +1360,7 @@ function PlanEditor({
                 </p>
               </>
             )}
-          </Card>
+          </Card></ClinicalDialog>}
           {draft.unmapped.length > 0 && (
             <Card className="gap-3">
               <CardTitle>Recordatório a revisar</CardTitle>
@@ -1394,7 +1404,9 @@ function PlanEditor({
             </Card>
           )}
           {draft.meals.map((m, mi) => (
-            <Card key={mi} className="nw-meal gap-3">
+            <Card key={mi} className="nw-meal gap-3" onDragOver={e => { if (editable && dragMeal !== null) e.preventDefault(); }} onDrop={e => { e.preventDefault(); if (editable && dragMeal !== null) { update(d => ({...d, reviewed:false, meals:moveItem(d.meals,dragMeal,mi)})); setCollapsedMeals([]); } setDragMeal(null); }}>
+              <div className="flex flex-wrap items-center justify-between gap-2"><Button type="button" variant="ghost" aria-expanded={!collapsedMeals.includes(mi)} onClick={() => setCollapsedMeals(old => old.includes(mi) ? old.filter(i => i !== mi) : [...old,mi])}>{m.name || 'Refeição'} · {m.items.length} itens {collapsedMeals.includes(mi) ? '▾' : '▴'}</Button>{editable && <div className="flex items-center gap-2"><span draggable onDragStart={e => { e.dataTransfer.setData('text/plain',String(mi)); setDragMeal(mi); }} onDragEnd={() => setDragMeal(null)} className="cursor-grab rounded-lg border px-3 py-2 text-xs" aria-hidden="true">Arrastar</span><MoveButtons index={mi} length={draft.meals.length} name={m.name || 'refeição'} onMove={(from,to) => {update(d => ({...d,reviewed:false,meals:moveItem(d.meals,from,to)}));setCollapsedMeals([]);}} /></div>}</div>
+              <div hidden={collapsedMeals.includes(mi)} className={collapsedMeals.includes(mi) ? 'hidden' : 'flex flex-col gap-3'}>
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_130px]">
                 <TextField
                   label="Refeição"
@@ -1420,6 +1432,7 @@ function PlanEditor({
                     <div className="flex flex-wrap justify-between gap-2">
                       <div>
                         <strong>{f?.name ?? i.foodId}</strong>
+                        {editable && <MoveButtons index={ii} length={m.items.length} name={f?.name ?? 'alimento'} onMove={(from,to) => patchMeal(mi, x => ({...x,items:moveItem(x.items,from,to)}))} />}
                         <p className="text-xs text-muted-foreground">
                           {f?.source} ·{' '}
                           {fmt(f?.nutrients.kcal == null ? null : (f.nutrients.kcal * i.grams) / 100)} kcal
@@ -1460,6 +1473,7 @@ function PlanEditor({
                         </select>
                       </Field>
                     )}
+                    {i.substitutions.length > 0 && <details className="nw-details" open><summary>Substituições ({i.substitutions.length})</summary>
                     {i.substitutions.map((a, j) => (
                       <div
                         key={j}
@@ -1500,7 +1514,7 @@ function PlanEditor({
                           Retirar
                         </Button>
                       </div>
-                    ))}
+                    ))}</details>}
                     <Button
                       size="sm"
                       variant="outline"
@@ -1537,7 +1551,7 @@ function PlanEditor({
                   )}{' '}
                   kcal
                 </span>
-              </div>
+              </div></div>
             </Card>
           ))}
           <Button
@@ -1567,6 +1581,7 @@ function PlanEditor({
         <div className="flex flex-col gap-4 xl:sticky xl:top-4 self-start">
           <Card tone="feature" className="gap-3">
             <CardTitle>Total do dia</CardTitle>
+            <ClinicalHelp text="Os totais usam alimentos principais. Substituições e dados ausentes não entram como valores presumidos. As metas são definidas pelo profissional." />
             {summary ? (
               nutrientKeys.map((k) => (
                 <div key={k} className="flex flex-wrap items-center justify-between gap-2">
@@ -1670,24 +1685,12 @@ function PlanEditor({
                   draft.unmapped.length > 0 ||
                   Boolean(summary?.restrictions.length)
                 }
-                onClick={() => {
-                  if (confirm('Publicar esta versão de homologação? O snapshot será imutável.'))
-                    void run(async () => {
-                      const rev = dirty ? await save() : revision;
-                      await api(path + '/publish', 'POST', {
-                        revision: rev,
-                        reviewed: true,
-                        acceptIncomplete: incomplete,
-                        acceptTargetConflict: targets,
-                      });
-                      await onRefresh(detail.id);
-                      setNotice('Plano publicado.');
-                    });
-                }}
+                onClick={() => setPublishOpen(true)}
               >
                 <ShieldCheck size={16} />
                 Publicar versão
               </Button>
+              {publishOpen && <ClinicalDialog title="Revisar publicação" busy={busy} onClose={() => setPublishOpen(false)}><p>Plano: <strong>{draft.title}</strong> · versão {detail.version}</p><p>A publicação preserva um snapshot imutável. Confirme somente após revisão clínica.</p>{error && <p role="alert">{error}</p>}<Button disabled={busy} onClick={() => void run(async () => {const rev = dirty ? await save() : revision; await api(path + '/publish','POST',{revision:rev,reviewed:true,acceptIncomplete:incomplete,acceptTargetConflict:targets});setPublishOpen(false);await onRefresh(detail.id);setNotice('Plano publicado.');})}>Confirmar publicação</Button></ClinicalDialog>}
             </Card>
           )}
           {!editable && (

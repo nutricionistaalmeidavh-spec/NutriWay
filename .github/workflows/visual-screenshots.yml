@@ -168,7 +168,7 @@ jobs:
             });
             await section('catalogo',async()=>{
               await page.goto(origin+'/#/alimentos'); await page.getByRole('button',{name:'Catálogo',exact:true}).waitFor();
-              await page.getByLabel('Buscar por nome, código ou grupo').fill('Demo'); await page.getByRole('button',{name:/Aveia em flocos/}).first().click(); await shot('06-catalogo');
+              await page.getByLabel('Buscar por nome, código ou grupo').fill('Demo'); await page.getByRole('button',{name:/Aveia em flocos/}).first().click(); await shot('06-composicao-drawer'); await page.getByRole('dialog').getByRole('button',{name:'Fechar'}).click(); await shot('06-catalogo');
               for(const [label,name] of [['Novo alimento','07-cadastro-alimento'],['Nova receita','08-ficha-tecnica'],['Importar USDA','09-importacao']]) {
                 await page.getByRole('button',{name:label,exact:true}).click(); await shot(name); if (label==='Novo alimento') await page.getByRole('dialog').getByRole('button',{name:'Fechar'}).click();
               }

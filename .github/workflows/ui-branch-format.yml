@@ -1,0 +1,31 @@
+name: UI branch formatting and validation
+on:
+  push:
+    branches: [ui/nutriway-workspace-v2]
+permissions:
+  contents: write
+jobs:
+  format:
+    if: github.ref == 'refs/heads/ui/nutriway-workspace-v2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ui/nutriway-workspace-v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Format source and commit only formatting
+        run: |
+          npm run format
+          if ! git diff --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -u
+            git commit -m 'style: format NutriWay workspace changes'
+            git push origin HEAD:ui/nutriway-workspace-v2
+          fi
+      - run: npm run check
