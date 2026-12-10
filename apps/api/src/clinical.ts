@@ -83,7 +83,7 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
   return err(405,'Operação inválida');
  }
  if(['foods','recipes','diet-plans'].includes(entity))return await nutritionApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
- if(['lab','weekly','patient-access','patient-journal'].includes(entity))return await planningApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
+ if(['lab','weekly','calendar','patient-access','patient-journal'].includes(entity))return await planningApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
 
  if(entity==='support'||entity==='document-brand'){
   const support=entity==='support';if(support&&(!rid||!await db.first(s("SELECT id FROM pacientes WHERE workspace_id=? AND id=?",w,rid))))return err(404,'Paciente inexistente');
