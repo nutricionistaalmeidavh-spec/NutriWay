@@ -54,6 +54,60 @@
       "blob": "f2893b6bd11827340524e9fafe6b972dbe8cb374",
       "url": "https://github.com/WorldHealthOrganization/anthroplus/blob/main/data-raw/growthstandards/wfawho2007.txt",
       "rows": 124
+    },
+    {
+      "standard": "WHO2006",
+      "indicator": "head",
+      "source": "WorldHealthOrganization/anthro",
+      "path": "data-raw/growthstandards/hcanthro.txt",
+      "blob": "53e2f8bf9a367976052af1fb0d84be177c80dd8a",
+      "url": "https://github.com/WorldHealthOrganization/anthro/blob/master/data-raw/growthstandards/hcanthro.txt",
+      "rows": 3654
+    },
+    {
+      "standard": "WHO2006",
+      "indicator": "weightLength",
+      "source": "WorldHealthOrganization/anthro",
+      "path": "data-raw/growthstandards/wflanthro.txt",
+      "blob": "3b5620579a42e380b73705359b97754d8fbefab6",
+      "url": "https://github.com/WorldHealthOrganization/anthro/blob/master/data-raw/growthstandards/wflanthro.txt",
+      "rows": 1302
+    },
+    {
+      "standard": "WHO2006",
+      "indicator": "weightHeight",
+      "source": "WorldHealthOrganization/anthro",
+      "path": "data-raw/growthstandards/wfhanthro.txt",
+      "blob": "2efe8d2b0ce5ff19bec33d97d1c98e3808c03de8",
+      "url": "https://github.com/WorldHealthOrganization/anthro/blob/master/data-raw/growthstandards/wfhanthro.txt",
+      "rows": 1102
+    },
+    {
+      "standard": "WHO2006",
+      "indicator": "arm",
+      "source": "WorldHealthOrganization/anthro",
+      "path": "data-raw/growthstandards/acanthro.txt",
+      "blob": "01461bb34543de4032af0ed871d0b1ea29b4c395",
+      "url": "https://github.com/WorldHealthOrganization/anthro/blob/master/data-raw/growthstandards/acanthro.txt",
+      "rows": 3472
+    },
+    {
+      "standard": "WHO2006",
+      "indicator": "triceps",
+      "source": "WorldHealthOrganization/anthro",
+      "path": "data-raw/growthstandards/tsanthro.txt",
+      "blob": "3682386b9a7cb52bf88535723f4cc3db3e02690d",
+      "url": "https://github.com/WorldHealthOrganization/anthro/blob/master/data-raw/growthstandards/tsanthro.txt",
+      "rows": 3472
+    },
+    {
+      "standard": "WHO2006",
+      "indicator": "subscapular",
+      "source": "WorldHealthOrganization/anthro",
+      "path": "data-raw/growthstandards/ssanthro.txt",
+      "blob": "368b53732c64385aff73c048977c7801ba7fecd3",
+      "url": "https://github.com/WorldHealthOrganization/anthro/blob/master/data-raw/growthstandards/ssanthro.txt",
+      "rows": 3472
     }
   ]
 }
