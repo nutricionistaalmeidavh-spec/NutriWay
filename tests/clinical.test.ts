@@ -1,8 +1,8 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {openSqlite} from '../apps/desktop/src/sqlite.ts';import {clinicalApi} from '../apps/api/src/clinical.ts';
-const schema=['0001_init.sql','0002_clinical.sql'].map(p=>readFileSync(new URL('../apps/api/migrations/'+p,import.meta.url),'utf8')).join('\n');
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {openSqlite} from '../apps/desktop/src/sqlite.ts';import {clinicalApi,type ClinicalOptions} from '../apps/api/src/clinical.ts';
+const schema=['0001_init.sql','0002_clinical.sql','0003_finalization.sql'].map(p=>readFileSync(new URL('../apps/api/migrations/'+p,import.meta.url),'utf8')).join('\n');
 test('account, isolated patients, consultation draft, version conflict, assessment, completion and revocation',async()=>{
- const db=openSqlite(':memory:',schema);
- const call=async(path:string,method='GET',body?:unknown,cookie='')=>{const response=await clinicalApi(new Request('https://example.invalid/api'+path,{method,headers:{origin:'https://example.invalid',cookie,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}),db);return {status:response.status,data:await response.json() as any,cookie:response.headers.get('set-cookie')?.split(';')[0]??''};};
+ const db=openSqlite(':memory:',schema);let delivered='';const options:ClinicalOptions={sendReset:async(_recipient,code)=>{delivered=code;}};
+ const call=async(path:string,method='GET',body?:unknown,cookie='')=>{const response=await clinicalApi(new Request('https://example.invalid/api'+path,{method,headers:{origin:'https://example.invalid',cookie,'content-type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})}),db,options);return {status:response.status,data:await response.json() as any,cookie:response.headers.get('set-cookie')?.split(';')[0]??''};};
  try{
   assert.equal((await call('/workspaces')).status,401);
   const a=await call('/register','POST',{name:'Demo A',email:'a@example.invalid',password:'senha de teste longa A'});assert.equal(a.status,201);
@@ -27,6 +27,11 @@ test('account, isolated patients, consultation draft, version conflict, assessme
   const viewer=members.data.items.find((x:any)=>x.papel==='viewer');assert.ok(viewer);
   assert.equal((await call('/w/'+wa+'/members/'+viewer.id,'PUT',{},a.cookie)).status,200);
   assert.equal((await call('/w/'+wa+'/patients','GET',undefined,b.cookie)).status,403);
-  assert.equal((await call('/logout','POST',{},a.cookie)).status,200);assert.equal((await call('/workspaces','GET',undefined,a.cookie)).status,401);
+  assert.equal((await call('/request-email-reset','POST',{email:'a@example.invalid'})).status,200);assert.match(delivered,/^[a-f0-9]{64}$/);
+  const reset=await call('/email-reset','POST',{email:'a@example.invalid',key:delivered,password:'nova senha fictícia longa'});assert.equal(reset.status,200);
+  assert.equal((await call('/workspaces','GET',undefined,a.cookie)).status,401);
+  assert.equal((await call('/email-reset','POST',{email:'a@example.invalid',key:delivered,password:'outra senha fictícia longa'})).status,401);
+  const login=await call('/login','POST',{email:'a@example.invalid',password:'nova senha fictícia longa'});assert.equal(login.status,200);
+  assert.equal((await call('/logout','POST',{},login.cookie)).status,200);assert.equal((await call('/workspaces','GET',undefined,a.cookie)).status,401);
  }finally{db.close();}
 });

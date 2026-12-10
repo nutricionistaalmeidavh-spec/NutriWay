@@ -1,0 +1,42 @@
+name: Worker clinical QA
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  worker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Install test runtimes
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nutriway-worker-qa" --no-save --package-lock=false wrangler@4 playwright@1.56.1
+          "$RUNNER_TEMP/nutriway-worker-qa/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Apply migrations to isolated D1 emulator
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          "$RUNNER_TEMP/nutriway-worker-qa/node_modules/.bin/wrangler" d1 migrations apply DB --local --config apps/api/wrangler.toml --persist-to "$RUNNER_TEMP/nutriway-d1"
+      - name: Test Worker and browser against local D1
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          "$RUNNER_TEMP/nutriway-worker-qa/node_modules/.bin/wrangler" dev --local --config apps/api/wrangler.toml --persist-to "$RUNNER_TEMP/nutriway-d1" --ip 127.0.0.1 --port 4174 --var CLINICAL_PREVIEW:true --var PASSWORD_PEPPER:fixture-only-abcdefghijklmnopqrstuvwxyz123456 > "$RUNNER_TEMP/nutriway-worker.log" 2>&1 &
+          trap 'cat "$RUNNER_TEMP/nutriway-worker.log" | tail -40' EXIT
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4174/health >/dev/null && break; sleep 1; done
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/nutriway-worker-qa/node_modules/playwright/index.mjs" node tests/worker-clinical.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clinical-browser
+          path: artifacts/clinical
+          if-no-files-found: ignore

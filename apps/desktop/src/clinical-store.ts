@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {mkdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {openSqlite} from './sqlite.ts';
-const migrationNames=['0001_init.sql','0002_clinical.sql'];
+const migrationNames=['0001_init.sql','0002_clinical.sql','0003_finalization.sql'];
 export function openClinicalStore(directory:string){
  mkdirSync(directory,{recursive:true});const path=join(directory,'clinical-preview.sqlite');
  const db=new DatabaseSync(path);try{
