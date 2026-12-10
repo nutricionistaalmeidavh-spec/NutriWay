@@ -52,17 +52,17 @@ jobs:
           page.on('pageerror', e => errors.push(e.message));
           const date = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
           const monday = date(-((new Date().getUTCDay() + 6) % 7));
-          let cookie = '';
           async function api(path, method = 'GET', data, token) {
-            const r = await ctx.request.fetch(origin + '/api' + path, {
-              method, headers: { origin, ...(token ? { authorization: 'Bearer ' + token } : cookie ? {cookie} : {}) },
-              ...(data === undefined ? {} : { data }),
-            });
-            const session = r.headers()['set-cookie'];
-            if (session && session.startsWith('nw_session=')) cookie = session.split(';')[0];
-            const value = await r.json();
-            assert.ok(r.ok(), method + ' ' + path + ': ' + (value.error || r.status()));
-            return value;
+            const result = await page.evaluate(async ({ path, method, data, token }) => {
+              const response = await fetch('/api' + path, {
+                method, credentials: token ? 'omit' : 'same-origin',
+                headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+                ...(data === undefined ? {} : { body: JSON.stringify(data) })
+              });
+              return { ok: response.ok, status: response.status, value: await response.json() };
+            }, { path, method, data, token });
+            assert.ok(result.ok, method + ' ' + path + ': ' + (result.value.error || result.status));
+            return result.value;
           }
           async function go(route, ready) {
             await page.goto(origin + '/#/' + route);
@@ -75,7 +75,7 @@ jobs:
             });
             const broken = await p.locator('img').evaluateAll(imgs => imgs.filter(i => !i.complete || !i.naturalWidth).length);
             assert.equal(broken, 0, name + ': imagens quebradas');
-            await p.screenshot({ path: out + '/' + name + '.png', fullPage: true, animations: 'disabled' });
+            await p.screenshot({ path: out + '/' + name + '.png', fullPage: !(await p.locator('dialog[open]').count()), animations: 'disabled' });
             manifest.push({ name, route: new URL(p.url()).hash, width: p.viewportSize().width, images: await p.locator('img').count() });
           }
           async function section(name, fn) {
@@ -90,13 +90,18 @@ jobs:
             await shot('01-login');
             await page.getByRole('button', { name: 'Criar conta de teste' }).click();
             await shot('02-cadastro');
-            const reg = await api('/register', 'POST', { name: 'Clínica Horizonte Nutrição — Demo', email: 'visual@example.invalid', password: 'Fixture visual somente 2026!' });
+            await page.getByLabel('Nome profissional').fill('Clínica Horizonte Nutrição — Demo');
+            await page.getByLabel('E-mail', { exact: true }).fill('visual@example.invalid');
+            await page.getByLabel('Senha (mínimo 12 caracteres)').fill('Fixture visual somente 2026!');
+            const [registered] = await Promise.all([
+              page.waitForResponse(r => r.url().endsWith('/api/register') && r.request().method() === 'POST'),
+              page.getByRole('button', { name: 'Criar conta', exact: true }).click()
+            ]);
+            assert.ok(registered.ok(), 'Cadastro visual falhou');
+            const reg = await registered.json();
             const base = '/w/' + reg.workspaceId;
-            await page.goto(origin + '/#/clinica');
-            await page.getByLabel('E-mail',{exact:true}).fill('visual@example.invalid');
-            await page.getByLabel(/Senha/).first().fill('Fixture visual somente 2026!');
-            await page.getByRole('button',{name:'Entrar',exact:true}).click();
-            await page.getByText('Pacientes',{exact:true}).waitFor();
+            await page.getByRole('button', { name: 'Guardei o código' }).click();
+            await page.getByText('Pacientes', { exact: true }).waitFor();
             const names = ['Mariana Costa (Demo)', 'Rafael Martins (Demo)', 'Camila Ribeiro (Demo)', 'Lucas Santos (Demo)', 'Beatriz Lima (Demo)', 'Pedro Almeida (Demo)', 'Juliana Rocha (Demo)', 'Gabriel Souza (Demo)'];
             const patients = [];
             for (let i = 0; i < names.length; i++) {
@@ -161,7 +166,7 @@ jobs:
             await section('dashboard',async()=>{await page.goto(origin+'/#/'); await page.getByText('Agenda de hoje',{exact:true}).waitFor(); await shot('03-dashboard');});
             await section('clinica',async()=>{
               await go('clinica','Pacientes'); await page.getByRole('button',{name:names[0],exact:true}).waitFor(); await shot('04-pacientes-agenda');
-              await page.getByRole('button',{name:new RegExp(names[0].replace(/[()]/g,'\\$&')+' .*rascunho')}).first().click();
+              await page.getByRole('button',{name:/Mariana Costa.*rascunho/}).first().click();
               const nav=page.getByRole('navigation',{name:'Etapas do atendimento'});
               await nav.waitFor();
               for(let i=0;i<6;i++){await nav.getByRole('button').nth(i).click();await shot('05-consulta-etapa-'+(i+1));}
