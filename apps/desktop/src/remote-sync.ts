@@ -1,5 +1,5 @@
 import {syncDecision,type Versioned,type Cursor} from '../../../packages/shared/src/sync.ts';
-import {mergeReplica,replicaContent,type Replica} from '../../../packages/shared/src/workspace-sync.ts';
+import {replicaLimits,mergeReplica,replicaContent,type Replica} from '../../../packages/shared/src/workspace-sync.ts';
 import type {SqlPort} from '../../../packages/shared/src/contracts.ts';
 type Reply={status:number;data:unknown};
 type Local=(path:unknown,method:unknown,data?:unknown)=>Promise<Reply>;
@@ -17,7 +17,7 @@ export class RemoteSync{
   if(!this.origin)throw Error('Conecte o servidor');
   const r=await fetch(this.origin+'/api'+path,{method,redirect:'error',signal:AbortSignal.timeout(15000),headers:{origin:this.origin,cookie:this.cookie,'content-type':'application/json'},...(method==='GET'?{}:{body:JSON.stringify(data)})});
   const c=r.headers.get('set-cookie')?.split(';')[0];if(c?.startsWith('nw_session='))this.cookie=c;if(r.status===401)this.cookie='';
-  const t=await r.text();if(t.length>8000000)throw Error('Resposta acima do limite');return {status:r.status,data:JSON.parse(t)};
+  const reader=r.body?.getReader();if(!reader)throw Error('Resposta vazia');const decoder=new TextDecoder();let size=0,t='';try{for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.byteLength;if(size>replicaLimits.transportBytes){await reader.cancel();throw Error('Resposta acima da cota');}t+=decoder.decode(chunk.value,{stream:true});}t+=decoder.decode();}finally{reader.releaseLock();}return {status:r.status,data:JSON.parse(t)};
  }
  async connect(url:unknown,email:unknown,password:unknown){
   if(typeof url!=='string'||typeof email!=='string'||typeof password!=='string'||url.length>250||email.length>250||password.length>512)throw Error('Conexão inválida');
@@ -43,7 +43,7 @@ export class RemoteSync{
    if(replicaContent(l.data)!==replicaContent(merged.merged))local=parse(success(await this.local(lp,'PUT',{generation:l.generation,data:merged.merged})));
    if(replicaContent(local.data)!==replicaContent(remote.data))throw Error('Cópias divergentes após aplicação; sincronize novamente');
    await this.db.batch([s('INSERT INTO desktop_replica_baseline(workspace_id,remote_origin,remote_workspace,value_json) VALUES (?,?,?,?) ON CONFLICT(workspace_id,remote_origin,remote_workspace) DO UPDATE SET value_json=excluded.value_json',w,this.origin,r,JSON.stringify(local.data))]);
-   return {status:'aligned',localGeneration:local.generation,remoteGeneration:remote.generation};
+   return {status:'aligned',localGeneration:local.generation,remoteGeneration:remote.generation,usage:{records:Object.values(local.data).reduce((n,rows)=>n+rows.length,0),bytes:new TextEncoder().encode(JSON.stringify(local.data)).length,limits:replicaLimits}};
   }finally{this.locked=false;}
  }
  async patients(workspace:unknown){if(!this.cookie)throw Error('Entre no servidor');return success(await this.request('/w/'+id(workspace)+'/patients'));}
