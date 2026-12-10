@@ -2,6 +2,7 @@ import {statement as s,type SqlPort,type Role} from '../../../packages/shared/sr
 import {calculateAssessment,type AssessmentInput} from '../../../packages/shared/src/assessment.ts';
 import {hashCredential,verifyCredential,LOCAL_PASSWORD_POLICY,type PasswordPolicy} from '../../../packages/shared/src/password.ts';
 import {calculateGrowth,type GrowthInput} from '../../../packages/shared/src/growth.ts';
+import {replicaLimits} from '../../../packages/shared/src/workspace-sync.ts';
 import {readReplica,applyReplica} from './workspace-replica.ts';
 export type ClinicalOptions={workspaceSync?:boolean;passwordPolicy?:PasswordPolicy;sendReset?:(recipient:string,code:string)=>Promise<void>};
 import {planningApi,portalApi} from './planning.ts';
@@ -39,7 +40,7 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
  const url=new URL(req.url),p=url.pathname.slice(4).split('/').filter(Boolean),method=req.method;
  if(!['GET','POST','PUT'].includes(method))return json({error:'Método inválido'},405);
  if(method!=='GET'&&req.headers.get('origin')!==url.origin)return err(403,'Origem inválida');
- const b=method==='GET'?{}:await body(req,options.workspaceSync&&p[0]==='w'&&p[2]==='replica'?8_000_000:64000);
+ const b=method==='GET'?{}:await body(req,options.workspaceSync&&p[0]==='w'&&p[2]==='replica'?replicaLimits.transportBytes:64000);
  const action=p[0];
  if(action==='register'&&method==='POST'&&p.length===1){
   const e=email(b.email),pw=password(b.password),name=text(b.name,160,true);await throttle(db,'register:'+e);await throttle(db,'register-ip:'+(req.headers.get('cf-connecting-ip')??'local'));
