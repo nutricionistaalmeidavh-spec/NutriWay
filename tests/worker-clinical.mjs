@@ -47,6 +47,17 @@ try{
  await page.getByText('Versão preservada. Para alterar, crie nova versão.').waitFor();
  await page.goto(origin+'/#/planejamento');await page.getByLabel('Paciente',{exact:true}).selectOption({label:'Paciente revisado UI'});
  await page.getByLabel('Plano',{exact:true}).selectOption({label:'Plano QA · v1 · publicado'});try{await page.getByRole('table',{name:'Composição e cobertura nutricional'}).waitFor({timeout:10000});await page.getByRole('columnheader',{name:'Cobertura'}).waitFor({timeout:5000});}catch(e){console.error('LAB:',(await page.locator('body').innerText()).slice(0,3000));await page.screenshot({path:'artifacts/clinical/lab-failure.png',fullPage:true});throw e;}
+ await page.getByText('Qualidade proteica — AAS, PDCAAS e DIAAS',{exact:true}).waitFor();
+ await page.getByText('Importar referências adicionais (offline)',{exact:true}).click();
+ const groups=['histidine','isoleucine','leucine','lysine','methionine_cysteine','phenylalanine_tyrosine','threonine','tryptophan','valine'];
+ const fixture={id:'qa-protein',fdcId:'',name:'Perfil QA fictício',protein100g:10,aaMgPerG:Object.fromEntries(groups.map(k=>[k,100])),fecalFraction:.8,ilealMgPerG:Object.fromEntries(groups.map(k=>[k,80])),species:'fixture',source:'fixture sintético',compositionSource:'fixture sintético',method:'fixture sintético',measurementIds:['QA'],origin:'manual'};
+ await page.getByLabel('Perfis normalizados JSON (incluindo DIAAS)').setInputFiles({name:'fixture-protein.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify([fixture]))});
+ await page.getByText('1 perfis normalizados disponíveis nesta sessão.',{exact:true}).waitFor();
+ await page.getByLabel('Buscar evidência para Alimento QA 100').fill('qa-protein');
+ await page.getByRole('combobox',{name:'Evidência Alimento QA 100'}).selectOption('qa-protein');
+ await page.getByLabel(/Conferi todos os vínculos selecionados/).check();
+ await page.getByText('131,15%',{exact:true}).waitFor();await page.getByText('100%',{exact:true}).waitFor();
+ await page.screenshot({path:'artifacts/clinical/qualidade-proteica.png',fullPage:true});
  await page.getByRole('button',{name:'Otimização e custos'}).click();await page.getByLabel('Plano',{exact:true}).selectOption({label:'Plano QA · v1 · publicado'});await page.getByLabel('Preço/kg Alimento QA 100').fill('10');await page.getByLabel('Energia · limite rígido').check();await page.getByLabel('Mínimo Energia').fill('150');await page.getByLabel('Máximo Energia').fill('150');await page.getByRole('button',{name:'Calcular proposta'}).click();await page.getByText('Proposta viável',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Cardápio semanal'}).click();await page.getByRole('button',{name:'Carregar semana'}).click();const daySelect=page.getByRole('combobox',{name:/^Plano \d{4}-\d{2}-\d{2}$/}).first();await daySelect.selectOption({label:'Plano QA · v1'});await page.getByRole('button',{name:'Salvar semana'}).click();await page.getByText('Semana salva.',{exact:true}).waitFor();await page.getByText('Alimento QA 100 · 150 g',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Portal do paciente',exact:true}).click();await page.getByLabel('Plano',{exact:true}).selectOption({label:'Plano QA · v1 · publicado'});await page.getByRole('button',{name:'Gerar código de acesso'}).click();const grant=page.locator('p.font-mono.select-all');await grant.waitFor();const code=(await grant.textContent()).trim();assert.match(code,/^[a-f0-9]{64}$/);
