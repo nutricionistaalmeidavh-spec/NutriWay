@@ -1,8 +1,9 @@
+import type {Periodization} from './consolidation.ts';
 export const nutrientKeys=['kcal','protein','carb','fat','fiber'] as const;
 export type NutrientKey=typeof nutrientKeys[number];
 export type Nutrients=Record<NutrientKey,number|null>;
 export type Measure={name:string;grams:number};
-export type Food={id:string;code:string;name:string;group:string;source:string;edition:string;brand:string;nutrients:Nutrients;micros:Record<string,number|null>;traces:string[];allergens:string[]|null;measures:Measure[];recipe?:{yieldGrams:number;ingredients:{food:Food;grams:number}[];instructions:string}};
+export type Food={id:string;code:string;name:string;group:string;source:string;edition:string;brand:string;nutrients:Nutrients;micros:Record<string,number|null>;traces:string[];allergens:string[]|null;measures:Measure[];recipe?:{yieldGrams:number;ingredients:{food:Food;grams:number;grossGrams?:number;pricePerKg?:number|null}[];instructions:string;servings?:number;category?:string;prepMinutes?:number|null}};
 export type Quantity={grams:number;nutrients:Nutrients};
 export type Total={value:number|null;subtotal:number;known:number;count:number};
 export type Totals=Record<NutrientKey,Total>;
@@ -10,7 +11,7 @@ export type Alternative={foodId:string;grams:number};
 export type PlanItem=Alternative&{substitutions:Alternative[]};
 export type Meal={name:string;time:string;targetKcal:number|null;items:PlanItem[]};
 export type RecallItem={meal:string;food:string;quantity:number|null;unit:string};
-export type Draft={title:string;targetKcal:number|null;restrictions:string[];aversions:string[];reviewed:boolean;meals:Meal[];unmapped:RecallItem[];notes:string};
+export type Draft={title:string;targetKcal:number|null;restrictions:string[];aversions:string[];reviewed:boolean;meals:Meal[];unmapped:RecallItem[];notes:string;periodization?:Periodization};
 export const normalize=(v:string)=>v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 export function portionGrams(q:number,grams:number){if(!Number.isFinite(q)||!Number.isFinite(grams)||q<=0||grams<=0||q*grams>100000)throw Error('Porção inválida');return q*grams;}
 export function aggregate(items:Quantity[]):Totals{
@@ -27,5 +28,6 @@ export function planSummary(draft:Draft,foods:Map<string,Food>){
  const meals=draft.meals.map(m=>{const items=m.items.map(i=>{const food=get(i.foodId);inspect(food);return {...i,food,alternatives:i.substitutions.map(a=>{const replacement=get(a.foodId);inspect(replacement);return {...a,food:replacement,totals:aggregate([{grams:a.grams,nutrients:replacement.nutrients}])};})};});const totals=aggregate(items.map(i=>({grams:i.grams,nutrients:i.food.nutrients})));if(m.targetKcal!==null&&(totals.kcal.value===null||Math.abs(totals.kcal.value-m.targetKcal)>Math.max(1,m.targetKcal*.1)))targetWarnings.push('Meta de '+m.name+' difere do total ou não pode ser verificada.');return {...m,items,totals};});
  const totals=aggregate(meals.flatMap(m=>m.items.map(i=>({grams:i.grams,nutrients:i.food.nutrients}))));
  const specified=meals.filter(m=>m.targetKcal!==null);if(draft.targetKcal!==null){if(totals.kcal.value===null||Math.abs(totals.kcal.value-draft.targetKcal)>Math.max(1,draft.targetKcal*.1))targetWarnings.push('Total do dia difere da meta ou não pode ser verificado.');if(specified.length===meals.length&&Math.abs(specified.reduce((s,m)=>s+(m.targetKcal??0),0)-draft.targetKcal)>1)targetWarnings.push('Soma das metas de refeições difere da meta diária.');}
+ if(draft.periodization){const p=draft.periodization;for(const [k,target] of [['kcal',p.targetKcal],['protein',p.proteinG],['carb',p.carbG],['fat',p.fatG]] as const){if(target!==null&&(totals[k].value===null||Math.abs(totals[k].value!-target)>Math.max(1,target*.1)))targetWarnings.push('Meta de periodização '+k+' difere do total ou não pode ser verificada.');}}
  return {totals,meals,restrictions:[...new Set(restrictions)],aversions:[...new Set(aversions)],unknownAllergens:[...unknown],targetWarnings,incomplete:nutrientKeys.some(k=>totals[k].value===null)||meals.some(m=>m.items.some(i=>i.alternatives.some(a=>nutrientKeys.some(k=>a.totals[k].value===null))))};
 }
