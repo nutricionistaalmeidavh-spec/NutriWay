@@ -25,3 +25,14 @@ export const specialties={
  geral:['Objetivos e contexto clínico','Medicações, alergias e contraindicações','Preferências e plano de acompanhamento']
 } as const;
 export function compareTraining(training:number|null,rest:number|null){if([training,rest].some(n=>n!==null&&(!Number.isFinite(n)||n<=0)))throw Error('Metas precisam ser positivas');return {training,rest,difference:training===null||rest===null?null:training-rest};}
+
+export const protocolSources:Record<keyof typeof specialties,{source:string;url:string;review:string}>={
+ geral:{source:'NICE CG32, atualização 2017',url:'https://www.nice.org.uk/guidance/cg32/chapter/recommendations',review:'Se houver risco de realimentação ou alteração da deglutição, avaliar com equipe habilitada antes de definir intervenção.'},
+ esportiva:{source:'IOC REDs 2023, PMID 37752011',url:'https://pubmed.ncbi.nlm.nih.gov/37752011/',review:'Investigar disponibilidade energética, histórico de lesão e alterações reprodutivas; não diagnosticar REDs por meta energética isolada.'},
+ gestante:{source:'NICE NG247, 2025',url:'https://www.nice.org.uk/guidance/ng247/chapter/Recommendations',review:'Confirmar idade gestacional, acompanhamento pré-natal e condições obstétricas. Não aplicar metas de adulto automaticamente.'},
+ bariatrica:{source:'BOMSS 2020, PMID 32743907',url:'https://pubmed.ncbi.nlm.nih.gov/32743907/',review:'Revisar procedimento, fase, tolerância e monitoramento bioquímico; suplementação deve considerar avaliação e orientação da equipe.'},
+ gastrointestinal:{source:'NICE CG61',url:'https://www.nice.org.uk/guidance/CG61/chapter/recommendations',review:'Se houver sinais de alerta ou investigação incompleta, encaminhar para avaliação adequada antes de propor restrições.'},
+ pediatria:{source:'OMS Child Growth Standards',url:'https://www.who.int/tools/child-growth-standards',review:'Confirmar idade e padrão de crescimento aplicável. Não usar equações adultas em crianças.'},
+ vegetariana:{source:'NIH ODS, vitamina B12',url:'https://ods.od.nih.gov/factsheets/Vitaminb12-HealthProfessional/',review:'Revisar fontes confiáveis de B12, suplementação em uso e necessidade de avaliação individual.'},
+ geriatria:{source:'ESPEN 2022, PMID 35306388',url:'https://pubmed.ncbi.nlm.nih.gov/35306388/',review:'Revisar risco de desnutrição, hidratação, funcionalidade e deglutição antes de restrições alimentares.'}
+};
