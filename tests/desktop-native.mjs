@@ -36,12 +36,19 @@ try{
   const patient=await clinic('/w/'+w+'/patients','POST',{name:'Paciente offline',sex:'F'});assert.equal(patient.status,201);
   const visit=await clinic('/w/'+w+'/consultations','POST',{patientId:patient.data.id,date:'2026-12-09T09:00'});assert.equal(visit.status,201);
   const evaluation=await clinic('/w/'+w+'/consultations/'+visit.data.id+'/assessments','POST',{weight:65,height:165,age:35,sex:'F',formula:'mifflin',activity:1.4,protocol:'none',eligible:true});assert.equal(evaluation.status,201);assert.equal(evaluation.data.results.resting,1345.25);
+  const catalog=await clinic('/w/'+w+'/foods?q=arroz');assert.equal(catalog.status,200);assert.ok(catalog.data.items.length>0);
+  const food=await clinic('/w/'+w+'/foods','POST',{name:'Alimento offline QA',nutrients:{kcal:100,protein:10,carb:15,fat:0,fiber:1},allergens:[]});assert.equal(food.status,201);
+  const plan=await clinic('/w/'+w+'/diet-plans','POST',{patientId:patient.data.id,title:'Plano offline QA',mode:'blank'});assert.equal(plan.status,201);
+  const p='/w/'+w+'/diet-plans/'+plan.data.id;const d={title:'Plano offline QA',targetKcal:150,restrictions:[],aversions:[],reviewed:true,meals:[{name:'Almoço',time:'12:00',targetKcal:150,items:[{foodId:food.data.id,grams:150,substitutions:[]}]}]};
+  const saved=await clinic(p,'PUT',{revision:1,draft:d});assert.equal(saved.status,200);assert.equal(saved.data.totals.kcal.value,150);assert.equal((await clinic(p+'/publish','POST',{revision:2,reviewed:true})).status,200);
  }else{
   assert.equal((await clinic('/workspaces')).status,401);
   assert.equal((await clinic('/login','POST',{email:'offline@example.invalid',password:'senha fictícia longa 2026'})).status,200);
   const ws=await clinic('/workspaces');assert.equal(ws.data.items.length,1);
   const w=ws.data.items[0].id,patients=await clinic('/w/'+w+'/patients');assert.equal(patients.data.items[0].nome,'Paciente offline');
   const records=await clinic('/w/'+w+'/evolution/'+patients.data.items[0].id);assert.equal(records.data.items.length,1);
+  const plans=await clinic('/w/'+w+'/diet-plans');assert.equal(plans.status,200);assert.equal(plans.data.items.length,1);
+  const plan=await clinic('/w/'+w+'/diet-plans/'+plans.data.items[0].id);assert.equal(plan.status,200);assert.equal(plan.data.snapshot.totals.kcal.value,150);
  }
  log('Native desktop phase passed: '+phase);app.exit(0);
 }catch(error){log(String(error.stack||error));app.exit(1);}
