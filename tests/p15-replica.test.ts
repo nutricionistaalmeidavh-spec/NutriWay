@@ -29,6 +29,14 @@ test('réplica recusa totais adulterados, acesso viewer e escrita obsoleta; acei
  assert.equal((await call(wb+'/replica','PUT',{generation:dest.data.generation,data:source.data.data},b.cookie)).status,200);
  const detail=await call(wb+'/diet-plans/'+plan.data.id,'GET',undefined,b.cookie);assert.equal(detail.data.snapshot.totals.kcal.value,150);
  assert.equal((await call(wb+'/replica','PUT',{generation:dest.data.generation,data:source.data.data},b.cookie)).status,409);
+ const grant=await call(wb+'/patient-access/'+p.data.id,'POST',{planId:plan.data.id},b.cookie);assert.equal(grant.status,201);
+ const portal=async(path:string,method='GET',body?:unknown)=>{const r=await clinicalApi(new Request('https://qa.invalid/api/patient/'+path,{method,headers:{origin:'https://qa.invalid','content-type':'application/json',authorization:'Bearer '+grant.data.code},...(method==='GET'?{}:{body:JSON.stringify(body)})}),db);return {status:r.status,data:await r.json() as any};};
+ assert.equal((await portal('home')).status,200);const entry={operationId:crypto.randomUUID(),day:'2026-12-09',kind:'water',payload:{ml:250}};
+ assert.equal((await portal('journal','POST',entry)).status,201);assert.equal((await portal('journal','POST',entry)).status,200);
+ const remoteAfter=await call(wb+'/replica','GET',undefined,b.cookie),localBefore=await call(wa+'/replica','GET',undefined,a.cookie);
+ assert.equal((await call(wa+'/replica','PUT',{generation:localBefore.data.generation,data:remoteAfter.data.data},a.cookie)).status,200);
+ const localJournal=await call(wa+'/patient-journal/'+p.data.id,'GET',undefined,a.cookie);assert.equal(localJournal.status,200);assert.equal(localJournal.data.items.length,1);
+ assert.equal((await call(wb+'/patient-access/'+p.data.id+'/revoke','POST',{accessId:grant.data.accessId},b.cookie)).status,200);assert.equal((await portal('home')).status,401);
  const members=await call(wa+'/members','GET',undefined,a.cookie);const viewer=members.data.items.find((m:any)=>m.papel==='viewer');assert.ok(viewer);
  assert.equal((await call(wa+'/members/'+viewer.id,'PUT',{},a.cookie)).status,200);
  assert.equal((await call(wa+'/patients','GET',undefined,b.cookie)).status,403);
