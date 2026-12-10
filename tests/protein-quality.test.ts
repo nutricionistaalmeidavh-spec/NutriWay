@@ -10,3 +10,6 @@ test('bundled Hub evidence retains provenance and valid complete profiles',()=>{
 
 import {literatureEvidence} from '../packages/shared/src/protein-literature.ts';
 test('literature mean references reproduce published rounded child scores; hemp lacks tryptophan',()=>{assert.equal(literatureEvidence.length,17);for(const e of literatureEvidence)validateEvidence(e);const rice=literatureEvidence[1];const r=proteinQuality([{proteinG:10,aaMgPerG:rice.aaMgPerG,ilealMgPerG:rice.ilealMgPerG}],referencePatterns.preschool1991,referencePatterns.child2013);assert.equal(Math.round(r.diaas!.score),47);assert.equal(r.aas,null);assert.equal(r.pdcaas,null);const hemp=literatureEvidence[3];assert.equal(proteinQuality([{proteinG:10,aaMgPerG:{},ilealMgPerG:hemp.ilealMgPerG}]).diaas,null);});
+
+import {ilealEvidence} from '../packages/shared/src/protein-ileal.ts';
+test('perfis ileais adicionais preservam medidas e lacunas sem fabricar DIAAS',()=>{assert.equal(ilealEvidence.length,311);for(const e of ilealEvidence){validateEvidence(e);assert.ok(Object.keys(e.ilealMgPerG!).length>=3);assert.equal(e.ilealMgPerG?.methionine_cysteine,undefined);assert.equal(e.ilealMgPerG?.phenylalanine_tyrosine,undefined);assert.equal(proteinQuality([{proteinG:10,aaMgPerG:e.aaMgPerG,ilealMgPerG:e.ilealMgPerG}]).diaas,null);}});
