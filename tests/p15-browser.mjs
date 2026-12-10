@@ -39,7 +39,7 @@ try{
  await page.screenshot({path:output+'/documento-desktop.png',fullPage:true});
  for(const width of [1440,1366,1024,390]){
   await page.setViewportSize({width,height:900});
-  if(process.env.AXE_PATH){if(!await page.evaluate(()=>Boolean(window.axe)))await page.addScriptTag({path:process.env.AXE_PATH});const report=await page.evaluate(()=>window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));await writeFile(output+'/axe-documento-'+width+'.json',JSON.stringify(report.violations,null,2));assert.equal(report.violations.filter(v=>v.impact==='critical').length,0);}
+  if(process.env.AXE_PATH){if(!await page.evaluate(()=>Boolean(window.axe)))await page.addScriptTag({path:process.env.AXE_PATH});const report=await page.evaluate(()=>window.axe.run({runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}}));await writeFile(output+'/axe-documento-'+width+'.json',JSON.stringify(report.violations,null,2));assert.equal(report.violations.filter(v=>['critical','serious'].includes(v.impact)).length,0);}
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,'overflow '+width);
  }
  await page.screenshot({path:output+'/documento-mobile.png',fullPage:true});assert.deepEqual(errors,[]);
