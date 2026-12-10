@@ -18,7 +18,7 @@ test('weekly plans and patient portal isolate, redact, deduplicate and revoke',a
  const plan=await call(w+'/diet-plans','POST',{patientId:pid,title:'Plano portal',mode:'blank'},c);assert.equal(plan.status,201);const id=plan.data.id,path=w+'/diet-plans/'+id;
  const d={title:'Plano portal',targetKcal:150,restrictions:[],aversions:[],reviewed:true,meals:[{name:'Almoço',time:'12:00',targetKcal:150,items:[{foodId:food.data.id,grams:150,substitutions:[]}]}]};
  assert.equal((await call(path,'PUT',{revision:1,draft:d},c)).status,200);assert.equal((await call(path+'/publish','POST',{revision:2,reviewed:true},c)).status,200);
- const week={start:'2026-12-07',revision:0,days:[id,id,null,null,null,null,null]};assert.equal((await call(w+'/weekly/'+p2.data.id,'PUT',week,c)).status,404);const saved=await call(w+'/weekly/'+pid,'PUT',week,c);assert.equal(saved.status,200);assert.equal(saved.data.shopping[0].grams,300);assert.equal((await call(w+'/weekly/'+pid,'PUT',week,c)).status,409);
+ const week={start:'2026-12-07',revision:0,days:[id,id,null,null,null,null,null]};assert.equal((await call(w+'/weekly/'+p2.data.id,'PUT',week,c)).status,404);const saved=await call(w+'/weekly/'+pid,'PUT',week,c);assert.equal(saved.status,200,JSON.stringify(saved.data));assert.equal(saved.data.shopping[0].grams,300);assert.equal((await call(w+'/weekly/'+pid,'PUT',week,c)).status,409);
  const invite=await call(w+'/patient-access/'+pid,'POST',{planId:id},c);assert.equal(invite.status,201);const code=invite.data.code;const home=await call('/patient/home?start=2026-12-07','GET',undefined,'',code);assert.equal(home.status,200);assert.equal(home.data.plan.meals[0].items[0].name,'Fixture');assert.equal(home.data.plan.meals[0].items[0].food,undefined);assert.equal(home.data.shopping[0].grams,300);
  assert.equal((await call(w+'/patients','GET',undefined,'',code)).status,401);
  const op={operationId:crypto.randomUUID(),day:'2026-12-07',kind:'adherence',payload:{planned:4,completed:3,complete:true}};assert.equal((await call('/patient/journal','POST',op,'',code)).status,201);assert.equal((await call('/patient/journal','POST',op,'',code)).status,200);assert.equal((await call('/patient/journal','POST',{...op,payload:{planned:4,completed:4,complete:true}},'',code)).status,409);
@@ -26,3 +26,6 @@ test('weekly plans and patient portal isolate, redact, deduplicate and revoke',a
  assert.equal((await call(w+'/patient-access/'+pid+'/revoke','POST',{accessId:invite.data.accessId},c)).status,200);assert.equal((await call('/patient/home','GET',undefined,'',code)).status,401);
  }finally{db.close();}
 });
+
+import {aminoAcidScore,essentialGroups} from '../packages/shared/src/planning.ts';
+test('AAS requires all essential groups and an explicit reference',()=>{const a=Object.fromEntries(essentialGroups.map(k=>[k,1000])),r=Object.fromEntries(essentialGroups.map(k=>[k,40]));a.lysine=200;const x=aminoAcidScore(10,a,r,'synthetic QA reference');assert.equal(x.score,50);assert.equal(x.limiting,'lysine');delete a.valine;assert.throws(()=>aminoAcidScore(10,a,r,'QA'));});
