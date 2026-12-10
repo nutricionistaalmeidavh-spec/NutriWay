@@ -4,7 +4,7 @@ import {hashCredential,verifyCredential,LOCAL_PASSWORD_POLICY,type PasswordPolic
 import {calculateGrowth,type GrowthInput} from '../../../packages/shared/src/growth.ts';
 import {replicaLimits} from '../../../packages/shared/src/workspace-sync.ts';
 import {deltaFromManifest,applyReplicaDelta} from '../../../packages/shared/src/replica-delta.ts';
-import {readReplica,applyReplica} from './workspace-replica.ts';
+import {readReplica,applyReplica,readReplicaDelta,writeReplicaDelta} from './workspace-replica.ts';
 export type ClinicalOptions={workspaceSync?:boolean;passwordPolicy?:PasswordPolicy;sendReset?:(recipient:string,code:string)=>Promise<void>};
 import {planningApi,portalApi} from './planning.ts';
 import {nutritionApi,NutritionError} from './nutrition.ts';
@@ -79,6 +79,9 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
  if(entity==='replica'){
   if(!options.workspaceSync)return err(404,'Réplica desativada');
   if(member.papel!=='owner')return err(403,'Réplica reservada ao proprietário');
+  if(rid==='delta'&&method==='POST')return json(await readReplicaDelta(db,w,b.manifest));
+  if(rid==='delta'&&method==='PUT')return json(await writeReplicaDelta(db,w,b.generation,b.changed,(condition,args)=>guarded(w,user,hash,'replica','workspace',w,condition+" AND EXISTS(SELECT 1 FROM membros WHERE workspace_id=? AND nutricionista_id=? AND papel='owner' AND ativo=1)",[...args,w,user])));
+  if(rid)return err(404,'Rota de réplica inválida');
   if(method==='GET')return json(await readReplica(db,w));
   if(method==='POST'&&b.manifest!==undefined){const snapshot=await readReplica(db,w);try{return json({generation:snapshot.generation,delta:await deltaFromManifest(snapshot.data,b.manifest),usage:snapshot.usage});}catch(e){return err(400,e instanceof Error?e.message:'Manifesto inválido');}}
   if(method==='PUT'){
