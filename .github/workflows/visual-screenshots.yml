@@ -1,6 +1,10 @@
 name: NutriWay visual screenshots
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - '.github/workflows/visual-screenshots.yml'
   push:
     branches: [main]
     paths:
@@ -48,11 +52,14 @@ jobs:
           page.on('pageerror', e => errors.push(e.message));
           const date = (offset = 0) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
           const monday = date(-((new Date().getUTCDay() + 6) % 7));
+          let cookie = '';
           async function api(path, method = 'GET', data, token) {
             const r = await ctx.request.fetch(origin + '/api' + path, {
-              method, headers: { origin, ...(token ? { authorization: 'Bearer ' + token } : {}) },
+              method, headers: { origin, ...(token ? { authorization: 'Bearer ' + token } : cookie ? {cookie} : {}) },
               ...(data === undefined ? {} : { data }),
             });
+            const session = r.headers()['set-cookie'];
+            if (session && session.startsWith('nw_session=')) cookie = session.split(';')[0];
             const value = await r.json();
             assert.ok(r.ok(), method + ' ' + path + ': ' + (value.error || r.status()));
             return value;
@@ -85,6 +92,11 @@ jobs:
             await shot('02-cadastro');
             const reg = await api('/register', 'POST', { name: 'Clínica Horizonte Nutrição — Demo', email: 'visual@example.invalid', password: 'Fixture visual somente 2026!' });
             const base = '/w/' + reg.workspaceId;
+            await page.goto(origin + '/#/clinica');
+            await page.getByLabel('E-mail',{exact:true}).fill('visual@example.invalid');
+            await page.getByLabel(/Senha/).first().fill('Fixture visual somente 2026!');
+            await page.getByRole('button',{name:'Entrar',exact:true}).click();
+            await page.getByText('Pacientes',{exact:true}).waitFor();
             const names = ['Mariana Costa (Demo)', 'Rafael Martins (Demo)', 'Camila Ribeiro (Demo)', 'Lucas Santos (Demo)', 'Beatriz Lima (Demo)', 'Pedro Almeida (Demo)', 'Juliana Rocha (Demo)', 'Gabriel Souza (Demo)'];
             const patients = [];
             for (let i = 0; i < names.length; i++) {
@@ -158,7 +170,7 @@ jobs:
               await page.goto(origin+'/#/alimentos'); await page.getByRole('button',{name:'Catálogo',exact:true}).waitFor();
               await page.getByLabel('Buscar por nome, código ou grupo').fill('Demo'); await page.getByRole('button',{name:/Aveia em flocos/}).first().click(); await shot('06-catalogo');
               for(const [label,name] of [['Novo alimento','07-cadastro-alimento'],['Nova receita','08-ficha-tecnica'],['Importar USDA','09-importacao']]) {
-                await page.getByRole('button',{name:label,exact:true}).click(); await shot(name);
+                await page.getByRole('button',{name:label,exact:true}).click(); await shot(name); if (label==='Novo alimento') await page.getByRole('dialog').getByRole('button',{name:'Fechar'}).click();
               }
             });
             await section('dietas',async()=>{
@@ -186,11 +198,15 @@ jobs:
               await page.getByLabel('Logotipo',{exact:true}).setInputFiles({name:'logo-demo.png',mimeType:'image/png',buffer:Buffer.from(logo,'base64')});
               await page.getByRole('img',{name:'Logotipo do consultório'}).waitFor();
               await page.getByRole('button',{name:'Salvar identidade visual'}).click();
+              await page.getByText('Identidade visual salva.',{exact:true}).waitFor();
+              await shot('17-identidade-drawer');
+              await page.getByRole('dialog',{name:'Identidade visual'}).getByRole('button',{name:'Fechar'}).click();
               await page.getByLabel('Tipo de documento').selectOption('plan');
               await page.getByLabel('Identificação profissional e CRN').fill('Nutricionista demonstrativo — CRN fictício');
               await page.getByLabel('Versão publicada').selectOption(plans[0]);
               await page.getByRole('button',{name:'Gerar prévia'}).click();await page.locator('#nw-print-document').waitFor();await shot('17-documento-prescricao');
             });
+            await section('agenda',async()=>{await go('agenda','Agenda de atendimentos');await page.getByText('Agenda e prontuário',{exact:true}).waitFor();await shot('18-agenda');});
             await section('config',async()=>{await go('config','Configurações');await shot('18-configuracoes');});
             await section('demo',async()=>{for(const [route,name] of [['demo','19-demo-dashboard'],['demo/consulta','20-demo-consulta'],['demo/plano','21-demo-plano']]){await page.goto(origin+'/#/'+route);await page.getByRole('main').first().waitFor();await page.waitForTimeout(300);await shot(name);}});
             await section('portal-mobile',async()=>{

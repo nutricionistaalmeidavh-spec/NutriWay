@@ -1,6 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
-import { ClinicalPhoto } from '@/components/ui/clinical-surfaces';
+import { ClinicalPhoto, ClinicalDialog, WeightTrend } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -147,6 +147,7 @@ function PlanView({ plan }: { plan: Plan }) {
   );
 }
 export function PatientPortal() {
+  const [recordOpen, setRecordOpen] = useState(false);
   const [code, setCode] = useState(''),
     [credential, setCredential] = useState(''),
     [scope, setScope] = useState(''),
@@ -300,9 +301,10 @@ export function PatientPortal() {
     setValue('');
     setImage('');
     setComplete(false);
+    setRecordOpen(false);
   }
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4 sm:p-8">
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4 pb-24 sm:p-8">
       <header>
         <h1 className="text-2xl font-bold">NutriWay · Meu plano</h1>
         <p className="text-sm text-muted-foreground">
@@ -450,7 +452,7 @@ export function PatientPortal() {
             <>
               <nav aria-label="Áreas do paciente" className="nw-patient-nav flex flex-wrap gap-2">
                 {(['plan', 'week', 'journal'] as const).map((t) => (
-                  <Button key={t} variant={tab === t ? 'default' : 'outline'} onClick={() => setTab(t)}>
+                  <Button key={t} variant={tab === t ? 'default' : 'outline'} aria-pressed={tab === t} onClick={() => setTab(t)}>
                     {{ plan: 'Plano', week: 'Semana e compras', journal: 'Diário' }[t]}
                   </Button>
                 ))}
@@ -482,8 +484,10 @@ export function PatientPortal() {
               )}
               {tab === 'journal' && (
                 <>
+                  <Button onClick={() => setRecordOpen(true)}>Novo registro</Button>
+                  {recordOpen && <ClinicalDialog title="Novo registro" busy={busy} onClose={() => setRecordOpen(false)}>
+                  {msg && <p role="status">{msg}</p>}
                   <Card className="gap-3">
-                    <CardTitle>Novo registro</CardTitle>
                     <Field name="Data">
                       <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
                     </Field>
@@ -570,9 +574,10 @@ export function PatientPortal() {
                     <Button disabled={busy} onClick={() => void run(add)}>
                       Registrar
                     </Button>
-                  </Card>
+                  </Card></ClinicalDialog>}
                   <Card>
                     <CardTitle>Registros e evolução</CardTitle>
+                    <WeightTrend points={[...home.items,...pending].flatMap(r => r.kind === 'weight' && typeof r.payload.kg === 'number' ? [{date:r.day,value:r.payload.kg}] : []).sort((a,b) => a.date.localeCompare(b.date))} />
                     <p>
                       Adesão:{' '}
                       {home.adherence.percent === null

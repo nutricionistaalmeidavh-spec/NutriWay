@@ -51,6 +51,9 @@ try {
   await page.getByRole('button', { name: 'Guardei o código' }).click();
   await page.getByRole('button', { name: 'Novo paciente', exact: true }).click();
   await page.getByRole('dialog', { name: 'Novo paciente' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Novo paciente' }).waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Novo paciente', exact: true }).click();
   await page.getByLabel('Nome do paciente').fill('Paciente fictício UI');
   await page.getByRole('button', { name: 'Cadastrar paciente' }).click();
   await page.getByText('Paciente salvo.', { exact: true }).waitFor();
@@ -201,6 +204,7 @@ try {
   await grant.waitFor();
   const code = (await grant.textContent()).trim();
   assert.match(code, /^[a-f0-9]{64}$/);
+  await page.getByRole('button', { name: 'Ocultar código' }).click();
   const portal = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     const patient = await portal.newPage();
@@ -222,6 +226,7 @@ try {
     await patient.getByLabel('Senha do cofre local').fill('senha local ficticia 2026');
     await patient.getByRole('button', { name: 'Desbloquear cofre' }).click();
     await patient.getByRole('button', { name: 'Diário', exact: true }).click();
+    await patient.getByRole('button', { name: 'Novo registro' }).click();
     await patient.getByLabel('Quantidade em ml').fill('250');
     await patient.getByRole('button', { name: 'Registrar', exact: true }).click();
     await patient.getByText(/Registro salvo no cofre/).waitFor();

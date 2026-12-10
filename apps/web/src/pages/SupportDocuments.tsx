@@ -759,7 +759,8 @@ function Documents({
         {error && <p role="alert">{error}</p>}
       </Card>
       {doc && (
-        <>
+        <ClinicalDialog title="Prévia do documento" variant="wide" onClose={() => {setDoc(null);setReview(false);}}>
+          {error && <p role="alert">{error}</p>}
           <article
             id="nw-print-document"
             className="rounded-xl border bg-white p-6 text-black"
@@ -847,7 +848,7 @@ function Documents({
               desta prévia. Proteja os arquivos exportados.
             </p>
           </Card>
-        </>
+        </ClinicalDialog>
       )}
     </div>
   );

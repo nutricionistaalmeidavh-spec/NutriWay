@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
-import { ClinicalDialog } from '@/components/ui/clinical-surfaces';
+import { ClinicalDialog, WeightTrend, ClinicalHelp } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 // Curvas OMS (~900 KB) só carregam ao abrir a avaliação pediátrica.
@@ -132,6 +132,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     [phone, setPhone] = useState(''),
     [contact, setContact] = useState('');
   const [patientDialog, setPatientDialog] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution'>('overview');
+  const [examEdit, setExamEdit] = useState<{ index: number; value: Exam } | null>(null);
+  const [agendaDate, setAgendaDate] = useState('');
   const [appointmentDialog, setAppointmentDialog] = useState(false);
   const [appointment, setAppointment] = useState(''),
     [selected, setSelected] = useState<Consult | null>(null),
@@ -193,6 +197,8 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   useResetOnChange([workspace], () => {
     setPatientDialog(false);
     setAppointmentDialog(false);
+    setProfileOpen(false);
+    setExamEdit(null);
     setSelected(null);
     setPatientId('');
     setEditingPatient(null);
@@ -521,18 +527,24 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               ['Consultas em aberto', consults.filter((c) => c.estado === 'rascunho').length],
               ['Consultas concluídas', consults.filter((c) => c.estado === 'concluida').length],
             ].map(([k, v]) => (
-              <Card key={k}>
+              <Card key={k} tone="metric">
                 <p className="text-sm text-muted-foreground">{k}</p>
                 <p className="text-2xl font-bold">{v}</p>
               </Card>
             ))}
           </div>
+          {profileOpen && patientId && (() => { const patient = patients.find(p => p.id === patientId); if (!patient) return null; return <ClinicalDialog title={patient.nome} variant="drawer" onClose={() => setProfileOpen(false)}>
+            <nav aria-label="Prontuário do paciente" className="nw-steps flex flex-wrap gap-2">{(['overview', 'visits', 'evolution'] as const).map(t => <Button key={t} size="sm" variant={profileTab === t ? 'default' : 'outline'} aria-pressed={profileTab === t} onClick={() => setProfileTab(t)}>{{overview:'Visão geral',visits:'Consultas',evolution:'Evolução'}[t]}</Button>)}</nav>
+            {profileTab === 'overview' && <Card tone="feature"><p>{patient.arquivado ? 'Arquivado' : 'Paciente ativo'}</p><p>Nascimento: {patient.data_nascimento ?? 'Não informado'}</p><p>{patient.email ?? 'Sem e-mail'} · {patient.telefone ?? 'Sem telefone'}</p><p>{consults.filter(c => c.paciente_id === patientId).length} consultas registradas</p><div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link to="/dietas">Planos</Link></Button><Button asChild variant="outline"><Link to="/documentos">Documentos</Link></Button></div></Card>}
+            {profileTab === 'visits' && consults.filter(c => c.paciente_id === patientId).map(c => <Button key={c.id} variant="outline" onClick={() => {setProfileOpen(false); void run(() => openConsult(c.id));}}>{c.data.replace('T',' ')} · {c.estado}</Button>)}
+            {profileTab === 'evolution' && <Evolution rows={evolution} />}
+          </ClinicalDialog>; })()}
           <div className={agendaOnly ? 'grid min-w-0 gap-4' : 'grid min-w-0 gap-4 lg:grid-cols-2'}>
             {!agendaOnly && (
             <Card className="gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>Pacientes</CardTitle>
-                {write && <Button onClick={() => setPatientDialog(true)}>Novo paciente</Button>}
+                {write && <Button onClick={() => { setEditingPatient(null); setPatientName(''); setBirth(''); setSex(''); setPhone(''); setContact(''); setPatientDialog(true); }}>Novo paciente</Button>}
               </div>
               <Field label="Buscar paciente" value={query} onChange={setQuery} />
               <div className="max-h-80 overflow-y-auto">
@@ -546,6 +558,8 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                           void run(async () => {
                             setPatientId(p.id);
                             setSelected(null);
+                            setProfileTab('overview');
+                            setProfileOpen(true);
                             setEvolution(
                               (await api<{ items: AssessmentRow[] }>(base + '/evolution/' + p.id)).items,
                             );
@@ -722,9 +736,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 </form>
                 </ClinicalDialog>
               )}
+              <div className="flex flex-wrap items-end gap-2"><Field label="Filtrar por data" type="date" value={agendaDate} onChange={setAgendaDate} /><Button variant="outline" onClick={() => {setAgendaDate(''); setPatientId('');}}>Limpar filtros</Button></div>
               <div className="max-h-96 overflow-y-auto">
                 {consults
-                  .filter((c) => !patientId || c.paciente_id === patientId)
+                  .filter((c) => (!patientId || c.paciente_id === patientId) && (!agendaDate || c.data.startsWith(agendaDate)))
                   .map((c) => (
                     <div key={c.id} className="flex flex-wrap items-center gap-2 border-b p-2">
                       <button
@@ -956,50 +971,16 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       Exames opcionais, sem interpretação automática.
                     </p>
                     {draft.exams.map((r, i) => (
-                      <div key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
-                        {(['marker', 'value', 'unit', 'reference', 'date'] as const).map((k) => (
-                          <Field
-                            key={k}
-                            label={
-                              {
-                                marker: 'Marcador',
-                                value: 'Resultado',
-                                unit: 'Unidade',
-                                reference: 'Referência do laboratório',
-                                date: 'Data do exame',
-                              }[k]
-                            }
-                            type={k === 'date' ? 'date' : 'text'}
-                            value={r[k]}
-                            onChange={(v) =>
-                              setDraft((d) => ({
-                                ...d,
-                                exams: d.exams.map((row, j) => (i === j ? { ...row, [k]: v } : row)),
-                              }))
-                            }
-                          />
-                        ))}
-                        <Button
-                          variant="outline"
-                          onClick={() =>
-                            setDraft((d) => ({ ...d, exams: d.exams.filter((_, j) => i !== j) }))
-                          }
-                        >
-                          Remover exame
-                        </Button>
+                      <div key={i} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3">
+                        <div><strong>{r.marker || 'Marcador não informado'}</strong><p className="text-sm">{r.value} {r.unit} · {r.date}</p><p className="text-xs text-muted-foreground">{r.reference}</p></div>
+                        <div className="flex gap-2"><Button variant="outline" onClick={() => setExamEdit({ index: i, value: {...r} })}>Editar exame</Button><Button variant="ghost" onClick={() => setDraft(d => ({...d, exams:d.exams.filter((_, j) => i !== j)}))}>Remover exame</Button></div>
                       </div>
                     ))}
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        setDraft((d) => ({
-                          ...d,
-                          exams: [...d.exams, { marker: '', value: '', unit: '', reference: '', date: '' }],
-                        }))
-                      }
-                    >
-                      Adicionar exame
-                    </Button>
+                    <Button variant="outline" onClick={() => setExamEdit({index:-1,value:{marker:'',value:'',unit:'',reference:'',date:''}})}>Adicionar exame</Button>
+                    {examEdit && <ClinicalDialog title={examEdit.index < 0 ? 'Adicionar exame' : 'Editar exame'} onClose={() => setExamEdit(null)}>
+                      {(['marker','value','unit','reference','date'] as const).map(k => <Field key={k} label={{marker:'Marcador',value:'Resultado',unit:'Unidade',reference:'Referência do laboratório',date:'Data do exame'}[k]} type={k === 'date' ? 'date' : 'text'} value={examEdit.value[k]} onChange={v => setExamEdit(old => old ? {...old,value:{...old.value,[k]:v}} : null)} />)}
+                      <Button disabled={!examEdit.value.marker.trim() || !examEdit.value.value.trim()} onClick={() => {setDraft(d => ({...d, exams: examEdit.index < 0 ? [...d.exams,examEdit.value] : d.exams.map((r,i) => i === examEdit.index ? examEdit.value : r)}));setExamEdit(null);}}>Salvar exame no rascunho</Button>
+                    </ClinicalDialog>}
                   </>
                 )}
                 {step === 5 && (
@@ -1069,9 +1050,11 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   );
 }
 function Evolution({ rows }: { rows: AssessmentRow[] }) {
+  const points = rows.flatMap(row => { const input = JSON.parse(row.input_json) as {weight?: number}; return typeof input.weight === 'number' && Number.isFinite(input.weight) ? [{date:row.created_at.slice(0,10),value:input.weight}] : []; }).sort((a,b) => a.date.localeCompare(b.date));
   return rows.length > 0 ? (
     <div className="overflow-x-auto">
       <h2 className="mb-2 font-semibold">Histórico de avaliações</h2>
+      <WeightTrend points={points} />
       <table className="w-full text-left text-sm">
         <thead>
           <tr>
@@ -1104,7 +1087,7 @@ function Evolution({ rows }: { rows: AssessmentRow[] }) {
         </tbody>
       </table>
     </div>
-  ) : null;
+  ) : <p className="text-sm text-muted-foreground">Nenhuma avaliação registrada.</p>;
 }
 function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> }) {
   const [weight, setWeight] = useState(''),
@@ -1161,6 +1144,7 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
   return (
     <div className="flex flex-col gap-3">
       <h2 className="font-semibold">Avaliação adulta e gasto energético</h2>
+      <ClinicalHelp text="Preencha as medidas observadas, selecione o protocolo apropriado e revise as estimativas. Nenhuma dobra ausente deve ser presumida." />
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" checked={eligible} onChange={(e) => setEligible(e.target.checked)} />
         Confirmo adulto elegível para o protocolo, sem gestação ou condição que invalide a estimativa.
@@ -1214,6 +1198,7 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
           />
         ))}
       </div>
+      {keys.length > 0 && <Card tone="inset"><h3 className="font-semibold">Pontos do protocolo selecionado</h3><div className="flex flex-wrap gap-2">{keys.map(k => <span key={k} className="rounded-lg border bg-card px-3 py-2 text-sm">{sites[k]} · {folds[k] ? folds[k] + ' mm' : 'Pendente'}</span>)}</div><p className="text-xs text-muted-foreground">Use o protocolo técnico para localizar e medir cada dobra.</p></Card>}
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}
