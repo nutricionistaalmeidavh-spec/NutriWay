@@ -11,7 +11,8 @@ export function labReport(snapshot:Snapshot,goals:Record<string,number>={}){
 }
 export type OptimizeItem={food:Food;grams:number;pricePerKg:number|null;options:number[];fixed:boolean};
 export type OptimizeInput={items:OptimizeItem[];limits:Partial<Record<NutrientKey,{min:number;max:number}>>;restrictions:string[];budget?:number;maxNodes?:number};
-export function optimize(input:OptimizeInput){
+export type OptimizeResult={status:'feasible'|'limit'|'infeasible';grams:number[]|null;cost:number|null;nodes:number;exhaustive?:boolean;reason:string};
+export function optimize(input:OptimizeInput):OptimizeResult{
  const {items,limits,restrictions,budget}=input;const maxNodes=Math.min(100000,Math.max(1,input.maxNodes??50000));
  if(!items.length||items.length>24||!Number.isSafeInteger(maxNodes)||budget!==undefined&&(!Number.isFinite(budget)||budget<0))throw Error('Limites inválidos');
  const keys=Object.keys(limits) as NutrientKey[];for(const k of keys){const l=limits[k];if(!nutrientKeys.includes(k)||!l||!Number.isFinite(l.min)||!Number.isFinite(l.max)||l.min<0||l.max<l.min)throw Error('Limite nutricional inválido');}
