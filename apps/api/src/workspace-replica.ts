@@ -2,7 +2,10 @@ import {statement as s,type SqlPort,type SqlStatement} from '../../../packages/s
 import {replicaKeys,rowKey,rowContent,type Replica,type ReplicaRow,type ReplicaTable} from '../../../packages/shared/src/workspace-sync.ts';
 import {calculateAssessment,type AssessmentInput} from '../../../packages/shared/src/assessment.ts';
 import {calculateGrowth,type GrowthInput} from '../../../packages/shared/src/growth.ts';
-import {NutritionError} from './nutrition.ts';
+import {NutritionError,parseDraft,parseFood,stableJson,type FoodRow} from './nutrition.ts';
+import {journalPayload} from './planning.ts';
+import {tacoFoods} from '../../../packages/shared/src/taco.ts';
+import {planSummary,type Food} from '../../../packages/shared/src/nutrition.ts';
 const fail=(status:number,message:string):never=>{throw new NutritionError(status,message);};
 const columns:Record<ReplicaTable,string>={
  pacientes:'id nome data_nascimento sexo telefone email arquivado versao criado_em atualizado_em',
@@ -50,6 +53,33 @@ function parseReplica(value:unknown):Replica{
  }
  return data;
 }
+function validateClinicalReplica(data:Replica){
+ const foods=new Map<string,Food>(tacoFoods.map(f=>[f.id,f]));
+ const meta=new Map(data.nutrition_food_meta.map(r=>[r.food_id,r]));
+ for(const row of data.alimentos){
+  const m=meta.get(row.id);if(!m||typeof row.id!=='string'||foods.has(row.id))return fail(400,'Alimento sem metadados ou identidade duplicada');
+  const f=parseFood({...row,...m} as unknown as FoodRow);
+  if(!f.name.trim()||Object.entries(f.nutrients).some(([k,v])=>v!==null&&(typeof v!=='number'||!Number.isFinite(v)||v<0||v>(k==='kcal'?1000:100)))||!Array.isArray(f.measures)||f.allergens!==null&&!Array.isArray(f.allergens))return fail(400,'Composição alimentar inválida');
+  foods.set(f.id,f);
+ }
+ const drafts=new Map(data.plan_drafts.map(r=>[r.plan_id,r]));
+ for(const row of data.planos_alimentares){
+  const d=drafts.get(row.id);if(!d)return fail(400,'Prescrição sem rascunho correspondente');
+  const draft=parseDraft(JSON.parse(String(d.draft_json)));
+  const summary=planSummary(draft,foods);
+  if(row.estado==='publicado'||row.estado==='arquivado'){
+   const snap=JSON.parse(String(row.snapshot_json));
+   if(!snap||snap.schemaVersion!==1||snap.version!==row.versao||typeof snap.createdAt!=='string'||!Number.isFinite(Date.parse(snap.createdAt))||!draft.reviewed||draft.unmapped.length||!draft.meals.some(m=>m.items.length)||summary.restrictions.length||stableJson(snap.draft)!==stableJson(draft))return fail(400,'Prescrição publicada inválida');
+   if((summary.incomplete||summary.unknownAllergens.length)&&snap.review?.acceptedIncomplete!==true||summary.targetWarnings.length&&snap.review?.acceptedTargetConflict!==true)return fail(400,'Prescrição sem revisão obrigatória');
+   for(const [key,val] of Object.entries(summary))if(stableJson(snap[key])!==stableJson(val))return fail(400,'Snapshot não confere com o cálculo local');
+  }
+ }
+ for(const row of data.patient_journal){
+  const day=String(row.day);if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(Date.parse(day))||new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day||day>new Date().toISOString().slice(0,10)||!/^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(String(row.operation_id)))return fail(400,'Registro de diário inválido');
+  const raw=JSON.parse(String(row.payload_json));if(stableJson(journalPayload(String(row.kind),raw))!==stableJson(raw))return fail(400,'Conteúdo do diário inválido');
+ }
+ for(const row of data.weekly_menus){const days=JSON.parse(String(row.days_json));if(!Array.isArray(days)||days.length!==7||days.some(id=>id!==null&&!data.planos_alimentares.some(p=>p.id===id&&p.paciente_id===row.patient_id&&['publicado','arquivado'].includes(String(p.estado)))))return fail(400,'Cardápio aponta para plano incompatível');}
+}
 function insert(w:string,t:ReplicaTable,row:ReplicaRow):SqlStatement{
  const cols=columns[t].split(' ');return s('INSERT INTO '+t+'(workspace_id,'+cols.join(',')+') SELECT ?,'+cols.map(k=>"json_extract(value,'$."+k+"')").join(',')+' FROM json_each(?)',w,JSON.stringify([row]));
 }
@@ -60,6 +90,7 @@ export async function applyReplica(db:SqlPort,w:string,expected:unknown,value:un
  if(typeof expected!=='number'||!Number.isSafeInteger(expected)||expected<0)return fail(400,'Geração inválida');
  const next=parseReplica(value),current=await readReplica(db,w);
  if(current.generation!==expected)return fail(409,'Consultório alterado; compare novamente');
+ try{validateClinicalReplica(next);}catch(e){if(e instanceof NutritionError)throw e;return fail(400,'Conteúdo clínico da réplica inválido');}
  const pre:SqlStatement[]=[],writes:SqlStatement[]=[],final:SqlStatement[]=[];
  for(const t of tables){
   const prior=new Map(current.data[t].map(r=>[rowKey(t,r),r]));const incoming=new Set(next[t].map(r=>rowKey(t,r)));
