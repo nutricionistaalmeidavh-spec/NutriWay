@@ -31,5 +31,9 @@ export default defineConfig({
       },
     },
   ],
+  build: {
+    // A CSP (desktop e self-host) só permite fontes de 'self'; fontes nunca viram data: URI.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf)$/.test(file) ? false : undefined),
+  },
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
 });
