@@ -13,6 +13,9 @@ test('vetores aritméticos com coeficientes das fontes históricas',()=>{
  // FAO/WHO/UNU 1985, tabela por peso e idade, não confundir com 2004.
  for(const [age,sex,expected] of [[25,'M',1750],[40,'M',1691],[65,'M',1432],[25,'F',1525],[40,'F',1438],[65,'F',1331]] as const)near(calculateAssessment({...base,formula:'fao',age,sex}).resting,expected);
  near(calculateAssessment(base).expenditure,2398.125);
+ near(calculateAssessment({...base,protocol:'pollock3',folds:{chest:20,abdomen:20,thigh:20}}).bodyFat!,19.086712);
+ near(calculateAssessment({...base,sex:'F',protocol:'pollock7',folds:{chest:15,midaxillary:15,triceps:15,subscapular:15,abdomen:15,suprailiac:15,thigh:15}}).bodyFat!,22.002504);
+ near(calculateAssessment({...base,age:35,protocol:'durnin',folds:{biceps:15,triceps:15,subscapular:15,suprailiac:15}}).bodyFat!,23.471908);
 });
 test('limites de protocolo e ausência não produzem prescrição automática',()=>{
  assert.throws(()=>calculateAssessment({...base,age:17}));
