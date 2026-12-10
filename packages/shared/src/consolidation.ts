@@ -1,3 +1,4 @@
+import {optimize,type OptimizeInput,type OptimizeItem} from './planning.ts';
 import type {Food} from './nutrition.ts';
 export type Periodization={kind:'training'|'rest'|'competition'|'custom';label:string;targetKcal:number|null;proteinG:number|null;carbG:number|null;fatG:number|null};
 export function parsePeriodization(v:unknown):Periodization|undefined{
@@ -35,4 +36,10 @@ export function technicalSheet(items:SheetIngredient[],yieldGrams:number,serving
  const ingredients=items.map(i=>{const gross=i.grossGrams??i.grams;if(!Number.isFinite(i.grams)||i.grams<=0||!Number.isFinite(gross)||gross<i.grams||gross>100000||i.pricePerKg!=null&&(!Number.isFinite(i.pricePerKg)||i.pricePerKg<0))throw Error('Peso bruto, líquido ou preço inválido');return {...i,grossGrams:gross,correctionFactor:gross/i.grams,cost:i.pricePerKg==null?null:gross*i.pricePerKg/1000};});
  const grossGrams=ingredients.reduce((a,i)=>a+i.grossGrams,0),netGrams=ingredients.reduce((a,i)=>a+i.grams,0),totalCost=ingredients.some(i=>i.cost===null)?null:ingredients.reduce((a,i)=>a+i.cost!,0);
  return {ingredients,grossGrams,netGrams,cookingYield:yieldGrams/netGrams,portionGrams:yieldGrams/servings,totalCost,portionCost:totalCost===null?null:totalCost/servings};
+}
+
+export function substitutionSuggestions(items:OptimizeItem[],alternatives:{food:Food;grams:number;pricePerKg:number|null}[][],limits:OptimizeInput['limits'],restrictions:string[],budget?:number){
+ if(items.length!==alternatives.length)throw Error('Alternativas incompatíveis');const proposals:{index:number;foodId:string;foodName:string;grams:number;cost:number;reason:string}[]=[];
+ for(const [index,options] of alternatives.entries()){if(items[index].fixed)continue;for(const option of options.slice(0,4)){if(option.pricePerKg===null||option.food.id===items[index].food.id)continue;const trial=items.map((item,j)=>j===index?{...item,...option,options:[option.grams],fixed:true}:{...item,options:[item.grams],fixed:true});const result=optimize({items:trial,limits,restrictions,budget,maxNodes:100});if(result.status==='feasible'&&result.cost!==null)proposals.push({index,foodId:option.food.id,foodName:option.food.name,grams:option.grams,cost:result.cost,reason:'Alternativa cadastrada, mantém as demais porções e satisfaz os limites informados; revise preparo, alérgenos e preferências.'});}}
+ return proposals.sort((a,b)=>a.cost-b.cost||a.index-b.index||a.foodId.localeCompare(b.foodId));
 }
