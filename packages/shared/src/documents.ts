@@ -1,6 +1,6 @@
 import type {Snapshot} from './planning.ts';
 export type Section={title:string;lines:string[]};
-export type DocumentData={title:string;professional:string;patient:string;reference:string;sections:Section[]};
+export type DocumentData={title:string;professional:string;patient:string;reference:string;sections:Section[];brandName?:string;logo?:string};
 const fmt=(n:number)=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
 export function planSections(s:Snapshot):Section[]{
  return s.meals.map(m=>({title:m.name+(m.time?' · '+m.time:''),lines:m.items.flatMap(i=>[i.food.name+' — '+fmt(i.grams)+' g',...(i.alternatives??[]).map(a=>'Substituição: '+a.food.name+' — '+fmt(a.grams)+' g')])}));
@@ -22,4 +22,17 @@ export function createDocumentPdf(d:DocumentData):Uint8Array{
  const pid=objects.length+1,sid=pid+1;kids.push(pid);objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+sid+' 0 R >>','<< /Length '+stream.length+' >>\nstream\n'+stream+'endstream');});
  objects[1]='<< /Type /Pages /Count '+kids.length+' /Kids ['+kids.map(n=>n+' 0 R').join(' ')+'] >>';
  let pdf='%PDF-1.4\n',offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});const xref=pdf.length;pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';return new TextEncoder().encode(pdf);
+}
+
+/** PDF page images encoded by the local canvas; preserves displayed glyphs and logo. */
+export function imagePagesPdf(pages:{width:number;height:number;jpeg:Uint8Array}[]):Uint8Array{
+ if(!pages.length||pages.length>120)throw Error('Número de páginas inválido');
+ const objects=['<< /Type /Catalog /Pages 2 0 R >>',''];const kids:number[]=[];
+ for(const p of pages){if(!Number.isSafeInteger(p.width)||!Number.isSafeInteger(p.height)||p.width<1||p.height<1||p.width>3000||p.height>4000||p.jpeg.length>5000000||p.jpeg[0]!==255||p.jpeg[1]!==216)throw Error('Página inválida');
+ const pageId=objects.length+1,streamId=pageId+1,imageId=pageId+2; kids.push(pageId);
+ const content='q 595 0 0 842 0 0 cm /Im0 Do Q\n';const hex=Array.from(p.jpeg,b=>b.toString(16).padStart(2,'0')).join('')+'>';
+ objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im0 '+imageId+' 0 R >> >> /Contents '+streamId+' 0 R >>','<< /Length '+content.length+' >>\nstream\n'+content+'endstream','<< /Type /XObject /Subtype /Image /Width '+p.width+' /Height '+p.height+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length '+hex.length+' >>\nstream\n'+hex+'\nendstream');
+ }
+ objects[1]='<< /Type /Pages /Count '+kids.length+' /Kids ['+kids.map(n=>n+' 0 R').join(' ')+'] >>';
+ let pdf='%PDF-1.4\n';const offsets=[0];objects.forEach((o,i)=>{offsets.push(pdf.length);pdf+=(i+1)+' 0 obj\n'+o+'\nendobj\n';});const x=pdf.length;pdf+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+x+'\n%%EOF\n';return new TextEncoder().encode(pdf);
 }
