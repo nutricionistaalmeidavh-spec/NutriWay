@@ -1,0 +1,59 @@
+{
+  "license": "GPL-3.0-or-later for upstream anthroplus; GPL-3.0-only for upstream anthro. Data-only adaptation; see README.",
+  "sources": [
+    {
+      "standard": "WHO2006",
+      "indicator": "weight",
+      "source": "WorldHealthOrganization/anthro",
+      "path": "data-raw/growthstandards/weianthro.txt",
+      "blob": "e2af85d4a973ca1fe4f731c401a770287c57e1db",
+      "url": "https://github.com/WorldHealthOrganization/anthro/blob/master/data-raw/growthstandards/weianthro.txt",
+      "rows": 3654
+    },
+    {
+      "standard": "WHO2006",
+      "indicator": "height",
+      "source": "WorldHealthOrganization/anthro",
+      "path": "data-raw/growthstandards/lenanthro.txt",
+      "blob": "e592bb0dbf4f1c25c4607a7160a33d84b0fb5308",
+      "url": "https://github.com/WorldHealthOrganization/anthro/blob/master/data-raw/growthstandards/lenanthro.txt",
+      "rows": 3654
+    },
+    {
+      "standard": "WHO2006",
+      "indicator": "bmi",
+      "source": "WorldHealthOrganization/anthro",
+      "path": "data-raw/growthstandards/bmianthro.txt",
+      "blob": "21bbd4c0bf207de615a60cc171a5532c2aef1dce",
+      "url": "https://github.com/WorldHealthOrganization/anthro/blob/master/data-raw/growthstandards/bmianthro.txt",
+      "rows": 3654
+    },
+    {
+      "standard": "WHO2007",
+      "indicator": "bmi",
+      "source": "WorldHealthOrganization/anthroplus",
+      "path": "data-raw/growthstandards/bfawho2007.txt",
+      "blob": "f0dbe1a7efa48a1474447a8fa16193a5d4d3d76c",
+      "url": "https://github.com/WorldHealthOrganization/anthroplus/blob/main/data-raw/growthstandards/bfawho2007.txt",
+      "rows": 340
+    },
+    {
+      "standard": "WHO2007",
+      "indicator": "height",
+      "source": "WorldHealthOrganization/anthroplus",
+      "path": "data-raw/growthstandards/hfawho2007.txt",
+      "blob": "a8b270406a61b91dec427b174539bfab51f160db",
+      "url": "https://github.com/WorldHealthOrganization/anthroplus/blob/main/data-raw/growthstandards/hfawho2007.txt",
+      "rows": 340
+    },
+    {
+      "standard": "WHO2007",
+      "indicator": "weight",
+      "source": "WorldHealthOrganization/anthroplus",
+      "path": "data-raw/growthstandards/wfawho2007.txt",
+      "blob": "f2893b6bd11827340524e9fafe6b972dbe8cb374",
+      "url": "https://github.com/WorldHealthOrganization/anthroplus/blob/main/data-raw/growthstandards/wfawho2007.txt",
+      "rows": 124
+    }
+  ]
+}
