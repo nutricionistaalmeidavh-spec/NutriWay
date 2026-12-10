@@ -7,7 +7,6 @@ declare global {
    backup():Promise<void>;
    restore():Promise<string[][] | null>;
    syncRequest?(action:'connect'|'patients'|'reconcile'|'workspace'|'disconnect'|'autoStatus'|'autoStop',input?:unknown):Promise<unknown>;
-   printDocumentPdf?():Promise<boolean>;
    exportDocument?(format:'pdf'|'json',bytes:Uint8Array):Promise<boolean>;
    clinicalBackup?(mode:'backup'|'restore',password:string):Promise<boolean>;
    clinicRequest?(path:string,method:string,data?:unknown):Promise<{status:number;data:unknown}>;
