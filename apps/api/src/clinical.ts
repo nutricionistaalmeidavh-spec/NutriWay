@@ -3,6 +3,7 @@ import {calculateAssessment,type AssessmentInput} from '../../../packages/shared
 import {hashCredential,verifyCredential,LOCAL_PASSWORD_POLICY,type PasswordPolicy} from '../../../packages/shared/src/password.ts';
 import {calculateGrowth,type GrowthInput} from '../../../packages/shared/src/growth.ts';
 import {replicaLimits} from '../../../packages/shared/src/workspace-sync.ts';
+import {deltaFromManifest,applyReplicaDelta} from '../../../packages/shared/src/replica-delta.ts';
 import {readReplica,applyReplica} from './workspace-replica.ts';
 export type ClinicalOptions={workspaceSync?:boolean;passwordPolicy?:PasswordPolicy;sendReset?:(recipient:string,code:string)=>Promise<void>};
 import {planningApi,portalApi} from './planning.ts';
@@ -79,7 +80,13 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
   if(!options.workspaceSync)return err(404,'Réplica desativada');
   if(member.papel!=='owner')return err(403,'Réplica reservada ao proprietário');
   if(method==='GET')return json(await readReplica(db,w));
-  if(method==='PUT')return json(await applyReplica(db,w,b.generation,b.data,(condition,args)=>guarded(w,user,hash,'replica','workspace',w,condition+" AND EXISTS(SELECT 1 FROM membros WHERE workspace_id=? AND nutricionista_id=? AND papel='owner' AND ativo=1)",[...args,w,user])));
+  if(method==='POST'&&b.manifest!==undefined){const snapshot=await readReplica(db,w);try{return json({generation:snapshot.generation,delta:await deltaFromManifest(snapshot.data,b.manifest),usage:snapshot.usage});}catch(e){return err(400,e instanceof Error?e.message:'Manifesto inválido');}}
+  if(method==='PUT'){
+   let value=b.data;const partial=b.patch!==undefined;
+   if(partial){if(b.data!==undefined)return err(400,'Selecione dados ou diferenças');const snapshot=await readReplica(db,w);if(snapshot.generation!==b.generation)return err(409,'Consultório alterado; compare novamente');try{value=applyReplicaDelta(snapshot.data,{changed:b.patch as import('../../../packages/shared/src/workspace-sync.ts').Replica,absent:{}});}catch(e){return err(400,e instanceof Error?e.message:'Diferenças inválidas');}}
+   const result=await applyReplica(db,w,b.generation,value,(condition,args)=>guarded(w,user,hash,'replica','workspace',w,condition+" AND EXISTS(SELECT 1 FROM membros WHERE workspace_id=? AND nutricionista_id=? AND papel='owner' AND ativo=1)",[...args,w,user]));
+   return json(partial?{generation:result.generation,usage:result.usage}:result);
+  }
   return err(405,'Operação inválida');
  }
  if(['foods','recipes','diet-plans'].includes(entity))return await nutritionApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
