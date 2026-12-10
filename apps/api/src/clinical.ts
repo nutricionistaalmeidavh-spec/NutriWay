@@ -2,7 +2,8 @@ import {statement as s,type SqlPort,type Role} from '../../../packages/shared/sr
 import {calculateAssessment,type AssessmentInput} from '../../../packages/shared/src/assessment.ts';
 import {hashCredential,verifyCredential,LOCAL_PASSWORD_POLICY,type PasswordPolicy} from '../../../packages/shared/src/password.ts';
 import {calculateGrowth,type GrowthInput} from '../../../packages/shared/src/growth.ts';
-export type ClinicalOptions={passwordPolicy?:PasswordPolicy;sendReset?:(recipient:string,code:string)=>Promise<void>};
+import {readReplica,applyReplica} from './workspace-replica.ts';
+export type ClinicalOptions={workspaceSync?:boolean;passwordPolicy?:PasswordPolicy;sendReset?:(recipient:string,code:string)=>Promise<void>};
 import {planningApi,portalApi} from './planning.ts';
 import {nutritionApi,NutritionError} from './nutrition.ts';
 type Obj=Record<string,unknown>;
@@ -20,7 +21,7 @@ const date=(v:unknown)=>{const d=text(v,32,true);if(!/^\d{4}-\d{2}-\d{2}(T\d{2}:
 const email=(v:unknown)=>{const e=text(v,254,true).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))return err(400,'E-mail inválido');return e;};
 const password=(v:unknown)=>{if(typeof v!=='string'||v.length<12||v.length>128)return err(400,'Senha de 12 a 128 caracteres');return v;};
 const version=(v:unknown)=>{if(typeof v!=='number'||!Number.isInteger(v)||v<1)return err(400,'Versão inválida');return String(v);};
-async function body(req:Request){if(!req.headers.get('content-type')?.startsWith('application/json'))return err(415,'Use JSON');const reader=req.body?.getReader();if(!reader)return err(400,'Corpo ausente');let size=0;const decoder=new TextDecoder();let raw='';try{while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.byteLength;if(size>64000){await reader.cancel();return err(413,'Corpo muito grande');}raw+=decoder.decode(chunk.value,{stream:true});}raw+=decoder.decode();return object(JSON.parse(raw));}catch(e){if(e instanceof HttpError)throw e;return err(400,'JSON inválido');}}
+async function body(req:Request,limit=64000){if(!req.headers.get('content-type')?.startsWith('application/json'))return err(415,'Use JSON');const reader=req.body?.getReader();if(!reader)return err(400,'Corpo ausente');let size=0;const decoder=new TextDecoder();let raw='';try{while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.byteLength;if(size>limit){await reader.cancel();return err(413,'Corpo muito grande');}raw+=decoder.decode(chunk.value,{stream:true});}raw+=decoder.decode();return object(JSON.parse(raw));}catch(e){if(e instanceof HttpError)throw e;return err(400,'JSON inválido');}}
 const now=()=>new Date().toISOString();
 async function throttle(db:SqlPort,key:string){const k=await digest(key),w=String(Math.floor(Date.now()/900000));await db.batch([s("INSERT INTO auth_limits(key,window,attempts) VALUES (?,?,1) ON CONFLICT(key) DO UPDATE SET attempts=CASE WHEN window=excluded.window THEN attempts+1 ELSE 1 END,window=excluded.window",k,w)]);const row=await db.first<{attempts:number}>(s("SELECT attempts FROM auth_limits WHERE key=?",k));if(!row||row.attempts>8)err(429,'Muitas tentativas. Tente novamente em 15 minutos.');}
 async function session(db:SqlPort,user:string){const token=random();await db.batch([s("INSERT INTO sessoes(token_hash,nutricionista_id,expira_em) VALUES (?,?,?)",await digest(token),user,new Date(Date.now()+28800000).toISOString())]);return cookie(token);}
@@ -38,7 +39,7 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
  const url=new URL(req.url),p=url.pathname.slice(4).split('/').filter(Boolean),method=req.method;
  if(!['GET','POST','PUT'].includes(method))return json({error:'Método inválido'},405);
  if(method!=='GET'&&req.headers.get('origin')!==url.origin)return err(403,'Origem inválida');
- const b=method==='GET'?{}:await body(req);
+ const b=method==='GET'?{}:await body(req,options.workspaceSync&&p[0]==='w'&&p[2]==='replica'?8_000_000:64000);
  const action=p[0];
  if(action==='register'&&method==='POST'&&p.length===1){
   const e=email(b.email),pw=password(b.password),name=text(b.name,160,true);await throttle(db,'register:'+e);await throttle(db,'register-ip:'+(req.headers.get('cf-connecting-ip')??'local'));
@@ -73,6 +74,13 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
  if(action==='accept-invite'&&method==='POST'){const tokenHash=await digest(text(b.code,64,true));const inv=await db.first<{workspace_id:string;role:Role}>(s("SELECT workspace_id,role FROM workspace_invites WHERE token_hash=? AND used_by IS NULL AND expires_at>?",tokenHash,now()));if(!inv)return err(400,'Convite inválido ou expirado');await db.batch([s("UPDATE workspace_invites SET used_by=? WHERE token_hash=? AND used_by IS NULL AND expires_at>?",user,tokenHash,now()),s("INSERT INTO membros(workspace_id,nutricionista_id,papel) SELECT workspace_id,used_by,role FROM workspace_invites WHERE token_hash=? AND used_by=? ON CONFLICT(workspace_id,nutricionista_id) DO NOTHING",tokenHash,user)]);if(!await db.first(s("SELECT token_hash FROM workspace_invites WHERE token_hash=? AND used_by=?",tokenHash,user)))return err(409,'Convite já utilizado');return json({workspaceId:inv.workspace_id});}
  if(action!=='w'||p.length<3)return err(404,'Rota inexistente');
  const [,w,entity,rid,sub]=p;const member=await db.first<{papel:Role}>(s("SELECT papel FROM membros WHERE workspace_id=? AND nutricionista_id=? AND ativo=1",w,user));if(!member)return err(403,'Acesso negado');if(method!=='GET'&&member.papel==='viewer')return err(403,'Somente leitura');
+ if(entity==='replica'){
+  if(!options.workspaceSync)return err(404,'Réplica desativada');
+  if(member.papel!=='owner')return err(403,'Réplica reservada ao proprietário');
+  if(method==='GET')return json(await readReplica(db,w));
+  if(method==='PUT')return json(await applyReplica(db,w,b.generation,b.data,(condition,args)=>guarded(w,user,hash,'replica','workspace',w,condition+" AND EXISTS(SELECT 1 FROM membros WHERE workspace_id=? AND nutricionista_id=? AND papel='owner' AND ativo=1)",[...args,w,user])));
+  return err(405,'Operação inválida');
+ }
  if(['foods','recipes','diet-plans'].includes(entity))return await nutritionApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
  if(['lab','weekly','patient-access','patient-journal'].includes(entity))return await planningApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
 
