@@ -1,4 +1,5 @@
 import {syncDecision,type Versioned,type Cursor} from '../../../packages/shared/src/sync.ts';
+import {mergeReplica,replicaContent,type Replica} from '../../../packages/shared/src/workspace-sync.ts';
 import type {SqlPort} from '../../../packages/shared/src/contracts.ts';
 type Reply={status:number;data:unknown};
 type Local=(path:unknown,method:unknown,data?:unknown)=>Promise<Reply>;
@@ -16,12 +17,34 @@ export class RemoteSync{
   if(!this.origin)throw Error('Conecte o servidor');
   const r=await fetch(this.origin+'/api'+path,{method,redirect:'error',signal:AbortSignal.timeout(15000),headers:{origin:this.origin,cookie:this.cookie,'content-type':'application/json'},...(method==='GET'?{}:{body:JSON.stringify(data)})});
   const c=r.headers.get('set-cookie')?.split(';')[0];if(c?.startsWith('nw_session='))this.cookie=c;if(r.status===401)this.cookie='';
-  const t=await r.text();if(t.length>2000000)throw Error('Resposta acima do limite');return {status:r.status,data:JSON.parse(t)};
+  const t=await r.text();if(t.length>8000000)throw Error('Resposta acima do limite');return {status:r.status,data:JSON.parse(t)};
  }
  async connect(url:unknown,email:unknown,password:unknown){
   if(typeof url!=='string'||typeof email!=='string'||typeof password!=='string'||url.length>250||email.length>250||password.length>512)throw Error('Conexão inválida');
   const u=new URL(url);if(u.username||u.password||u.pathname!=='/'||u.search||u.hash||!(u.protocol==='https:'||u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)))throw Error('Informe origem HTTPS, ou localhost para teste');
   this.origin=u.origin;this.cookie='';try{success(await this.request('/login','POST',{email,password}));if(!this.cookie)throw Error('Sessão remota não recebida');return success(await this.request('/workspaces'));}catch(e){await this.disconnect();throw e;}
+ }
+ async reconcileWorkspace(input:unknown){
+  if(this.locked)throw Error('Sincronização em andamento');this.locked=true;
+  try{
+   if(!this.cookie)throw Error('Entre no servidor');const x=obj(input),w=id(x.localWorkspace),r=id(x.remoteWorkspace),lp='/w/'+w+'/replica',rp='/w/'+r+'/replica';
+   const parse=(v:unknown)=>{const z=obj(v);if(typeof z.generation!=='number'||!Number.isSafeInteger(z.generation)||z.generation<0||!z.data||typeof z.data!=='object')throw Error('Réplica inválida');return {generation:z.generation,data:z.data as Replica};};
+   const l=parse(success(await this.local(lp,'GET'))),rr=parse(success(await this.request(rp)));
+   const baseRow=await this.db.first<{value_json:string}>(s('SELECT value_json FROM desktop_replica_baseline WHERE workspace_id=? AND remote_origin=? AND remote_workspace=?',w,this.origin,r));
+   const base=baseRow?JSON.parse(baseRow.value_json) as Replica:null;
+   if(x.choice!==undefined&&x.choice!=='local'&&x.choice!=='remote')throw Error('Escolha inválida');
+   if(x.choice!==undefined&&(x.localGeneration!==l.generation||x.remoteGeneration!==rr.generation))throw Error('Registros alterados; compare novamente');
+   const merged=mergeReplica(l.data,rr.data,base,x.choice as 'local'|'remote'|undefined);
+   if(merged.conflicts.length&&!x.choice)return {status:'conflict',localGeneration:l.generation,remoteGeneration:rr.generation,conflicts:merged.conflicts};
+   // Remote first; a failure applying locally leaves the original baseline intact.
+   // The next attempt re-reads both copies and converges or requests review.
+   let remote=rr,local=l;
+   if(replicaContent(rr.data)!==replicaContent(merged.merged))remote=parse(success(await this.request(rp,'PUT',{generation:rr.generation,data:merged.merged})));
+   if(replicaContent(l.data)!==replicaContent(merged.merged))local=parse(success(await this.local(lp,'PUT',{generation:l.generation,data:merged.merged})));
+   if(replicaContent(local.data)!==replicaContent(remote.data))throw Error('Cópias divergentes após aplicação; sincronize novamente');
+   await this.db.batch([s('INSERT INTO desktop_replica_baseline(workspace_id,remote_origin,remote_workspace,value_json) VALUES (?,?,?,?) ON CONFLICT(workspace_id,remote_origin,remote_workspace) DO UPDATE SET value_json=excluded.value_json',w,this.origin,r,JSON.stringify(local.data))]);
+   return {status:'aligned',localGeneration:local.generation,remoteGeneration:remote.generation};
+  }finally{this.locked=false;}
  }
  async patients(workspace:unknown){if(!this.cookie)throw Error('Entre no servidor');return success(await this.request('/w/'+id(workspace)+'/patients'));}
  async reconcile(input:unknown){
