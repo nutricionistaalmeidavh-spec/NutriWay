@@ -50,7 +50,14 @@ export function ClinicalDialog({
             </p>
           )}
         </div>
-        <Button type="button" size="icon" variant="ghost" aria-label="Fechar" disabled={busy} onClick={onClose}>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label="Fechar"
+          disabled={busy}
+          onClick={onClose}
+        >
           <X size={20} aria-hidden="true" />
         </Button>
       </header>
@@ -91,7 +98,12 @@ export function Coverage({ value, target }: { value: number | null; target: numb
   const percent = (value / target) * 100;
   return (
     <div className="flex flex-col gap-1">
-      <progress className="nw-coverage" max={100} value={Math.min(100, Math.max(0, percent))} aria-label="Cobertura da meta" />
+      <progress
+        className="nw-coverage"
+        max={100}
+        value={Math.min(100, Math.max(0, percent))}
+        aria-label="Cobertura da meta"
+      />
       <span className="text-xs text-muted-foreground">
         {percent.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% da meta
       </span>
@@ -100,33 +112,87 @@ export function Coverage({ value, target }: { value: number | null; target: numb
 }
 
 export function WeightTrend({ points }: { points: { date: string; value: number }[] }) {
-  if (points.length < 2) return <p className="text-sm text-muted-foreground">Registre duas avaliações com peso para visualizar a evolução.</p>;
-  const min = Math.min(...points.map(p => p.value));
-  const max = Math.max(...points.map(p => p.value));
+  if (points.length < 2)
+    return (
+      <p className="text-sm text-muted-foreground">
+        Registre duas avaliações com peso para visualizar a evolução.
+      </p>
+    );
+  const min = Math.min(...points.map((p) => p.value));
+  const max = Math.max(...points.map((p) => p.value));
   const range = Math.max(max - min, 1);
-  const x = (i: number) => 25 + i * 310 / (points.length - 1);
-  const y = (v: number) => 120 - (v - min) * 90 / range;
+  const x = (i: number) => 25 + (i * 310) / (points.length - 1);
+  const y = (v: number) => 120 - ((v - min) * 90) / range;
   return (
     <figure className="rounded-xl border bg-card p-3">
       <figcaption className="mb-2 text-sm font-semibold">Evolução do peso registrado (kg)</figcaption>
       <svg viewBox="0 0 360 150" role="img" aria-label="Gráfico de evolução do peso; valores nos registros">
-        {[30,75,120].map(n => <line key={n} x1="25" y1={n} x2="335" y2={n} stroke="currentColor" opacity=".12" />)}
-        <polyline points={points.map((p,i) => x(i)+','+y(p.value)).join(' ')} fill="none" stroke="#2f7d4f" strokeWidth="3" strokeLinejoin="round" />
-        {points.map((p,i) => <circle key={i} cx={x(i)} cy={y(p.value)} r="4" fill="#2f7d4f"><title>{p.date}: {p.value} kg</title></circle>)}
+        {[30, 75, 120].map((n) => (
+          <line key={n} x1="25" y1={n} x2="335" y2={n} stroke="currentColor" opacity=".12" />
+        ))}
+        <polyline
+          points={points.map((p, i) => x(i) + ',' + y(p.value)).join(' ')}
+          fill="none"
+          stroke="#2f7d4f"
+          strokeWidth="3"
+          strokeLinejoin="round"
+        />
+        {points.map((p, i) => (
+          <circle key={i} cx={x(i)} cy={y(p.value)} r="4" fill="#2f7d4f">
+            <title>
+              {p.date}: {p.value} kg
+            </title>
+          </circle>
+        ))}
       </svg>
-      <p className="text-xs text-muted-foreground">{points[0].date} · {points[points.length-1].date} · sem classificação automática</p>
+      <p className="text-xs text-muted-foreground">
+        {points[0].date} · {points[points.length - 1].date} · sem classificação automática
+      </p>
     </figure>
   );
 }
 export function ClinicalHelp({ text }: { text: string }) {
-  return <details className="nw-help text-sm"><summary>Como usar esta área?</summary><p className="mt-2 text-muted-foreground">{text}</p></details>;
+  return (
+    <details className="nw-help text-sm">
+      <summary>Como usar esta área?</summary>
+      <p className="mt-2 text-muted-foreground">{text}</p>
+    </details>
+  );
 }
 
-export function MoveButtons({ index, length, name, onMove }: {
-  index: number; length: number; name: string; onMove: (from: number, to: number) => void;
+export function MoveButtons({
+  index,
+  length,
+  name,
+  onMove,
+}: {
+  index: number;
+  length: number;
+  name: string;
+  onMove: (from: number, to: number) => void;
 }) {
-  return <div className="flex gap-1">
-    <Button type="button" variant="outline" size="sm" disabled={index === 0} aria-label={'Mover ' + name + ' para cima'} onClick={() => onMove(index,index-1)}>↑</Button>
-    <Button type="button" variant="outline" size="sm" disabled={index === length-1} aria-label={'Mover ' + name + ' para baixo'} onClick={() => onMove(index,index+1)}>↓</Button>
-  </div>;
+  return (
+    <div className="flex gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={index === 0}
+        aria-label={'Mover ' + name + ' para cima'}
+        onClick={() => onMove(index, index - 1)}
+      >
+        ↑
+      </Button>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={index === length - 1}
+        aria-label={'Mover ' + name + ' para baixo'}
+        onClick={() => onMove(index, index + 1)}
+      >
+        ↓
+      </Button>
+    </div>
+  );
 }

@@ -47,7 +47,10 @@ try {
   await page.getByRole('img', { name: 'Logotipo do consultório' }).waitFor();
   await page.getByRole('button', { name: 'Salvar identidade visual' }).click();
   await page.getByText('Identidade visual salva.', { exact: true }).waitFor();
-  await page.getByRole('dialog', { name: 'Identidade visual' }).getByRole('button', { name: 'Fechar' }).click();
+  await page
+    .getByRole('dialog', { name: 'Identidade visual' })
+    .getByRole('button', { name: 'Fechar' })
+    .click();
   await page.getByLabel('Tipo de documento').selectOption('notes');
   await page.getByLabel('Identificação profissional e CRN').fill('Nutricionista fictício CRN 000');
   const special = 'Maçã, pão, ação, 20 µg, 37 °C, α e β — revisão nutricional.';

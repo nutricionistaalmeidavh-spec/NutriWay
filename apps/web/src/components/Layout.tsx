@@ -73,29 +73,36 @@ export function Layout() {
           <div key={to} className="contents">
             {[0, 3, 6, 8].includes(index) && !collapsed && (
               <p className="mt-3 hidden px-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground md:block">
-                {({ 0: 'Atendimento', 3: 'Nutrição', 6: 'Clínica', 8: 'Administração' } as Record<number, string>)[index]}
+                {
+                  (
+                    { 0: 'Atendimento', 3: 'Nutrição', 6: 'Clínica', 8: 'Administração' } as Record<
+                      number,
+                      string
+                    >
+                  )[index]
+                }
               </p>
             )}
-          <NavLink
-            key={to}
-            to={to}
-            end
-            aria-label={label}
-            title={label}
-            className={({ isActive }) =>
-              cn(
-                'group flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-[15px] text-[#3F5146] transition-colors hover:bg-accent md:px-3.5 md:py-3',
-                isActive && 'bg-primary font-semibold text-primary-foreground hover:bg-primary',
-              )
-            }
-          >
-            {() => (
-              <>
-                <Icon className="size-5" aria-hidden="true" />
-                <span className={cn('inline', collapsed && 'md:hidden')}>{label}</span>
-              </>
-            )}
-          </NavLink>
+            <NavLink
+              key={to}
+              to={to}
+              end
+              aria-label={label}
+              title={label}
+              className={({ isActive }) =>
+                cn(
+                  'group flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-[15px] text-[#3F5146] transition-colors hover:bg-accent md:px-3.5 md:py-3',
+                  isActive && 'bg-primary font-semibold text-primary-foreground hover:bg-primary',
+                )
+              }
+            >
+              {() => (
+                <>
+                  <Icon className="size-5" aria-hidden="true" />
+                  <span className={cn('inline', collapsed && 'md:hidden')}>{label}</span>
+                </>
+              )}
+            </NavLink>
           </div>
         ))}
       </nav>

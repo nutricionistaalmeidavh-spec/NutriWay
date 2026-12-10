@@ -452,7 +452,12 @@ export function PatientPortal() {
             <>
               <nav aria-label="Áreas do paciente" className="nw-patient-nav flex flex-wrap gap-2">
                 {(['plan', 'week', 'journal'] as const).map((t) => (
-                  <Button key={t} variant={tab === t ? 'default' : 'outline'} aria-pressed={tab === t} onClick={() => setTab(t)}>
+                  <Button
+                    key={t}
+                    variant={tab === t ? 'default' : 'outline'}
+                    aria-pressed={tab === t}
+                    onClick={() => setTab(t)}
+                  >
                     {{ plan: 'Plano', week: 'Semana e compras', journal: 'Diário' }[t]}
                   </Button>
                 ))}
@@ -485,99 +490,114 @@ export function PatientPortal() {
               {tab === 'journal' && (
                 <>
                   <Button onClick={() => setRecordOpen(true)}>Novo registro</Button>
-                  {recordOpen && <ClinicalDialog title="Novo registro" busy={busy} onClose={() => setRecordOpen(false)}>
-                  {msg && <p role="status">{msg}</p>}
-                  <Card className="gap-3">
-                    <Field name="Data">
-                      <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-                    </Field>
-                    <Field name="Tipo">
-                      <select
-                        aria-label="Tipo"
-                        className={css}
-                        value={kind}
-                        onChange={(e) => {
-                          setKind(e.target.value);
-                          setValue('');
-                          setImage('');
-                        }}
-                      >
-                        {Object.entries({
-                          water: 'Água (ml)',
-                          weight: 'Peso autorrelatado (kg)',
-                          symptom: 'Sintomas',
-                          meal: 'Diário alimentar',
-                          adherence: 'Adesão — dia completo',
-                          photo: 'Foto alimentar',
-                        }).map(([k, v]) => (
-                          <option key={k} value={k}>
-                            {v}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    {kind === 'adherence' ? (
-                      <>
-                        <Field name="Refeições planejadas">
-                          <Input type="number" value={planned} onChange={(e) => setPlanned(e.target.value)} />
+                  {recordOpen && (
+                    <ClinicalDialog title="Novo registro" busy={busy} onClose={() => setRecordOpen(false)}>
+                      {msg && <p role="status">{msg}</p>}
+                      <Card className="gap-3">
+                        <Field name="Data">
+                          <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
                         </Field>
-                        <Field name="Refeições realizadas conforme plano">
-                          <Input
-                            type="number"
-                            value={completed}
-                            onChange={(e) => setCompleted(e.target.value)}
-                          />
+                        <Field name="Tipo">
+                          <select
+                            aria-label="Tipo"
+                            className={css}
+                            value={kind}
+                            onChange={(e) => {
+                              setKind(e.target.value);
+                              setValue('');
+                              setImage('');
+                            }}
+                          >
+                            {Object.entries({
+                              water: 'Água (ml)',
+                              weight: 'Peso autorrelatado (kg)',
+                              symptom: 'Sintomas',
+                              meal: 'Diário alimentar',
+                              adherence: 'Adesão — dia completo',
+                              photo: 'Foto alimentar',
+                            }).map(([k, v]) => (
+                              <option key={k} value={k}>
+                                {v}
+                              </option>
+                            ))}
+                          </select>
                         </Field>
-                        <label className="flex gap-2">
-                          <input
-                            type="checkbox"
-                            checked={complete}
-                            onChange={(e) => setComplete(e.target.checked)}
-                          />
-                          Confirmei o dia completo
-                        </label>
-                      </>
-                    ) : (
-                      <>
-                        {kind === 'photo' && (
-                          <Field name="Foto">
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) void run(async () => setImage(await photo(f)));
-                              }}
-                            />
-                          </Field>
+                        {kind === 'adherence' ? (
+                          <>
+                            <Field name="Refeições planejadas">
+                              <Input
+                                type="number"
+                                value={planned}
+                                onChange={(e) => setPlanned(e.target.value)}
+                              />
+                            </Field>
+                            <Field name="Refeições realizadas conforme plano">
+                              <Input
+                                type="number"
+                                value={completed}
+                                onChange={(e) => setCompleted(e.target.value)}
+                              />
+                            </Field>
+                            <label className="flex gap-2">
+                              <input
+                                type="checkbox"
+                                checked={complete}
+                                onChange={(e) => setComplete(e.target.checked)}
+                              />
+                              Confirmei o dia completo
+                            </label>
+                          </>
+                        ) : (
+                          <>
+                            {kind === 'photo' && (
+                              <Field name="Foto">
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    if (f) void run(async () => setImage(await photo(f)));
+                                  }}
+                                />
+                              </Field>
+                            )}
+                            {image && <img className="max-h-48 rounded" src={image} alt="Prévia da foto" />}
+                            <Field
+                              name={
+                                kind === 'water'
+                                  ? 'Quantidade em ml'
+                                  : kind === 'weight'
+                                    ? 'Peso em kg'
+                                    : kind === 'photo'
+                                      ? 'Legenda'
+                                      : 'Descrição'
+                              }
+                            >
+                              <Input
+                                type={kind === 'water' || kind === 'weight' ? 'number' : 'text'}
+                                value={value}
+                                onChange={(e) => setValue(e.target.value)}
+                              />
+                            </Field>
+                          </>
                         )}
-                        {image && <img className="max-h-48 rounded" src={image} alt="Prévia da foto" />}
-                        <Field
-                          name={
-                            kind === 'water'
-                              ? 'Quantidade em ml'
-                              : kind === 'weight'
-                                ? 'Peso em kg'
-                                : kind === 'photo'
-                                  ? 'Legenda'
-                                  : 'Descrição'
-                          }
-                        >
-                          <Input
-                            type={kind === 'water' || kind === 'weight' ? 'number' : 'text'}
-                            value={value}
-                            onChange={(e) => setValue(e.target.value)}
-                          />
-                        </Field>
-                      </>
-                    )}
-                    <Button disabled={busy} onClick={() => void run(add)}>
-                      Registrar
-                    </Button>
-                  </Card></ClinicalDialog>}
+                        <Button disabled={busy} onClick={() => void run(add)}>
+                          Registrar
+                        </Button>
+                      </Card>
+                    </ClinicalDialog>
+                  )}
                   <Card>
                     <CardTitle>Registros e evolução</CardTitle>
-                    <WeightTrend points={[...home.items,...pending].flatMap(r => r.kind === 'weight' && typeof r.payload.kg === 'number' ? [{date:r.day,value:r.payload.kg}] : []).sort((a,b) => a.date.localeCompare(b.date))} />
+                    <WeightTrend
+                      points={[...home.items, ...pending]
+                        .flatMap((r) =>
+                          r.kind === 'weight' && typeof r.payload.kg === 'number'
+                            ? [{ date: r.day, value: r.payload.kg }]
+                            : [],
+                        )
+                        .sort((a, b) => a.date.localeCompare(b.date))}
+                    />
                     <p>
                       Adesão:{' '}
                       {home.adherence.percent === null

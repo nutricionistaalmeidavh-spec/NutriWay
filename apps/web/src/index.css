@@ -317,25 +317,63 @@ input:not([type='checkbox']):not([type='radio']) {
   }
 }
 
-.nw-help, .nw-details { padding: .75rem; background: var(--muted); border-radius: 12px; }
-.nw-help summary, .nw-details summary { cursor: pointer; font-weight: 600; }
-.nw-details > div { margin-top: .5rem; }
-.nw-drawer[open] { animation-name: nw-slide-in; }
-@keyframes nw-slide-in { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.nw-help,
+.nw-details {
+  padding: 0.75rem;
+  background: var(--muted);
+  border-radius: 12px;
+}
+.nw-help summary,
+.nw-details summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.nw-details > div {
+  margin-top: 0.5rem;
+}
+.nw-drawer[open] {
+  animation-name: nw-slide-in;
+}
+@keyframes nw-slide-in {
+  from {
+    transform: translateX(20px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
 @media (max-width: 767px) {
-  .nw-patient-nav { position: fixed; left: .5rem; right: .5rem; bottom: .5rem; justify-content: space-between; }
-  .nw-patient-nav button { flex: 1; }
+  .nw-patient-nav {
+    position: fixed;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0.5rem;
+    justify-content: space-between;
+  }
+  .nw-patient-nav button {
+    flex: 1;
+  }
 }
 @media print {
-  dialog.nw-dialog:has(#nw-print-document) { position: static !important; width: 100% !important; max-height: none !important; border: 0 !important; box-shadow: none !important; }
-  dialog.nw-dialog::backdrop { background: transparent !important; }
+  dialog.nw-dialog:has(#nw-print-document) {
+    position: static !important;
+    width: 100% !important;
+    max-height: none !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  dialog.nw-dialog::backdrop {
+    background: transparent !important;
+  }
 }
 
 .nw-gallery-item {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: .5rem;
+  gap: 0.5rem;
   padding: 1rem;
   min-height: 115px;
   border: 1px solid var(--border);
@@ -343,6 +381,11 @@ input:not([type='checkbox']):not([type='radio']) {
   background: var(--card);
   box-shadow: var(--nw-shadow-1);
   text-align: left;
-  transition: border-color 180ms, box-shadow 180ms;
+  transition:
+    border-color 180ms,
+    box-shadow 180ms;
 }
-.nw-gallery-item:hover { border-color: var(--primary); box-shadow: var(--nw-shadow-2); }
+.nw-gallery-item:hover {
+  border-color: var(--primary);
+  box-shadow: var(--nw-shadow-2);
+}
