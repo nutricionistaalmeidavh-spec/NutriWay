@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -186,7 +187,7 @@ export function Clinica() {
       live = false;
     };
   }, []);
-  useEffect(() => {
+  useResetOnChange([workspace], () => {
     setSelected(null);
     setPatientId('');
     setEditingPatient(null);
@@ -199,6 +200,8 @@ export function Clinica() {
     setEvolution([]);
     setPatients([]);
     setConsults([]);
+  });
+  useEffect(() => {
     if (workspace) {
       let live = true;
       Promise.all([
@@ -218,7 +221,7 @@ export function Clinica() {
         live = false;
       };
     }
-  }, [workspace]);
+  }, [workspace, base]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);

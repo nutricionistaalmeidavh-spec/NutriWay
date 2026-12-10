@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.foundation.json",
     "self-host": "node tools/self-host.mjs",
     "package:desktop": "npm run build && node tools/package-desktop.mjs",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

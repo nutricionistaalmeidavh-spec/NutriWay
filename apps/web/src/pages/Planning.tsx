@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { useResetOnChange } from '@/lib/hooks';
 import {
   calendarDates,
   calendarSuggestion,
@@ -289,9 +290,11 @@ function PlanSelect({
 function useDetail(base: string, id: string) {
   const [detail, setDetail] = useState<Detail | null>(null),
     [error, setError] = useState('');
-  useEffect(() => {
+  useResetOnChange([base, id], () => {
     setDetail(null);
     setError('');
+  });
+  useEffect(() => {
     if (!id) return;
     let live = true;
     api<Detail>(base + '/diet-plans/' + id)
@@ -509,9 +512,7 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
     [result, setResult] = useState<ReturnType<typeof optimize> | null>(null),
     [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false);
-  useEffect(() => {
-    setSuggestions(null);
-  }, [items, altPrices, ranges, budget]);
+  useResetOnChange([items, altPrices, ranges, budget], () => setSuggestions(null));
   const total = items.every((i) => i.pricePerKg !== null)
     ? items.reduce((s, i) => s + (i.pricePerKg! * i.grams) / 1000, 0)
     : null;
@@ -789,10 +790,10 @@ function Weekly({
       setMessage(e instanceof Error ? e.message : 'Falha');
     }
   }
-  useEffect(() => {
+  useResetOnChange([start], () => {
     setData(null);
     setDays(Array(7).fill(null));
-  }, [start]);
+  });
   const published = plans.filter((p) => p.estado === 'publicado');
   return (
     <Card className="gap-4">
@@ -900,6 +901,9 @@ function Weekly({
     </Card>
   );
 }
+function fetchAccess(path: string, journalPath: string) {
+  return Promise.all([api<{ items: Access[] }>(path), api<Journal>(journalPath)]);
+}
 function AccessPanel({
   base,
   patient,
@@ -918,12 +922,10 @@ function AccessPanel({
     [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false);
   const path = base + '/patient-access/' + patient;
+  const journalPath = base + '/patient-journal/' + patient;
   async function load() {
     try {
-      const [a, j] = await Promise.all([
-        api<{ items: Access[] }>(path),
-        api<Journal>(base + '/patient-journal/' + patient),
-      ]);
+      const [a, j] = await fetchAccess(path, journalPath);
       setAccess(a.items);
       setJournal(j);
     } catch (e) {
@@ -931,8 +933,20 @@ function AccessPanel({
     }
   }
   useEffect(() => {
-    void load();
-  }, [path]);
+    let live = true;
+    fetchAccess(path, journalPath)
+      .then(([a, j]) => {
+        if (!live) return;
+        setAccess(a.items);
+        setJournal(j);
+      })
+      .catch((e) => {
+        if (live) setMessage(e instanceof Error ? e.message : 'Falha');
+      });
+    return () => {
+      live = false;
+    };
+  }, [path, journalPath]);
   return (
     <Card className="gap-3">
       <CardTitle>Acesso restrito do paciente</CardTitle>
@@ -1075,15 +1089,13 @@ function CalendarPlanner({
   try {
     dates = calendarDates(start, mode);
   } catch {}
-  useEffect(() => {
+  useResetOnChange([mode, start], () => {
     setData(null);
     setIds([]);
     setProposal(null);
     setMsg('');
-  }, [mode, start]);
-  useEffect(() => {
-    setProposal(null);
-  }, [prices, overrides, candidates, variety, repeat, budget]);
+  });
+  useResetOnChange([prices, overrides, candidates, variety, repeat, budget], () => setProposal(null));
   const changeMode = (v: CalendarMode) => {
     setMode(v);
     setStart(

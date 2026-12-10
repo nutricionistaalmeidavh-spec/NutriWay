@@ -2,7 +2,6 @@ import { statement as s, type SqlPort, type SqlStatement } from '../../../packag
 import { parsePeriodization, technicalSheet } from '../../../packages/shared/src/consolidation.ts';
 import { tacoFoods } from '../../../packages/shared/src/taco.ts';
 import {
-  aggregate,
   normalize,
   nutrientKeys,
   planSummary,
