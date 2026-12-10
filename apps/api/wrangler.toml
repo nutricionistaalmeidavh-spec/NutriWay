@@ -4,6 +4,7 @@ compatibility_date = "2026-12-09"
 account_id = "1728af2b7bdbbb4f6fd7debefeef2c01"
 workers_dev = true
 preview_urls = false
+keep_vars = true
 
 [observability]
 enabled = true
@@ -19,3 +20,10 @@ binding = "DB"
 database_name = "nutriway"
 database_id = "91eb0e8b-4965-4558-aa41-d549756cf07b"
 migrations_dir = "migrations"
+
+[vars]
+EMAIL_FROM = "welcome@artisys.dev"
+
+[[send_email]]
+name = "EMAIL"
+allowed_sender_addresses = ["welcome@artisys.dev"]
