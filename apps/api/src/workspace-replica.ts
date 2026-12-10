@@ -1,3 +1,4 @@
+import {deltaFromManifest,applyReplicaDelta} from '../../../packages/shared/src/replica-delta.ts';
 import {statement as s,type SqlPort,type SqlStatement} from '../../../packages/shared/src/contracts.ts';
 import {replicaLimits,replicaKeys,rowKey,rowContent,type Replica,type ReplicaRow,type ReplicaTable} from '../../../packages/shared/src/workspace-sync.ts';
 import {calculateAssessment,type AssessmentInput} from '../../../packages/shared/src/assessment.ts';
