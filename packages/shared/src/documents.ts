@@ -12,7 +12,7 @@ function wrap(s:string,width=82){const out:string[]=[];for(const raw of s.normal
 export function createDocumentPdf(d:DocumentData):Uint8Array{
  if(!d.title.trim()||!d.professional.trim()||!d.patient.trim()||!d.sections.length)throw Error('Identificação e conteúdo obrigatórios');
  const rows:{s:string;bold:boolean}[]=[];const add=(s:string,bold=false)=>wrap(s).forEach(l=>rows.push({s:l,bold}));
- add('Profissional: '+d.professional);add('Paciente: '+d.patient);add('Referência: '+d.reference);add('AMBIENTE DE HOMOLOGAÇÃO — dados fictícios',true);add('');
+ add(d.title,true);add('Profissional: '+d.professional);add('Paciente: '+d.patient);add('Referência: '+d.reference);add('AMBIENTE DE HOMOLOGAÇÃO — dados fictícios',true);add('');
  for(const section of d.sections){add(section.title,true);for(const l of section.lines)add(l);add('');}
  if(rows.length>5000)throw Error('Documento muito extenso');
  const pages:typeof rows[]=[];for(let i=0;i<rows.length;i+=45)pages.push(rows.slice(i,i+45));
