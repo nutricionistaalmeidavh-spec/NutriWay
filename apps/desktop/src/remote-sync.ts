@@ -9,7 +9,8 @@ const success=(r:Reply)=>{if(r.status<200||r.status>=300)throw Error(String(obj(
 const versioned=(v:unknown):Versioned=>{const x=obj(v);if(typeof x.revision!=='number'||!Number.isSafeInteger(x.revision)||x.revision<0||(x.revision===0)!==(x.value===null)||x.value===undefined)throw Error('Registro inválido');return {revision:x.revision,value:x.value};};
 export class RemoteSync{
  private origin='';private cookie='';private locked=false;
- constructor(private db:SqlPort,private local:Local){}
+ private db:SqlPort;private local:Local;
+ constructor(db:SqlPort,local:Local){this.db=db;this.local=local;}
  async disconnect(){this.origin='';this.cookie='';}
  private async request(path:string,method='GET',data?:unknown):Promise<Reply>{
   if(!this.origin)throw Error('Conecte o servidor');
