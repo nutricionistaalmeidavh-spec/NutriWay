@@ -3,6 +3,7 @@ import {calculateAssessment,type AssessmentInput} from '../../../packages/shared
 import {hashCredential,verifyCredential,LOCAL_PASSWORD_POLICY,type PasswordPolicy} from '../../../packages/shared/src/password.ts';
 import {calculateGrowth,type GrowthInput} from '../../../packages/shared/src/growth.ts';
 export type ClinicalOptions={passwordPolicy?:PasswordPolicy;sendReset?:(recipient:string,code:string)=>Promise<void>};
+import {planningApi,portalApi} from './planning.ts';
 import {nutritionApi,NutritionError} from './nutrition.ts';
 type Obj=Record<string,unknown>;
 class HttpError extends Error{status:number;constructor(status:number,message:string){super(message);this.status=status;}}
@@ -65,6 +66,7 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
   if(!await db.first(s("SELECT user_id FROM recovery_keys WHERE user_id=? AND token_hash=?",u,nh)))return err(409,'Código utilizado ou expirado');
   return json({recoveryKey:next});
  }
+ if(action==='patient')return await portalApi(req,db,p,b);
  const {user,hash}=await auth(db,req);
  if(action==='logout'&&method==='POST'){await db.batch([s("UPDATE sessoes SET revogada_em=? WHERE token_hash=?",now(),hash)]);return json({ok:true},200,cookie('',0));}
  if(action==='workspaces'&&method==='GET')return json({items:await db.all(s("SELECT w.id,w.nome,m.papel FROM workspaces w JOIN membros m ON m.workspace_id=w.id WHERE m.nutricionista_id=? AND m.ativo=1 ORDER BY w.nome",user))});
@@ -72,6 +74,7 @@ export async function clinicalApi(req:Request,db:SqlPort,options:ClinicalOptions
  if(action!=='w'||p.length<3)return err(404,'Rota inexistente');
  const [,w,entity,rid,sub]=p;const member=await db.first<{papel:Role}>(s("SELECT papel FROM membros WHERE workspace_id=? AND nutricionista_id=? AND ativo=1",w,user));if(!member)return err(403,'Acesso negado');if(method!=='GET'&&member.papel==='viewer')return err(403,'Somente leitura');
  if(['foods','recipes','diet-plans'].includes(entity))return await nutritionApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
+ if(['lab','weekly','patient-access','patient-journal'].includes(entity))return await planningApi({db,w,entity,rid,sub,method,b,url,guard:(action,entity,eid,condition,params)=>guarded(w,user,hash,action,entity,eid,condition,params)});
  // Every entity lookup uses the server-validated workspace; FK constraints guard relationships.
  if(entity==='members'&&method==='GET')return json({items:await db.all(s("SELECT n.id,n.nome,m.papel,m.ativo FROM membros m JOIN nutricionistas n ON n.id=m.nutricionista_id WHERE m.workspace_id=?",w))});
  if(entity==='invites'&&method==='POST'){if(member.papel!=='owner')return err(403,'Somente proprietário');const role=b.role;if(role!=='professional'&&role!=='viewer')return err(400,'Papel inválido');const code=random();await db.batch([s("INSERT INTO workspace_invites(token_hash,workspace_id,role,expires_at) VALUES (?,?,?,?)",await digest(code),w,role,new Date(Date.now()+86400000).toISOString())]);return json({code},201);}
