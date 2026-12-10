@@ -44,7 +44,7 @@ export async function planningApi(c:Ctx):Promise<Response>{
 }
 const AUTH_SQL="SELECT t.workspace_id,t.patient_id,t.plan_id,t.expires_at FROM patient_access t JOIN pacientes a ON a.workspace_id=t.workspace_id AND a.id=t.patient_id JOIN planos_alimentares p ON p.workspace_id=t.workspace_id AND p.paciente_id=t.patient_id AND p.id=t.plan_id AND p.estado='publicado' WHERE t.token_hash=? AND t.revoked_at IS NULL AND t.expires_at>? AND a.arquivado=0";
 type Grant={workspace_id:string;patient_id:string;plan_id:string;expires_at:string};
-function journalPayload(kind:string,v:unknown){const p=obj(v);switch(kind){
+export function journalPayload(kind:string,v:unknown){const p=obj(v);switch(kind){
  case 'water':return {ml:num(p.ml,1,5000)};
  case 'weight':return {kg:num(p.kg,0.5,500)};
  case 'symptom':case 'meal':return {text:str(p.text,1000)};
