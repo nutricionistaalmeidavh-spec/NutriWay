@@ -36,6 +36,7 @@ else {
    if(action==='connect')return await remoteSync.connect(input?.origin,input?.email,input?.password);
    if(action==='patients')return await remoteSync.patients(input?.workspace);
    if(action==='reconcile')return await remoteSync.reconcile(input);
+   if(action==='workspace')return await remoteSync.reconcileWorkspace(input);
    if(action==='disconnect'){await remoteSync.disconnect();remoteSync=undefined;return {ok:true};}
    throw Error('Operação de sincronização inválida');
   }finally{inflight--;syncing=false;}});
