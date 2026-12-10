@@ -88,7 +88,7 @@ function update(w:string,t:ReplicaTable,row:ReplicaRow,fields:string[]):SqlState
 }
 export async function applyReplica(db:SqlPort,w:string,expected:unknown,value:unknown,guard:(condition:string,args:string[])=>SqlStatement){
  if(typeof expected!=='number'||!Number.isSafeInteger(expected)||expected<0)return fail(400,'Geração inválida');
- const next=parseReplica(value),current=await readReplica(db,w);
+ const next=parseReplica(value);if(new TextEncoder().encode(JSON.stringify(next)).length>replicaLimits.bytes)return fail(413,'Réplica acima de 32 MB');const current=await readReplica(db,w);
  if(current.generation!==expected)return fail(409,'Consultório alterado; compare novamente');
  try{validateClinicalReplica(next);}catch(e){if(e instanceof NutritionError)throw e;return fail(400,'Conteúdo clínico da réplica inválido');}
  const pre:SqlStatement[]=[],writes:SqlStatement[]=[],final:SqlStatement[]=[];
