@@ -7,6 +7,7 @@ import { Painel } from '@/pages/Painel';
 import { Consulta } from '@/pages/Consulta';
 import { Plano } from '@/pages/Plano';
 import { Clinica } from '@/pages/Clinica';
+import { Foods, DietPlans } from '@/pages/Nutrition';
 import { Card, CardDescription, CardTitle } from '@/components/ui/card';
 import './index.css';
 
@@ -36,6 +37,8 @@ createRoot(document.getElementById('root')!).render(
           <Route path="consulta" element={<Consulta />} />
           <Route path="plano" element={<Plano />} />
           <Route path="clinica" element={<Clinica />} />
+          <Route path="alimentos" element={<Foods />} />
+          <Route path="dietas" element={<DietPlans />} />
           <Route path="*" element={<EmBreve />} />
         </Route>
       </Routes>
