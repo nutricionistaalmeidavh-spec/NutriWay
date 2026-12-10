@@ -27,6 +27,9 @@ export class RemoteSync{
   if(this.locked)throw Error('Sincronização em andamento');this.locked=true;
   try{if(!this.cookie)throw Error('Entre no servidor');const x=obj(input),w=id(x.localWorkspace),r=id(x.remoteWorkspace);if(x.kind!=='support'&&x.kind!=='brand')throw Error('Tipo não suportado');if(x.choice!==undefined&&x.choice!=='local'&&x.choice!=='remote')throw Error('Escolha inválida');
    const lp='/w/'+w+(x.kind==='brand'?'/document-brand':'/support/'+id(x.localPatient)),rp='/w/'+r+(x.kind==='brand'?'/document-brand':'/support/'+id(x.remotePatient));
+   const localSpaces=obj(success(await this.local('/workspaces','GET'))).items,remoteSpaces=obj(success(await this.request('/workspaces'))).items;
+   const allowed=(items:unknown,workspace:string)=>Array.isArray(items)&&items.some(v=>{const z=obj(v);return z.id===workspace&&['owner','professional'].includes(String(z.papel));});
+   if(!allowed(localSpaces,w)||!allowed(remoteSpaces,r))throw Error('Sincronização exige perfil profissional nos dois consultórios');
    const local=versioned(success(await this.local(lp,'GET'))),remote=versioned(success(await this.request(rp)));
    const row=await this.db.first<{local_revision:number;remote_revision:number}>(s('SELECT local_revision,remote_revision FROM desktop_sync_links WHERE workspace_id=? AND local_path=? AND remote_origin=? AND remote_path=?',w,lp,this.origin,rp));
    const cursor:Cursor|null=row?{local:row.local_revision,remote:row.remote_revision}:null;let decision=syncDecision(local,remote,cursor);
