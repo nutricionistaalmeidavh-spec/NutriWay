@@ -1,3 +1,4 @@
+import {deltaFromManifest,applyReplicaDelta} from '../../../packages/shared/src/replica-delta.ts';
 import {statement as s,type SqlPort,type SqlStatement} from '../../../packages/shared/src/contracts.ts';
 import {replicaLimits,replicaKeys,rowKey,rowContent,type Replica,type ReplicaRow,type ReplicaTable} from '../../../packages/shared/src/workspace-sync.ts';
 import {calculateAssessment,type AssessmentInput} from '../../../packages/shared/src/assessment.ts';
@@ -121,3 +122,6 @@ export async function applyReplica(db:SqlPort,w:string,expected:unknown,value:un
  try{await db.batch([guard('COALESCE((SELECT generation FROM workspace_replica_generation WHERE workspace_id=?),0)=CAST(? AS INTEGER)',[w,String(expected)]),...pre,...writes,...final]);}catch{return fail(409,'Conflito, restrição de integridade ou autorização revogada; nenhuma alteração aplicada');}
  return readReplica(db,w);
 }
+
+export async function readReplicaDelta(db:SqlPort,w:string,known:unknown){const current=await readReplica(db,w);try{return {generation:current.generation,delta:await deltaFromManifest(current.data,known),usage:current.usage};}catch{return fail(400,'Manifesto de sincronização inválido');}}
+export async function writeReplicaDelta(db:SqlPort,w:string,expected:unknown,changed:unknown,guard:(condition:string,args:string[])=>SqlStatement){const current=await readReplica(db,w);if(current.generation!==expected)return fail(409,'Consultório alterado; compare novamente');let data:Replica;try{data=applyReplicaDelta(current.data,{changed:changed as Replica,absent:{}});}catch{return fail(400,'Diferença de sincronização inválida');}const result=await applyReplica(db,w,expected,data,guard);return {generation:result.generation,usage:result.usage};}

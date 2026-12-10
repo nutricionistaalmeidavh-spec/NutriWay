@@ -1,5 +1,6 @@
 import {syncDecision,type Versioned,type Cursor} from '../../../packages/shared/src/sync.ts';
 import {replicaLimits,mergeReplica,replicaContent,type Replica} from '../../../packages/shared/src/workspace-sync.ts';
+import {replicaManifest,applyReplicaDelta,replicaChanges,type Delta} from '../../../packages/shared/src/replica-delta.ts';
 import type {SqlPort} from '../../../packages/shared/src/contracts.ts';
 type Reply={status:number;data:unknown};
 type Local=(path:unknown,method:unknown,data?:unknown)=>Promise<Reply>;
@@ -29,9 +30,11 @@ export class RemoteSync{
   try{
    if(!this.cookie)throw Error('Entre no servidor');const x=obj(input),w=id(x.localWorkspace),r=id(x.remoteWorkspace),lp='/w/'+w+'/replica',rp='/w/'+r+'/replica';
    const parse=(v:unknown)=>{const z=obj(v);if(typeof z.generation!=='number'||!Number.isSafeInteger(z.generation)||z.generation<0||!z.data||typeof z.data!=='object')throw Error('Réplica inválida');return {generation:z.generation,data:z.data as Replica};};
-   const l=parse(success(await this.local(lp,'GET'))),rr=parse(success(await this.request(rp)));
+   const l=parse(success(await this.local(lp,'GET')));
    const baseRow=await this.db.first<{value_json:string}>(s('SELECT value_json FROM desktop_replica_baseline WHERE workspace_id=? AND remote_origin=? AND remote_workspace=?',w,this.origin,r));
    const base=baseRow?JSON.parse(baseRow.value_json) as Replica:null;
+   const pull=async(baseline:Replica)=>{const z=obj(success(await this.request(rp,'POST',{manifest:await replicaManifest(baseline)})));return parse({generation:z.generation,data:applyReplicaDelta(baseline,z.delta as Delta)});};
+   const rr=await pull(base??{});
    if(x.choice!==undefined&&x.choice!=='local'&&x.choice!=='remote')throw Error('Escolha inválida');
    if(x.choice!==undefined&&(x.localGeneration!==l.generation||x.remoteGeneration!==rr.generation))throw Error('Registros alterados; compare novamente');
    const merged=mergeReplica(l.data,rr.data,base,x.choice as 'local'|'remote'|undefined);
@@ -39,7 +42,7 @@ export class RemoteSync{
    // Remote first; a failure applying locally leaves the original baseline intact.
    // The next attempt re-reads both copies and converges or requests review.
    let remote=rr,local=l;
-   if(replicaContent(rr.data)!==replicaContent(merged.merged))remote=parse(success(await this.request(rp,'PUT',{generation:rr.generation,data:merged.merged})));
+   if(replicaContent(rr.data)!==replicaContent(merged.merged)){success(await this.request(rp,'PUT',{generation:rr.generation,patch:replicaChanges(rr.data,merged.merged)}));remote=await pull(merged.merged);}
    if(replicaContent(l.data)!==replicaContent(merged.merged))local=parse(success(await this.local(lp,'PUT',{generation:l.generation,data:merged.merged})));
    if(replicaContent(local.data)!==replicaContent(remote.data))throw Error('Cópias divergentes após aplicação; sincronize novamente');
    await this.db.batch([s('INSERT INTO desktop_replica_baseline(workspace_id,remote_origin,remote_workspace,value_json) VALUES (?,?,?,?) ON CONFLICT(workspace_id,remote_origin,remote_workspace) DO UPDATE SET value_json=excluded.value_json',w,this.origin,r,JSON.stringify(local.data))]);

@@ -1,5 +1,6 @@
 import {statement as s,type SqlPort,type SqlStatement} from '../../../packages/shared/src/contracts.ts';
 import {labReport,shoppingList,weekDates,patientPlan,type Snapshot} from '../../../packages/shared/src/planning.ts';
+import {calendarDates,type CalendarMode} from '../../../packages/shared/src/consolidation.ts';
 import {NutritionError} from './nutrition.ts';
 type Obj=Record<string,unknown>;
 const fail=(status:number,message:string):never=>{throw new NutritionError(status,message);};
@@ -27,6 +28,25 @@ export async function planningApi(c:Ctx):Promise<Response>{
  const {db,w,entity,rid,sub,method,b,url,guard}=c;
  if(entity==='lab'&&method==='GET'&&rid){const p=await getPlan(db,w,rid);if(!p?.snapshot_json)return fail(404,'Publique o plano para preservar a referência');return json(labReport(JSON.parse(p.snapshot_json) as Snapshot));}
  if(!rid)return fail(400,'Paciente obrigatório');const patient=await db.first<{id:string;arquivado:number}>(s("SELECT id,arquivado FROM pacientes WHERE workspace_id=? AND id=?",w,rid));if(!patient)return fail(404,'Paciente inexistente');
+ if(entity==='calendar'){
+  const source=method==='GET'?Object.fromEntries(url.searchParams):b;let dates:string[];const mode=source.mode as CalendarMode;try{dates=calendarDates(date(source.start),mode);}catch(e){return fail(400,e instanceof Error?e.message:'Período inválido');}
+  const mondayOf=(day:string)=>{const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10);};
+  const starts=[...new Set(dates.map(mondayOf))];const rows=new Map<string,{revision:number;ids:(string|null)[]}>();
+  for(const start of starts){const r=await db.first<WeekRow>(s('SELECT revision,days_json FROM weekly_menus WHERE workspace_id=? AND patient_id=? AND week_start=?',w,rid,start));rows.set(start,{revision:r?.revision??0,ids:r?JSON.parse(r.days_json):Array(7).fill(null)});}
+  if(method==='GET'){
+   const items=await Promise.all(dates.map(async day=>{const start=mondayOf(day),id=rows.get(start)!.ids[weekDates(start).indexOf(day)];if(!id)return {date:day,planId:null,plan:null,snapshot:null};const p=await getPlan(db,w,id);if(!p||p.paciente_id!==rid||!p.snapshot_json||!['publicado','arquivado'].includes(p.estado))return {date:day,planId:null,plan:null,snapshot:null};const snapshot=JSON.parse(p.snapshot_json) as Snapshot;return {date:day,planId:id,plan:patientPlan(snapshot,p.titulo),snapshot};}));
+   return json({revisions:Object.fromEntries(starts.map(k=>[k,rows.get(k)!.revision])),days:items.map(({snapshot,...d})=>d),shopping:shoppingList(items.flatMap(d=>d.snapshot?[d.snapshot]:[]))});
+  }
+  if(method==='PUT'){if(patient.arquivado)return fail(409,'Paciente arquivado');const revisions=obj(b.revisions);
+   if(!Array.isArray(b.days)||b.days.length!==dates.length)return fail(400,'Período inválido');const ids=b.days.map(v=>v===null?null:str(v,100));for(const id of new Set(ids.filter((x):x is string=>x!==null)))await published(db,w,rid,id);
+   for(const start of starts){const r=rows.get(start)!;if(revisions[start]!==r.revision)return fail(409,'Calendário alterado; recarregue antes de salvar');}
+   dates.forEach((day,i)=>{const start=mondayOf(day);rows.get(start)!.ids[weekDates(start).indexOf(day)]=ids[i];});
+   const writes:SqlStatement[]=[];for(const start of starts){const r=rows.get(start)!,payload=JSON.stringify(r.ids);
+    const selected=dates.flatMap((d,i)=>mondayOf(d)===start?[ids[i]]:[]);const condition="EXISTS(SELECT 1 FROM pacientes WHERE workspace_id=? AND id=? AND arquivado=0) AND COALESCE((SELECT revision FROM weekly_menus WHERE workspace_id=? AND patient_id=? AND week_start=?),0)=CAST(? AS INTEGER) AND NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE j.value IS NOT NULL AND NOT EXISTS(SELECT 1 FROM planos_alimentares p WHERE p.workspace_id=? AND p.paciente_id=? AND p.id=j.value AND p.estado='publicado'))";
+    writes.push(guard('save','cardapio',rid,condition,[w,rid,w,rid,start,String(r.revision),JSON.stringify(selected),w,rid]),s("INSERT INTO weekly_menus(workspace_id,patient_id,week_start,revision,days_json) VALUES (?,?,?,?,?) ON CONFLICT(workspace_id,patient_id,week_start) DO UPDATE SET revision=excluded.revision,days_json=excluded.days_json",w,rid,start,String(r.revision+1),payload));}
+   try{await db.batch(writes);}catch{return fail(409,'Calendário alterado ou plano indisponível; nenhuma semana foi substituída');}return json({ok:true});
+  }
+ }
  if(entity==='weekly'){
   const start=method==='GET'?date(url.searchParams.get('start')):date(b.start);week(start);
   if(method==='GET')return json(await getWeek(db,w,rid,start));

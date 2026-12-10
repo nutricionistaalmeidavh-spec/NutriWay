@@ -1,4 +1,5 @@
 import {statement as s,type SqlPort,type SqlStatement} from '../../../packages/shared/src/contracts.ts';
+import {parsePeriodization,technicalSheet} from '../../../packages/shared/src/consolidation.ts';
 import {tacoFoods} from '../../../packages/shared/src/taco.ts';
 import {aggregate,normalize,nutrientKeys,planSummary,recipeNutrition,type Food,type Nutrients,type Draft,type Meal,type PlanItem,type Alternative,type RecallItem} from '../../../packages/shared/src/nutrition.ts';
 export class NutritionError extends Error{status:number;constructor(status:number,message:string){super(message);this.status=status;}}
@@ -33,7 +34,8 @@ export function parseDraft(v:unknown):Draft{
  const d=obj(v);let count=0;const meals:Meal[]=arr(d.meals,12).map(m=>{const x=obj(m);const time=str(x.time,5);if(time&&!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))fail(400,'Horário inválido');const items:PlanItem[]=arr(x.items,30).map(i=>{const it=obj(i),substitutions=arr(it.substitutions,4).map(alt);count+=1+substitutions.length;return {...alt(it),substitutions};});return {name:str(x.name,100,true),time,targetKcal:num(x.targetKcal,1,10000,true),items};});
  if(count>100)fail(400,'Limite de 100 itens incluindo substituições');
  const unmapped:RecallItem[]=arr(d.unmapped,100).map(r=>{const x=obj(r);return {meal:str(x.meal,100,true),food:str(x.food,200,true),quantity:num(x.quantity,.001,100000,true),unit:str(x.unit,40,true)};});
- return {title:str(d.title,160,true),targetKcal:num(d.targetKcal,1,10000,true),restrictions:strings(d.restrictions),aversions:strings(d.aversions),reviewed:d.reviewed===true,meals,unmapped,notes:str(d.notes,5000)};
+ let periodization;try{periodization=parsePeriodization(d.periodization);}catch(e){return fail(400,e instanceof Error?e.message:'Periodização inválida');}
+ return {...(periodization?{periodization}:{}),title:str(d.title,160,true),targetKcal:num(d.targetKcal,1,10000,true),restrictions:strings(d.restrictions),aversions:strings(d.aversions),reviewed:d.reviewed===true,meals,unmapped,notes:str(d.notes,5000)};
 }
 const blank=(title:string,mode:string):Draft=>({title,targetKcal:null,restrictions:[],aversions:[],reviewed:false,unmapped:[],notes:'',meals:(mode==='model'?['Café da manhã','Lanche','Almoço','Lanche da tarde','Jantar']:['Almoço']).map(name=>({name,time:'',targetKcal:null,items:[]}))});
 const draftIds=(d:Draft)=>d.meals.flatMap(m=>m.items.flatMap(i=>[i.foodId,...i.substitutions.map(a=>a.foodId)]));
@@ -52,8 +54,9 @@ export async function nutritionApi(c:Ctx):Promise<Response>{
   if(method==='POST'&&!rid){const f=customFood(b);await db.batch([guard('create','alimento',f.id),...foodWrites(w,f)]);return response({id:f.id,food:f},201);}
  }
  if(entity==='recipes'&&method==='POST'&&!rid){
-  const rows=arr(b.ingredients,30).map(alt);if(!rows.length)return fail(400,'Informe ingredientes');const foods=await getFoods(db,w,rows.map(x=>x.foodId));const ingredients=rows.map(i=>{const food=foods.get(i.foodId);if(!food||food.recipe)return fail(400,'Ingrediente inexistente ou receita aninhada');return {food,grams:i.grams};});const yieldGrams=num(b.yieldGrams,.001,100000)!;const id=rnd(),n=recipeNutrition(ingredients.map(i=>({grams:i.grams,nutrients:i.food.nutrients})),yieldGrams);if(nutrientKeys.some(k=>n[k]!==null&&n[k]!>(k==='kcal'?1000:100)))return fail(400,'Rendimento incompatível com a composição');
-  const f:Food={id,code:id,name:str(b.name,200,true),group:'Receitas',source:'RECEITA',edition:'1',brand:'',nutrients:n,micros:{},traces:[],allergens:ingredients.some(i=>i.food.allergens===null)?null:[...new Set(ingredients.flatMap(i=>i.food.allergens??[]))],measures:[{name:'receita inteira',grams:yieldGrams}],recipe:{yieldGrams,ingredients,instructions:str(b.instructions,5000)}};
+  const rows=arr(b.ingredients,30).map(v=>{const x=obj(v);return {...alt(v),...(x.grossGrams===undefined?{}:{grossGrams:num(x.grossGrams,.001,100000)!}),pricePerKg:num(x.pricePerKg,0,100000,true)};});if(!rows.length)return fail(400,'Informe ingredientes');const foods=await getFoods(db,w,rows.map(x=>x.foodId));const ingredients=rows.map(i=>{const food=foods.get(i.foodId);if(!food||food.recipe)return fail(400,'Ingrediente inexistente ou receita aninhada');return {food,grams:i.grams,...(i.grossGrams===undefined?{}:{grossGrams:i.grossGrams}),pricePerKg:i.pricePerKg};});const yieldGrams=num(b.yieldGrams,.001,100000)!;const id=rnd(),n=recipeNutrition(ingredients.map(i=>({grams:i.grams,nutrients:i.food.nutrients})),yieldGrams);if(nutrientKeys.some(k=>n[k]!==null&&n[k]!>(k==='kcal'?1000:100)))return fail(400,'Rendimento incompatível com a composição');
+  const servings=b.servings===undefined?1:num(b.servings,1,10000)!;try{technicalSheet(ingredients,yieldGrams,servings);}catch(e){return fail(400,e instanceof Error?e.message:'Ficha técnica inválida');}
+  const f:Food={id,code:id,name:str(b.name,200,true),group:'Receitas',source:'RECEITA',edition:'1',brand:'',nutrients:n,micros:{},traces:[],allergens:ingredients.some(i=>i.food.allergens===null)?null:[...new Set(ingredients.flatMap(i=>i.food.allergens??[]))],measures:[{name:'receita inteira',grams:yieldGrams}],recipe:{yieldGrams,ingredients,instructions:str(b.instructions,5000),servings,category:str(b.category,80),prepMinutes:num(b.prepMinutes,0,10000,true)}};
   await db.batch([guard('create','receita',id),...foodWrites(w,f)]);return response({id,food:f},201);
  }
  if(entity==='diet-plans'){

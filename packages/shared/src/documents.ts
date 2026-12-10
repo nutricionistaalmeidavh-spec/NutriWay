@@ -3,7 +3,8 @@ export type Section={title:string;lines:string[]};
 export type DocumentData={title:string;professional:string;patient:string;reference:string;sections:Section[];brandName?:string;logo?:string};
 const fmt=(n:number)=>n.toLocaleString('pt-BR',{maximumFractionDigits:2});
 export function planSections(s:Snapshot):Section[]{
- return s.meals.map(m=>({title:m.name+(m.time?' · '+m.time:''),lines:m.items.flatMap(i=>[i.food.name+' — '+fmt(i.grams)+' g',...(i.alternatives??[]).map(a=>'Substituição: '+a.food.name+' — '+fmt(a.grams)+' g')])}));
+ const p=s.draft?.periodization;const period=p?[{title:'Periodização · '+p.label,lines:[['Energia',p.targetKcal,'kcal'],['Proteínas',p.proteinG,'g'],['Carboidratos',p.carbG,'g'],['Gorduras',p.fatG,'g']].filter(([,v])=>v!==null).map(([label,v,unit])=>label+': '+fmt(v as number)+' '+unit)}]:[];
+ return [...period,...s.meals.map(m=>({title:m.name+(m.time?' · '+m.time:''),lines:m.items.flatMap(i=>[i.food.name+' — '+fmt(i.grams)+' g',...(i.alternatives??[]).map(a=>'Substituição: '+a.food.name+' — '+fmt(a.grams)+' g')])}))];
 }
 const extra:Record<string,number>={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'˜':152,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
 function hex(s:string){return Array.from(s.normalize('NFC'),c=>{const n=c.codePointAt(0)!;const b=n>=32&&n<=126||n>=160&&n<=255?n:extra[c];if(b===undefined)throw Error('Caractere não suportado pelo PDF local: '+c+'. Use a impressão do navegador ou revise o texto.');return b.toString(16).padStart(2,'0').toUpperCase();}).join('');}

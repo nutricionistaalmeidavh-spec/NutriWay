@@ -16,7 +16,9 @@ try{
  page.once('dialog',d=>d.accept());await page.getByLabel('Modelo de anamnese').selectOption('pediatrica');assert.match(await page.getByLabel('Queixa e objetivos').inputValue(),/responsável/);
  await page.getByRole('button',{name:'Salvar rascunho',exact:true}).click();await page.getByText('Rascunho salvo.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'3. Antropometria',exact:true}).click();await page.getByLabel('Protocolo de avaliação').selectOption('pediatric');await page.getByLabel('Idade completa (meses)').fill('120');await page.getByLabel('Peso (kg)',{exact:true}).fill('37.379925');await page.getByLabel('Comprimento/altura (cm)').fill('150');
- await page.getByLabel('Tabela LMS (TXT/TSV, até 1 MB)').setInputFiles({name:'who-example.tsv',mimeType:'text/plain',buffer:Buffer.from('sex\tage\tl\tm\ts\n2\t120\t-1.4864\t16.6133\t0.12307')});
+ await page.getByText('Referência incorporada: WHO2007', {exact:false}).waitFor();
+ await page.getByLabel(/Conferi origem, indicador/).check();await page.getByText(/Escore-z:/).waitFor();
+ await page.getByLabel('Tabela LMS alternativa (TXT/TSV, até 1 MB)').setInputFiles({name:'who-example.tsv',mimeType:'text/plain',buffer:Buffer.from('sex\tage\tl\tm\ts\n2\t120\t-1.4864\t16.6133\t0.12307')});
  await page.getByLabel(/Conferi origem, indicador/).check();await page.getByRole('button',{name:'Registrar avaliação pediátrica'}).click();await page.getByText('Avaliação registrada.',{exact:true}).waitFor();
  await page.screenshot({path:'artifacts/clinical/pediatria.png',fullPage:true});
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Concluir consulta',exact:true}).click();await page.getByText('Consulta concluída.',{exact:true}).waitFor();
