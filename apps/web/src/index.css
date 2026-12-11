@@ -448,6 +448,13 @@ input:not([type='checkbox']):not([type='radio']) {
   font-size: 12px;
 }
 
-.nw-anatomy-pin { width: 44px; height: 44px; }
-.nw-anatomy-figure { isolation: isolate; }
-.nw-anatomy-field:focus-within { border-color: var(--primary); }
+.nw-anatomy-pin {
+  width: 44px;
+  height: 44px;
+}
+.nw-anatomy-figure {
+  isolation: isolate;
+}
+.nw-anatomy-field:focus-within {
+  border-color: var(--primary);
+}

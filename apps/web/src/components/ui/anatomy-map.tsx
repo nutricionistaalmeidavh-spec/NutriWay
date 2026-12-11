@@ -192,9 +192,17 @@ export function AnatomyMap({
                 </linearGradient>
               </defs>
               <Figure sex={sex} view={view} gradient={uid + '-skin'} />
-              {visible.map(g => (
-                <g key={'leader-'+g.key}>
-                  <line x1={g.x} y1={g.y} x2={marker(g).x} y2={marker(g).y} stroke="#51715d" strokeWidth="1" strokeDasharray="2 2" />
+              {visible.map((g) => (
+                <g key={'leader-' + g.key}>
+                  <line
+                    x1={g.x}
+                    y1={g.y}
+                    x2={marker(g).x}
+                    y2={marker(g).y}
+                    stroke="#51715d"
+                    strokeWidth="1"
+                    strokeDasharray="2 2"
+                  />
                   <circle cx={g.x} cy={g.y} r="2.6" fill="#174f32" />
                 </g>
               ))}
@@ -248,9 +256,12 @@ export function AnatomyMap({
               {zoom ? 'Voltar à vista completa' : 'Ampliar região'}
             </Button>
           </div>
-          {visible.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Nenhuma dobra deste protocolo nesta vista.</p>}
+          {visible.length === 0 && (
+            <p className="mt-2 text-sm text-muted-foreground">Nenhuma dobra deste protocolo nesta vista.</p>
+          )}
           <p className="mt-2 text-xs text-muted-foreground">
-            Os traços mostram o eixo da dobra. Os números apontam para regiões aproximadas, não para marcos palpáveis validados.
+            Os traços mostram o eixo da dobra. Os números apontam para regiões aproximadas, não para marcos
+            palpáveis validados.
           </p>
         </div>
         <div className="flex min-w-0 flex-col gap-2">
