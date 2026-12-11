@@ -10,13 +10,21 @@ export type AssessmentInput = {
   folds?: Record<string, number>;
   circumferences?: Record<string, number>;
 };
-export type FoldSite = 'chest' | 'midaxillary' | 'triceps' | 'subscapular' | 'abdomen' | 'suprailiac' | 'thigh' | 'biceps';
-export function assessmentFoldSites(protocol: AssessmentInput['protocol'], sex: AssessmentInput['sex']): FoldSite[] {
+export type FoldSite =
+  'chest' | 'midaxillary' | 'triceps' | 'subscapular' | 'abdomen' | 'suprailiac' | 'thigh' | 'biceps';
+export function assessmentFoldSites(
+  protocol: AssessmentInput['protocol'],
+  sex: AssessmentInput['sex'],
+): FoldSite[] {
   switch (protocol) {
-    case 'none': return [];
-    case 'pollock3': return sex === 'M' ? ['chest','abdomen','thigh'] : ['triceps','suprailiac','thigh'];
-    case 'pollock7': return ['chest','midaxillary','triceps','subscapular','abdomen','suprailiac','thigh'];
-    case 'durnin': return ['biceps','triceps','subscapular','suprailiac'];
+    case 'none':
+      return [];
+    case 'pollock3':
+      return sex === 'M' ? ['chest', 'abdomen', 'thigh'] : ['triceps', 'suprailiac', 'thigh'];
+    case 'pollock7':
+      return ['chest', 'midaxillary', 'triceps', 'subscapular', 'abdomen', 'suprailiac', 'thigh'];
+    case 'durnin':
+      return ['biceps', 'triceps', 'subscapular', 'suprailiac'];
   }
 }
 export function validFold(value: unknown): value is number {
@@ -64,8 +72,7 @@ export function calculateAssessment(x: AssessmentInput) {
   if (resting <= 0) throw new Error('Estimativa energética inválida');
   const fold = (name: string) => {
     const n = x.folds?.[name];
-    if (!validFold(n))
-      throw new Error('Dobra ausente ou inválida: ' + name);
+    if (!validFold(n)) throw new Error('Dobra ausente ou inválida: ' + name);
     return n;
   };
   let bodyFat: number | null = null;

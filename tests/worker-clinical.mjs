@@ -92,7 +92,7 @@ try {
   await page.getByRole('button', { name: 'Voltar à vista completa' }).waitFor();
   await page.getByRole('button', { name: 'Voltar à vista completa' }).click();
   await page.getByLabel('Abdominal (mm)').fill('0');
-  assert.equal(await page.getByLabel('Abdominal (mm)').getAttribute('aria-invalid'),'true');
+  assert.equal(await page.getByLabel('Abdominal (mm)').getAttribute('aria-invalid'), 'true');
   await page.getByLabel('Abdominal (mm)').fill('18');
   await page.getByRole('button', { name: 'Preencher Tríceps' }).click();
   await page.getByRole('button', { name: 'Ponto Tríceps no corpo' }).waitFor();
@@ -116,7 +116,7 @@ try {
   await page.screenshot({ path: 'artifacts/clinical/mapa-anatomico-durnin.png', fullPage: true });
   await page.getByLabel('Sexo de referência da equação').selectOption('F');
   await page.getByLabel('Protocolo de dobras').selectOption('pollock7');
-  assert.equal(await page.getByLabel('Peitoral (mm)').inputValue(),'12.5');
+  assert.equal(await page.getByLabel('Peitoral (mm)').inputValue(), '12.5');
   await page.getByLabel('Protocolo de avaliação').selectOption('pediatric');
   await page.getByLabel('Idade completa (meses)').fill('120');
   await page.getByLabel('Peso (kg)', { exact: true }).fill('37.379925');

@@ -12,7 +12,11 @@ import { Input } from '@/components/ui/input';
 const Pediatric = lazy(() => import('./Pediatric').then((m) => ({ default: m.Pediatric })));
 import { anamnesisTemplates } from '../../../../packages/shared/src/templates';
 import type { GrowthInput } from '../../../../packages/shared/src/growth';
-import { calculateAssessment, assessmentFoldSites, type AssessmentInput } from '../../../../packages/shared/src/assessment';
+import {
+  calculateAssessment,
+  assessmentFoldSites,
+  type AssessmentInput,
+} from '../../../../packages/shared/src/assessment';
 type Workspace = { id: string; nome: string; papel: 'owner' | 'professional' | 'viewer' };
 type Patient = {
   id: string;
@@ -1432,7 +1436,16 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
         </label>
       </div>
       {keys.length > 0 && (
-        <AnatomyMap key={scope} sex={sex} protocol={protocol} active={keys} folds={folds} onChange={(key,value) => setFoldDrafts(old => ({...old,[scope]:{...old[scope],[key]:value}}))} />
+        <AnatomyMap
+          key={scope}
+          sex={sex}
+          protocol={protocol}
+          active={keys}
+          folds={folds}
+          onChange={(key, value) =>
+            setFoldDrafts((old) => ({ ...old, [scope]: { ...old[scope], [key]: value } }))
+          }
+        />
       )}
       {problem && (
         <p role="alert" className="text-sm text-destructive">
