@@ -2,7 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { assessmentFoldSites } from '../packages/shared/src/assessment.ts';
-import { buildBody, getLandmark, isVisibleFrom, chooseCamera, pointKeys } from '../apps/web/src/lib/anatomy-3d-geometry.ts';
+import {
+  buildBody,
+  getLandmark,
+  isVisibleFrom,
+  chooseCamera,
+  pointKeys,
+} from '../apps/web/src/lib/anatomy-3d-geometry.ts';
 
 test('both locally bundled meshes contain real indexed triangles and all required landmarks', () => {
   for (const sex of ['F', 'M'] as const) {
