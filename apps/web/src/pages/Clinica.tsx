@@ -164,7 +164,9 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   async function refreshIdentity() {
     const r = await api<{ items: Workspace[] }>('/workspaces');
     setWorkspaces(r.items);
-    setWorkspace(preferredWorkspace(r.items)?.id ?? '');
+    const id = preferredWorkspace(r.items)?.id ?? '';
+    rememberWorkspace(id);
+    setWorkspace(id);
     notifyWorkspaceMembership();
   }
   async function refresh(w = workspace) {

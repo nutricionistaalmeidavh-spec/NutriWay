@@ -46,7 +46,9 @@ export function Layout() {
         const { items } = await api<{ items: Workspace[] }>('/workspaces');
         if (!live || current !== sequence) return;
         setSpaces(items);
-        setActive(preferredWorkspace(items)?.id ?? '');
+        const id = preferredWorkspace(items)?.id ?? '';
+        rememberWorkspace(id);
+        setActive(id);
       } catch {
         if (live && current === sequence) {
           setSpaces([]);

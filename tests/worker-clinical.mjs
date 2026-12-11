@@ -72,6 +72,7 @@ try {
   await page.getByRole('button', { name: 'Reagendar consulta', exact: true }).click();
   await page.getByRole('dialog', { name: 'Reagendar consulta' }).waitFor();
   await page.getByLabel('Nova data e hora').fill('2026-12-10T14:30');
+  await page.screenshot({ path: 'artifacts/clinical/reagendamento.png' });
   await page.getByRole('button', { name: 'Confirmar reagendamento' }).click();
   await page.getByText('Consulta reagendada.', { exact: true }).waitFor();
   await page.getByText('2026-12-10 14:30 · rascunho · pendente', { exact: true }).waitFor();
@@ -271,7 +272,41 @@ try {
   await page.getByText(/Versão 2 · revisão 1 · rascunho/).waitFor();
   assert.equal(await page.getByLabel('Gramas de Alimento QA 100').inputValue(), '150');
   await page.goto(origin + '/#/clinica');
+  const homeClinic = await page.getByLabel('Consultório global', { exact: true }).inputValue();
+  const second = await call('/w/' + b.data.workspaceId + '/invites', 'POST', { role: 'viewer' }, b.cookie);
+  assert.equal(second.status, 201);
+  assert.equal(
+    (await call('/w/' + b.data.workspaceId + '/patients', 'POST', { name: 'Paciente exclusivo B' }, b.cookie))
+      .status,
+    201,
+  );
+  await page.getByRole('button', { name: 'Equipe', exact: true }).click();
+  await page.getByLabel('Código de convite recebido').fill(second.data.code);
+  await page.getByRole('button', { name: 'Aceitar convite' }).click();
+  await page.getByText('Convite aceito.', { exact: true }).waitFor();
+  const globalClinic = page.getByLabel('Consultório global', { exact: true });
+  await globalClinic.locator('option').filter({ hasText: 'QA Worker B' }).waitFor({ state: 'attached' });
+  assert.equal(await globalClinic.inputValue(), homeClinic);
+  page.once('dialog', (d) => d.dismiss());
+  await globalClinic.selectOption(b.data.workspaceId);
+  assert.equal(await globalClinic.inputValue(), homeClinic);
+  page.once('dialog', (d) => d.accept());
+  await globalClinic.selectOption(b.data.workspaceId);
+  await page.getByRole('button', { name: 'Paciente exclusivo B', exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: 'Paciente revisado UI', exact: true }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: 'Novo paciente', exact: true }).count(), 0);
+  await page.screenshot({ path: 'artifacts/clinical/consultorio-global.png', fullPage: true });
+  await page.goto(origin + '/#/agenda');
+  await page.getByText('Agenda e prontuário', { exact: true }).waitFor();
+  assert.equal(await globalClinic.inputValue(), b.data.workspaceId);
+  assert.equal(await page.getByRole('button', { name: 'Novo atendimento', exact: true }).count(), 0);
+  page.once('dialog', (d) => d.accept());
+  await globalClinic.selectOption(homeClinic);
+  await page.goto(origin + '/#/clinica');
+  await page.getByRole('button', { name: 'Paciente revisado UI', exact: true }).waitFor();
+  assert.equal(await globalClinic.inputValue(), homeClinic);
   await page.getByRole('button', { name: 'Sair', exact: true }).click();
+  await globalClinic.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
   console.log('Worker/D1 clinical browser flow passed');
 } finally {

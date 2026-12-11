@@ -33,7 +33,21 @@ test('local clinical database opens twice, authenticates and keeps patients offl
     );
     const result = await request('/w/' + w + '/patients', 'GET');
     assert.equal(result.status, 200);
-    assert.equal((result.data as { items: unknown[] }).items.length, 1);
+    const patients = (result.data as { items: { id: string }[] }).items;
+    assert.equal(patients.length, 1);
+    const created = await request('/w/' + w + '/consultations', 'POST', {
+      patientId: patients[0].id,
+      date: '2026-12-10T09:00',
+    });
+    assert.equal(created.status, 201);
+    const consultation = '/w/' + w + '/consultations/' + (created.data as { id: string }).id;
+    assert.equal(
+      (await request(consultation + '/reschedule', 'POST', { version: 1, date: '2026-12-11T14:30' }))
+        .status,
+      200,
+    );
+    const moved = await request(consultation, 'GET');
+    assert.equal((moved.data as { data: string }).data, '2026-12-11T14:30');
     db.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });
