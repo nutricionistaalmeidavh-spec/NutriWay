@@ -105,7 +105,7 @@ export function Anatomy3D({ sex, protocol, selected, zoom, values, onPick, onZoo
       if (disposed) return;
       camera.updateMatrixWorld(true);
       renderer.render(scene, camera);
-      const occupied: {x:number;y:number}[]=[];
+      const occupied: { x: number; y: number }[] = [];
       for (const [k, p] of markers) {
         const b = buttons.get(k)!;
         const projection = p.position.clone().project(camera);
@@ -117,17 +117,32 @@ export function Anatomy3D({ sex, protocol, selected, zoom, values, onPick, onZoo
           isVisibleFrom(body, p, camera.position);
         b.hidden = !visible;
         if (visible) {
-          const ax=((projection.x+1)*width)/2, ay=((1-projection.y)*height)/2;
-          const offsets = [[0,0],[30,-18],[-30,-18],[34,20],[-34,20],[0,-45],[0,45],[50,0],[-50,0]];
-          let best={x:ax,y:ay};
-          for(const [dx,dy] of offsets){
-            best={x:Math.max(22,Math.min(width-22,ax+dx)),y:Math.max(22,Math.min(height-22,ay+dy))};
-            if(occupied.every(p=>Math.hypot(best.x-p.x,best.y-p.y)>=44)) break;
+          const ax = ((projection.x + 1) * width) / 2,
+            ay = ((1 - projection.y) * height) / 2;
+          const offsets = [
+            [0, 0],
+            [30, -18],
+            [-30, -18],
+            [34, 20],
+            [-34, 20],
+            [0, -45],
+            [0, 45],
+            [50, 0],
+            [-50, 0],
+          ];
+          let best = { x: ax, y: ay };
+          for (const [dx, dy] of offsets) {
+            best = {
+              x: Math.max(22, Math.min(width - 22, ax + dx)),
+              y: Math.max(22, Math.min(height - 22, ay + dy)),
+            };
+            if (occupied.every((p) => Math.hypot(best.x - p.x, best.y - p.y) >= 44)) break;
           }
           occupied.push(best);
-          b.style.left=best.x+'px'; b.style.top=best.y+'px';
-          b.style.setProperty('--leader-length',Math.hypot(ax-best.x,ay-best.y)+'px');
-          b.style.setProperty('--leader-angle',Math.atan2(ay-best.y,ax-best.x)+'rad');
+          b.style.left = best.x + 'px';
+          b.style.top = best.y + 'px';
+          b.style.setProperty('--leader-length', Math.hypot(ax - best.x, ay - best.y) + 'px');
+          b.style.setProperty('--leader-angle', Math.atan2(ay - best.y, ax - best.x) + 'rad');
         }
       }
       node.dataset.azimuth = controls.getAzimuthalAngle().toFixed(4);

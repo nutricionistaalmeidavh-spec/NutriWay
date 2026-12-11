@@ -75,7 +75,8 @@ export function getLandmark(
   const thigh = upperLeg.clone().lerp(knee, 0.48),
     pelvis = fromJoint(sex, 'joint-pelvis');
   const thorax = fromJoint(sex, 'joint-spine-2');
-  let view: AnatomyView = 'front', origin: Vector3;
+  let view: AnatomyView = 'front',
+    origin: Vector3;
   const direction = new Vector3(0, 0, -1);
   switch (key) {
     case 'chest':
