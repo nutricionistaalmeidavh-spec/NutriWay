@@ -1,4 +1,6 @@
-import { useId, useState } from 'react';
+import { lazy, Suspense, useCallback, useId, useState } from 'react';
+import type { AnatomyPoint } from '@/lib/anatomy-3d-geometry';
+const Anatomy3D = lazy(() => import('./anatomy-3d').then(m => ({default:m.Anatomy3D})));
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -99,17 +101,28 @@ export function AnatomyMap({
   active,
   folds,
   onChange,
+  waist,
+  hip,
+  onCircumference,
 }: {
   sex: AssessmentInput['sex'];
   protocol: AssessmentInput['protocol'];
   active: FoldSite[];
   folds: Record<string, string>;
   onChange: (key: FoldSite, value: string) => void;
+  waist: string;
+  hip: string;
+  onCircumference: (key:'waist'|'hip',value:string)=>void;
 }) {
   const uid = useId();
   const [selected, setSelected] = useState<FoldSite>(active[0]);
   const [view, setView] = useState<AnatomyView>(() => foldGuide(active[0], protocol, sex).view);
   const [zoom, setZoom] = useState(false);
+  const [mode, setMode] = useState<'3d'|'2d'>('3d');
+  const [failed,setFailed]=useState(false);
+  const [circumference,setCircumference]=useState<'waist'|'hip'|null>(null);
+  const unavailable=useCallback(()=>{setFailed(true);setMode('2d');},[]);
+  const [zoom3d,setZoom3d]=useState(false);
   const point = foldGuide(selected, protocol, sex);
   const box = zoom ? pointViewport(point) : fullViewport;
   const progress = foldProgress(active, folds);
@@ -125,9 +138,16 @@ export function AnatomyMap({
   };
   function choose(key: FoldSite, focus = false) {
     const guide = foldGuide(key, protocol, sex);
+    setCircumference(null);
     setSelected(key);
     setView(guide.view);
     if (focus) document.getElementById(uid + '-' + key)?.focus();
+  }
+  function pick3d(key: AnatomyPoint) {
+    if(key==='waist'||key==='hip'){
+      setCircumference(key);
+      document.getElementById(uid+'-'+key)?.focus();
+    }else choose(key,true);
   }
   function changeView(next: AnatomyView) {
     setView(next);
@@ -163,6 +183,14 @@ export function AnatomyMap({
       </div>
       <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(240px,1fr)_minmax(250px,1fr)]">
         <div className="rounded-2xl border bg-card p-3">
+          <div className="mb-3 flex flex-wrap gap-1" aria-label="Modo de visualização">
+            <Button type="button" size="sm" variant={mode==='3d'?'default':'outline'} aria-pressed={mode==='3d'} disabled={failed} onClick={()=>setMode('3d')}>Modelo 3D</Button>
+            <Button type="button" size="sm" variant={mode==='2d'?'default':'outline'} aria-pressed={mode==='2d'} onClick={()=>setMode('2d')}>Mapa 2D</Button>
+          </div>
+          {failed&&<p role="status" className="mb-2 text-xs text-muted-foreground">Visualização 3D indisponível neste dispositivo. O mapa 2D continua funcionando.</p>}
+          {mode==='3d'?<Suspense fallback={<p role="status">Preparando modelo 3D local…</p>}>
+            <Anatomy3D sex={sex} protocol={protocol} selected={circumference??selected} zoom={zoom3d} values={{...folds,waist,hip}} onPick={pick3d} onZoom={()=>setZoom3d(v=>!v)} onUnavailable={unavailable}/>
+          </Suspense>:<>
           <nav aria-label="Vistas anatômicas" className="flex flex-wrap gap-1">
             {(['front', 'side', 'back'] as const).map((v) => (
               <Button
@@ -263,6 +291,7 @@ export function AnatomyMap({
             Os traços mostram o eixo da dobra. Os números apontam para regiões aproximadas, não para marcos
             palpáveis validados.
           </p>
+          </>}
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <div className="rounded-xl border border-primary/30 bg-card p-3">
@@ -270,9 +299,9 @@ export function AnatomyMap({
               Localização selecionada
             </p>
             <p className="mt-1 font-bold">
-              {point.label} · {point.orientation}
+              {circumference?(circumference==='waist'?'Cintura · circunferência':'Quadril · circunferência'):point.label+' · '+point.orientation}
             </p>
-            <p className="mt-1 text-sm">{point.landmark}</p>
+            <p className="mt-1 text-sm">{circumference?'Registre a circunferência observada em centímetros conforme a técnica adotada. O modelo indica somente a região aproximada.':point.landmark}</p>
           </div>
           {guides.map((g, i) => {
             const value = folds[g.key] ?? '',
@@ -326,6 +355,8 @@ export function AnatomyMap({
               </div>
             );
           })}
+          <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Circunferências · cm</p>
+          {(['waist','hip'] as const).map((key,i)=><div key={key} className="nw-anatomy-field grid grid-cols-[minmax(0,1fr)_88px] items-center gap-2 rounded-xl border bg-card p-2.5" data-selected={circumference===key}><label htmlFor={uid+'-'+key} className="flex items-center gap-2 text-sm font-semibold"><span className="nw-anatomy-number" aria-hidden="true">{active.length+i+1}</span>{key==='waist'?'Cintura (cm)':'Quadril (cm)'}</label><Input id={uid+'-'+key} type="number" step="any" min="0.01" max="300" value={key==='waist'?waist:hip} placeholder="cm" onFocus={()=>setCircumference(key)} onChange={e=>onCircumference(key,e.target.value)}/></div>)}
         </div>
       </div>
       <details className="nw-help text-sm">
@@ -371,8 +402,7 @@ export function AnatomyMap({
             .
           </p>
           <p>
-            Ilustrações vetoriais originais; não substituem treinamento antropométrico nem foram certificadas
-            como atlas anatômico.
+            Modelo 3D de superfície derivado de MakeHuman (ativos CC0) e ilustração vetorial original. São referências aproximadas, sem certificação anatômica, e não substituem treinamento antropométrico.
           </p>
         </div>
       </details>

@@ -1,0 +1,33 @@
+name: Prepare 3D branch
+on:
+  push:
+    branches: [feat/antropometria-3d]
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/antropometria-3d
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Resolve pinned MIT dependencies
+        run: |
+          npm install --save-exact -w @nutriway/web three@0.180.0
+          npm install --save-dev --save-exact -w @nutriway/web @types/three@0.180.0
+      - name: Format and commit
+        run: |
+          npm run format
+          npm run format
+          if ! git diff --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -u
+            git commit -m 'chore: lock Three.js and format 3D anatomy'
+            git push origin HEAD:feat/antropometria-3d
+          fi
+      - run: npm run check

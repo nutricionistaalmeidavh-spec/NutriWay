@@ -1419,8 +1419,7 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
           </select>
         </label>
         <Field label="Fator de atividade" value={activity} type="number" onChange={setActivity} />
-        <Field label="Cintura (cm)" value={waist} type="number" onChange={setWaist} />
-        <Field label="Quadril (cm)" value={hip} type="number" onChange={setHip} />
+        {keys.length===0&&<><Field label="Cintura (cm)" value={waist} type="number" onChange={setWaist} /><Field label="Quadril (cm)" value={hip} type="number" onChange={setHip} /></>}
         <label className="text-sm font-semibold">
           Protocolo de dobras
           <select
@@ -1442,6 +1441,9 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
           protocol={protocol}
           active={keys}
           folds={folds}
+          waist={waist}
+          hip={hip}
+          onCircumference={(key,value)=>key==='waist'?setWaist(value):setHip(value)}
           onChange={(key, value) =>
             setFoldDrafts((old) => ({ ...old, [scope]: { ...old[scope], [key]: value } }))
           }
