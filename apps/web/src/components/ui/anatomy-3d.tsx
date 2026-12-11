@@ -155,7 +155,7 @@ export function Anatomy3D({ sex, protocol, selected, zoom, values, onPick, onZoo
       );
     }
     function resize() {
-      if (disposed) return;
+      if (disposed || !node) return;
       width = Math.max(1, node.clientWidth);
       height = Math.max(1, node.clientHeight);
       renderer.setSize(width, height, false);
