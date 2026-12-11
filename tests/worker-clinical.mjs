@@ -34,7 +34,10 @@ assert.equal(
 );
 assert.equal((await call('/logout', 'POST', {}, a.cookie)).status, 200);
 assert.equal((await call('/workspaces', 'GET', undefined, a.cookie)).status, 401);
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({
+  headless: true,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+});
 await mkdir('artifacts/clinical', { recursive: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, reducedMotion: 'reduce' });
@@ -83,7 +86,49 @@ try {
   await page.getByText('Rascunho salvo.', { exact: true }).waitFor();
   await page.getByRole('button', { name: '3. Antropometria', exact: true }).click();
   await page.getByLabel('Protocolo de dobras').selectOption('pollock7');
+  const stage = page.locator('[data-testid="anatomy-3d"][data-ready="true"]');
+  await stage.waitFor();
+  await stage.getByRole('button', { name: 'Ponto Peitoral 3D' }).click();
+  assert.equal(await page.getByLabel('Peitoral (mm)').evaluate((el) => document.activeElement === el), true);
+  await page.getByLabel('Peitoral (mm)').fill('12.5');
+  await page.getByText('1 de 7 medidas válidas', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Anterior 3D' }).click();
+  const canvas = stage.getByRole('img', { name: 'Modelo anatômico 3D rotacionável' });
+  await canvas.scrollIntoViewIfNeeded();
+  const rect = await canvas.boundingBox();
+  assert.ok(rect);
+  const before = await stage.getAttribute('data-azimuth');
+  await page.mouse.move(rect.x + rect.width * 0.85, rect.y + rect.height * 0.45);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width * 0.25, rect.y + rect.height * 0.45, { steps: 12 });
+  await page.mouse.up();
+  assert.notEqual(await stage.getAttribute('data-azimuth'), before);
+  await page.getByRole('button', { name: 'Posterior 3D' }).click();
+  await stage.getByRole('button', { name: 'Ponto Tríceps 3D' }).click();
+  assert.equal(await page.getByLabel('Tríceps (mm)').evaluate((el) => document.activeElement === el), true);
+  await page.getByRole('button', { name: 'Ampliar ponto 3D' }).click();
+  assert.ok(Number(await stage.getAttribute('data-distance')) < 1.1);
+  await page.getByRole('button', { name: 'Voltar ao corpo inteiro' }).click();
+  await page.getByRole('button', { name: 'Anterior 3D' }).click();
+  await stage.getByRole('button', { name: 'Ponto Cintura 3D' }).click();
+  assert.equal(await page.getByLabel('Cintura (cm)').evaluate((el) => document.activeElement === el), true);
+  await page.getByLabel('Cintura (cm)').fill('74');
+  const modelCard = page.getByTestId('anatomy-map');
+  await modelCard.screenshot({ path: 'artifacts/clinical/anatomia-3d-feminino.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await stage.waitFor();
+  await modelCard.screenshot({ path: 'artifacts/clinical/anatomia-3d-mobile.png' });
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.getByLabel('Sexo de referência da equação').selectOption('M');
+  await stage.waitFor();
+  await modelCard.screenshot({ path: 'artifacts/clinical/anatomia-3d-masculino.png' });
+  await page.getByLabel('Sexo de referência da equação').selectOption('F');
+  await stage.waitFor();
+  assert.equal(await page.getByLabel('Peitoral (mm)').inputValue(), '12.5');
+  assert.equal(await page.getByLabel('Cintura (cm)').inputValue(), '74');
+  await page.getByRole('button', { name: 'Mapa 2D', exact: true }).click();
   await page.getByRole('img', { name: 'Mapa anatômico esquemático de dobras cutâneas' }).waitFor();
+  await page.getByLabel('Peitoral (mm)').fill('');
   await page.getByRole('button', { name: 'Ponto Peitoral no corpo' }).click();
   assert.equal(await page.getByLabel('Peitoral (mm)').evaluate((el) => document.activeElement === el), true);
   await page.getByLabel('Peitoral (mm)').fill('12.5');
@@ -117,10 +162,12 @@ try {
   await anatomy.screenshot({ path: 'artifacts/clinical/mapa-anatomico-mobile.png' });
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.getByLabel('Sexo de referência da equação').selectOption('M');
+  await page.getByRole('button', { name: 'Mapa 2D', exact: true }).click();
   await page.getByText('0 de 7 medidas válidas', { exact: true }).waitFor();
   await page.getByLabel('Peitoral (mm)').fill('10');
   await anatomy.screenshot({ path: 'artifacts/clinical/mapa-anatomico-masculino.png' });
   await page.getByLabel('Protocolo de dobras').selectOption('durnin');
+  await page.getByRole('button', { name: 'Mapa 2D', exact: true }).click();
   await page.getByText('0 de 4 medidas válidas', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Preencher Suprailíaca' }).click();
   await page.getByRole('button', { name: 'Ponto Suprailíaca no corpo' }).waitFor();
