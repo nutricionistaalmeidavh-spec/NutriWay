@@ -1,0 +1,29 @@
+name: UI final formatting
+on:
+  push:
+    branches: [ui/consultorio-anatomia-reagendamento]
+permissions:
+  contents: write
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ui/consultorio-anatomia-reagendamento
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Format and commit
+        run: |
+          npm run format
+          if ! git diff --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -u
+            git commit -m 'style: format clinical UI completion'
+            git push origin HEAD:ui/consultorio-anatomia-reagendamento
+          fi
+      - run: npm run check

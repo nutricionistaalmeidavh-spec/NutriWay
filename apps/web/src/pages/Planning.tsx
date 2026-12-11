@@ -9,6 +9,7 @@ import {
 // Bases de qualidade proteica (~730 KB) só carregam quando o detalhe é aberto.
 const ProteinQuality = lazy(() => import('./ProteinQuality').then((m) => ({ default: m.ProteinQuality })));
 import { Link } from 'react-router-dom';
+import { preferredWorkspace } from '@/lib/workspace-preference';
 import { Button } from '@/components/ui/button';
 import { ClinicalDialog, ClinicalPhoto, Coverage, ClinicalHelp } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -136,7 +137,7 @@ export function Planning() {
       .then((r) => {
         if (active) {
           setSpaces(r.items);
-          setW(r.items[0]?.id ?? '');
+          setW(preferredWorkspace(r.items)?.id ?? '');
         }
       })
       .catch((e) => {
@@ -168,15 +169,6 @@ export function Planning() {
         </Card>
       ) : (
         <>
-          <Field name="Consultório">
-            <select aria-label="Consultório" className={css} value={w} onChange={(e) => setW(e.target.value)}>
-              {spaces.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nome}
-                </option>
-              ))}
-            </select>
-          </Field>
           <Workspace key={w} w={w} write={spaces.find((s) => s.id === w)?.papel !== 'viewer'} />
         </>
       )}

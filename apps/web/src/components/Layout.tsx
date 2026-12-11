@@ -15,6 +15,8 @@ import {
   PlayCircle,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { api, type Workspace } from '@/lib/api';
+import { preferredWorkspace, rememberWorkspace, WORKSPACES_CHANGED } from '@/lib/workspace-preference';
 
 const itens: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/', label: 'Hoje', icon: House },
@@ -32,6 +34,34 @@ const itens: { to: string; label: string; icon: LucideIcon }[] = [
 export function Layout() {
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
+  const [spaces, setSpaces] = useState<Workspace[]>([]);
+  const [active, setActive] = useState('');
+  const [switchRevision, setSwitchRevision] = useState(0);
+  useEffect(() => {
+    let live = true;
+    let sequence = 0;
+    const load = async () => {
+      const current = ++sequence;
+      try {
+        const { items } = await api<{ items: Workspace[] }>('/workspaces');
+        if (!live || current !== sequence) return;
+        setSpaces(items);
+        setActive(preferredWorkspace(items)?.id ?? '');
+      } catch {
+        if (live && current === sequence) {
+          setSpaces([]);
+          setActive('');
+        }
+      }
+    };
+    void load();
+    const refresh = () => void load();
+    window.addEventListener(WORKSPACES_CHANGED, refresh);
+    return () => {
+      live = false;
+      window.removeEventListener(WORKSPACES_CHANGED, refresh);
+    };
+  }, [location.pathname]);
   const [online, setOnline] = useState(navigator.onLine);
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -107,9 +137,12 @@ export function Layout() {
         ))}
       </nav>
       <main className="flex min-w-0 flex-1 flex-col gap-[22px] p-4 md:px-8 md:py-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs font-semibold text-muted-foreground" aria-label="Área atual">
           NutriWay / {itens.find((item) => item.to === location.pathname)?.label ?? 'Consultório'}
         </p>
+        {spaces.length > 0 && <label className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold"><span>Consultório</span><select aria-label="Consultório global" className="min-w-0 max-w-full rounded-xl border border-input bg-card px-3 py-2 text-sm" value={active} onChange={(e) => { const id = e.target.value; if (id === active || !spaces.some(s => s.id === id)) return; if (!confirm('Trocar consultório? Alterações não salvas nesta tela serão descartadas.')) return; rememberWorkspace(id); setActive(id); setSwitchRevision(v => v + 1); }}>{spaces.map(s => <option key={s.id} value={s.id}>{s.nome} · {s.papel === 'owner' ? 'Proprietário' : s.papel === 'professional' ? 'Profissional' : 'Somente leitura'}</option>)}</select></label>}
+        </div>
         <div
           role="status"
           className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"
@@ -124,7 +157,7 @@ export function Layout() {
             · sem sincronização clínica
           </span>
         </div>
-        <Outlet />
+        <Outlet key={switchRevision} />
       </main>
     </div>
   );

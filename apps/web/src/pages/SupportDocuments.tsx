@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
+import { preferredWorkspace } from '@/lib/workspace-preference';
 import { Button } from '@/components/ui/button';
 import { ClinicalDialog } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -81,8 +82,7 @@ function save(name: string, blob: Blob) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export function SupportDocuments({ mode }: { mode: 'support' | 'documents' }) {
-  const [spaces, setSpaces] = useState<Space[]>([]),
-    [w, setW] = useState(''),
+  const [w, setW] = useState(''),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true);
   useEffect(() => {
@@ -90,8 +90,7 @@ export function SupportDocuments({ mode }: { mode: 'support' | 'documents' }) {
     api<{ items: Space[] }>('/workspaces')
       .then((r) => {
         if (live) {
-          setSpaces(r.items);
-          setW(r.items[0]?.id ?? '');
+          setW(preferredWorkspace(r.items)?.id ?? '');
         }
       })
       .catch((e) => {
@@ -125,15 +124,6 @@ export function SupportDocuments({ mode }: { mode: 'support' | 'documents' }) {
         </Card>
       ) : (
         <>
-          <Field label="Consultório">
-            <select aria-label="Consultório" className={css} value={w} onChange={(e) => setW(e.target.value)}>
-              {spaces.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.nome}
-                </option>
-              ))}
-            </select>
-          </Field>
           <Workspace key={w + mode} w={w} mode={mode} />
         </>
       )}
