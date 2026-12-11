@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { moveItem } from '@/lib/reorder';
 import { Link } from 'react-router-dom';
+import { preferredWorkspace } from '@/lib/workspace-preference';
 import { Plus, Undo2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ClinicalDialog, Coverage, MoveButtons, ClinicalHelp } from '@/components/ui/clinical-surfaces';
@@ -151,7 +152,7 @@ function useWorkspace() {
       .then((r) => {
         if (live) {
           setSpaces(r.items);
-          setWorkspace(r.items[0]?.id ?? '');
+          setWorkspace(preferredWorkspace(r.items)?.id ?? '');
         }
       })
       .catch((e) => {
@@ -200,20 +201,6 @@ function NutritionShell({
         </Card>
       ) : (
         <>
-          <Field label="Consultório ativo">
-            <select
-              aria-label="Consultório ativo"
-              className={css}
-              value={w.workspace}
-              onChange={(e) => w.setWorkspace(e.target.value)}
-            >
-              {w.spaces.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.nome} · {x.papel}
-                </option>
-              ))}
-            </select>
-          </Field>
           <div key={w.workspace}>{children(w.workspace, w.write)}</div>
         </>
       )}

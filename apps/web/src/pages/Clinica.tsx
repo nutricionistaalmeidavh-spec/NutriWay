@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
+import { preferredWorkspace, rememberWorkspace, notifyWorkspaceMembership } from '@/lib/workspace-preference';
+import { AnatomyMap } from '@/components/ui/anatomy-map';
 import { Button } from '@/components/ui/button';
 import { ClinicalDialog, WeightTrend, ClinicalHelp } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -84,8 +86,10 @@ function Field({
   onChange,
   type = 'text',
   required = false,
+  id,
 }: {
   label: string;
+  id?: string;
   value: string;
   onChange: (v: string) => void;
   type?: string;
@@ -94,7 +98,13 @@ function Field({
   return (
     <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
       {label}
-      <Input type={type} value={value} required={required} onChange={(e) => onChange(e.target.value)} />
+      <Input
+        id={id}
+        type={type}
+        value={value}
+        required={required}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </label>
   );
 }
@@ -136,6 +146,8 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution'>('overview');
   const [examEdit, setExamEdit] = useState<{ index: number; value: Exam } | null>(null);
   const [agendaDate, setAgendaDate] = useState('');
+  const [reschedule, setReschedule] = useState<Consult | null>(null);
+  const [newDate, setNewDate] = useState('');
   const [appointmentDialog, setAppointmentDialog] = useState(false);
   const [appointment, setAppointment] = useState(''),
     [selected, setSelected] = useState<Consult | null>(null),
@@ -152,7 +164,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   async function refreshIdentity() {
     const r = await api<{ items: Workspace[] }>('/workspaces');
     setWorkspaces(r.items);
-    setWorkspace((old) => (r.items.some((w) => w.id === old) ? old : (r.items[0]?.id ?? '')));
+    const id = preferredWorkspace(r.items)?.id ?? '';
+    rememberWorkspace(id);
+    setWorkspace(id);
+    notifyWorkspaceMembership();
   }
   async function refresh(w = workspace) {
     if (!w) return;
@@ -180,7 +195,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
       .then((r) => {
         if (live) {
           setWorkspaces(r.items);
-          setWorkspace(r.items[0]?.id ?? '');
+          setWorkspace(preferredWorkspace(r.items)?.id ?? '');
         }
       })
       .catch((e) => {
@@ -197,6 +212,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   useResetOnChange([workspace], () => {
     setPatientDialog(false);
     setAppointmentDialog(false);
+    setReschedule(null);
     setProfileOpen(false);
     setExamEdit(null);
     setSelected(null);
@@ -403,21 +419,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
           </div>
           <Card className="gap-3">
             <div className="flex flex-wrap items-end gap-3">
-              <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">
-                Consultório
-                <select
-                  className={fieldClass}
-                  value={workspace}
-                  disabled={busy}
-                  onChange={(e) => setWorkspace(e.target.value)}
-                >
-                  {workspaces.map((w) => (
-                    <option key={w.id} value={w.id}>
-                      {w.nome} · {w.papel}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">Consultório ativo</p>
+                <p className="font-semibold">{active.nome}</p>
+              </div>
               <Button
                 variant="outline"
                 disabled={busy}
@@ -430,6 +435,8 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                     setInvite('');
                     setWorkspaces([]);
                     setWorkspace('');
+                    rememberWorkspace('');
+                    notifyWorkspaceMembership();
                     setRecovery('');
                     setSelected(null);
                     setDraft(emptyDetails());
@@ -842,6 +849,55 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   Limpar filtros
                 </Button>
               </div>
+              {reschedule && (
+                <ClinicalDialog title="Reagendar consulta" busy={busy} onClose={() => setReschedule(null)}>
+                  <p>
+                    <strong>{reschedule.nome}</strong> · atual: {reschedule.data.replace('T', ' ')}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    O prontuário e as avaliações serão preservados. A confirmação retorna para pendente ao
+                    alterar o horário.
+                  </p>
+                  {error && (
+                    <p role="alert" className="text-destructive">
+                      {error}
+                    </p>
+                  )}
+                  <form
+                    className="flex flex-col gap-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void run(async () => {
+                        const result = await api<{ version: number; date: string }>(
+                          base + '/consultations/' + reschedule.id + '/reschedule',
+                          'POST',
+                          { version: reschedule.versao, date: newDate },
+                        );
+                        setSelected((current) =>
+                          current?.id === reschedule.id
+                            ? { ...current, data: result.date, versao: result.version }
+                            : current,
+                        );
+                        setAgendaDate('');
+                        await refresh();
+                        setReschedule(null);
+                        setNotice('Consulta reagendada.');
+                      });
+                    }}
+                  >
+                    <Field
+                      label="Nova data e hora"
+                      type="datetime-local"
+                      value={newDate}
+                      onChange={setNewDate}
+                      required
+                    />
+                    <Button disabled={busy || !newDate || newDate === reschedule.data}>
+                      Confirmar reagendamento
+                    </Button>
+                  </form>
+                </ClinicalDialog>
+              )}
               <div className="max-h-96 overflow-y-auto">
                 {consults
                   .filter(
@@ -860,6 +916,19 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                           {c.data.replace('T', ' ')} · {c.estado} · {c.confirmation ?? 'pendente'}
                         </p>
                       </button>
+                      {write && c.estado === 'rascunho' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            setNewDate(c.data.slice(0, 16));
+                            setReschedule(c);
+                          }}
+                        >
+                          Reagendar consulta
+                        </Button>
+                      )}
                       {write && c.estado === 'rascunho' && (
                         <Button
                           variant="outline"
@@ -1380,6 +1449,7 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
         {keys.map((k) => (
           <Field
             key={k}
+            id={'fold-' + k}
             label={sites[k] + ' (mm)'}
             value={folds[k] ?? ''}
             type="number"
@@ -1388,19 +1458,12 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
         ))}
       </div>
       {keys.length > 0 && (
-        <Card tone="inset">
-          <h3 className="font-semibold">Pontos do protocolo selecionado</h3>
-          <div className="flex flex-wrap gap-2">
-            {keys.map((k) => (
-              <span key={k} className="rounded-lg border bg-card px-3 py-2 text-sm">
-                {sites[k]} · {folds[k] ? folds[k] + ' mm' : 'Pendente'}
-              </span>
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Use o protocolo técnico para localizar e medir cada dobra.
-          </p>
-        </Card>
+        <AnatomyMap
+          sites={sites}
+          active={keys}
+          folds={folds}
+          onChoose={(key) => document.getElementById('fold-' + key)?.focus()}
+        />
       )}
       {problem && (
         <p role="alert" className="text-sm text-destructive">

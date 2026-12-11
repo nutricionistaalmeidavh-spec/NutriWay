@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { preferredWorkspace } from '@/lib/workspace-preference';
 import { motion } from 'motion/react';
 import { CalendarDays, Clock, LogIn, Plus, Utensils } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -57,7 +58,7 @@ export function Painel() {
     (async () => {
       try {
         const { items } = await api<{ items: Workspace[] }>('/workspaces');
-        const workspace = items[0];
+        const workspace = preferredWorkspace(items);
         if (!workspace) {
           if (live) setState({ kind: 'no-workspace' });
           return;

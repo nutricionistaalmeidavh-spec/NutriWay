@@ -917,6 +917,43 @@ export async function clinicalApi(
         if (method === 'PUT' || method === 'POST') {
           if (c.estado !== 'rascunho') return err(409, 'Consulta encerrada');
         }
+        if (method === 'POST' && sub === 'reschedule') {
+          const v = version(b.version);
+          const when = date(b.date);
+          if (!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(when))
+            return err(400, 'Informe data e hora válidas');
+          if (String(c.versao) !== v) return err(409, 'Rascunho alterado em outro dispositivo');
+          if (when === c.data) return json({ ok: true, version: c.versao, date: c.data });
+          try {
+            await db.batch([
+              guarded(
+                w,
+                user,
+                hash,
+                'reschedule',
+                'consulta',
+                rid,
+                "EXISTS(SELECT 1 FROM consultas WHERE workspace_id=? AND id=? AND estado='rascunho' AND versao=?)",
+                [w, rid, v],
+              ),
+              s(
+                "UPDATE consultas SET data=?,versao=versao+1 WHERE workspace_id=? AND id=? AND estado='rascunho' AND versao=?",
+                when,
+                w,
+                rid,
+                v,
+              ),
+              s(
+                "INSERT INTO agenda_confirmations(workspace_id,consulta_id,status) VALUES (?,?,'pendente') ON CONFLICT(workspace_id,consulta_id) DO UPDATE SET status='pendente'",
+                w,
+                rid,
+              ),
+            ]);
+          } catch {
+            return err(409, 'Consulta alterada ou acesso revogado');
+          }
+          return json({ ok: true, version: c.versao + 1, date: when });
+        }
         if ((method === 'PUT' && !sub) || (method === 'POST' && (sub === 'complete' || sub === 'cancel'))) {
           const v = version(b.version);
           if (String(c.versao) !== v) return err(409, 'Rascunho alterado em outro dispositivo');
