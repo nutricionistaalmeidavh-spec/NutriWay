@@ -86,7 +86,10 @@ try {
   await page.getByRole('button', { name: 'Preencher Peitoral' }).click();
   assert.equal(await page.getByLabel('Peitoral (mm)').evaluate((el) => document.activeElement === el), true);
   await page.getByLabel('Peitoral (mm)').fill('12');
-  await page.getByRole('button', { name: 'Preencher Peitoral' }).getByText('12 mm', { exact: true }).waitFor();
+  await page
+    .getByRole('button', { name: 'Preencher Peitoral' })
+    .getByText('12 mm', { exact: true })
+    .waitFor();
   await page.screenshot({ path: 'artifacts/clinical/mapa-anatomico.png', fullPage: true });
   await page.getByLabel('Protocolo de avaliação').selectOption('pediatric');
   await page.getByLabel('Idade completa (meses)').fill('120');

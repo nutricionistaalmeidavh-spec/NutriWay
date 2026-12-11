@@ -98,7 +98,13 @@ function Field({
   return (
     <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
       {label}
-      <Input id={id} type={type} value={value} required={required} onChange={(e) => onChange(e.target.value)} />
+      <Input
+        id={id}
+        type={type}
+        value={value}
+        required={required}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </label>
   );
 }
@@ -411,7 +417,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
           </div>
           <Card className="gap-3">
             <div className="flex flex-wrap items-end gap-3">
-              <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Consultório ativo</p><p className="font-semibold">{active.nome}</p></div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">Consultório ativo</p>
+                <p className="font-semibold">{active.nome}</p>
+              </div>
               <Button
                 variant="outline"
                 disabled={busy}
@@ -838,22 +847,55 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   Limpar filtros
                 </Button>
               </div>
-              {reschedule && <ClinicalDialog title="Reagendar consulta" busy={busy} onClose={() => setReschedule(null)}>
-                <p><strong>{reschedule.nome}</strong> · atual: {reschedule.data.replace('T', ' ')}</p>
-                <p className="text-sm text-muted-foreground">O prontuário e as avaliações serão preservados. A confirmação retorna para pendente ao alterar o horário.</p>
-                {error && <p role="alert" className="text-destructive">{error}</p>}
-                <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void run(async () => {
-                  const result = await api<{version:number;date:string}>(base + '/consultations/' + reschedule.id + '/reschedule', 'POST', {version:reschedule.versao,date:newDate});
-                  setSelected(current => current?.id === reschedule.id ? {...current,data:result.date,versao:result.version} : current);
-                  setAgendaDate('');
-                  await refresh();
-                  setReschedule(null);
-                  setNotice('Consulta reagendada.');
-                }); }}>
-                  <Field label="Nova data e hora" type="datetime-local" value={newDate} onChange={setNewDate} required />
-                  <Button disabled={busy || !newDate || newDate === reschedule.data}>Confirmar reagendamento</Button>
-                </form>
-              </ClinicalDialog>}
+              {reschedule && (
+                <ClinicalDialog title="Reagendar consulta" busy={busy} onClose={() => setReschedule(null)}>
+                  <p>
+                    <strong>{reschedule.nome}</strong> · atual: {reschedule.data.replace('T', ' ')}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    O prontuário e as avaliações serão preservados. A confirmação retorna para pendente ao
+                    alterar o horário.
+                  </p>
+                  {error && (
+                    <p role="alert" className="text-destructive">
+                      {error}
+                    </p>
+                  )}
+                  <form
+                    className="flex flex-col gap-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void run(async () => {
+                        const result = await api<{ version: number; date: string }>(
+                          base + '/consultations/' + reschedule.id + '/reschedule',
+                          'POST',
+                          { version: reschedule.versao, date: newDate },
+                        );
+                        setSelected((current) =>
+                          current?.id === reschedule.id
+                            ? { ...current, data: result.date, versao: result.version }
+                            : current,
+                        );
+                        setAgendaDate('');
+                        await refresh();
+                        setReschedule(null);
+                        setNotice('Consulta reagendada.');
+                      });
+                    }}
+                  >
+                    <Field
+                      label="Nova data e hora"
+                      type="datetime-local"
+                      value={newDate}
+                      onChange={setNewDate}
+                      required
+                    />
+                    <Button disabled={busy || !newDate || newDate === reschedule.data}>
+                      Confirmar reagendamento
+                    </Button>
+                  </form>
+                </ClinicalDialog>
+              )}
               <div className="max-h-96 overflow-y-auto">
                 {consults
                   .filter(
@@ -872,7 +914,19 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                           {c.data.replace('T', ' ')} · {c.estado} · {c.confirmation ?? 'pendente'}
                         </p>
                       </button>
-                      {write && c.estado === 'rascunho' && <Button size="sm" variant="outline" disabled={busy} onClick={() => {setNewDate(c.data.slice(0,16));setReschedule(c);}}>Reagendar consulta</Button>}
+                      {write && c.estado === 'rascunho' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            setNewDate(c.data.slice(0, 16));
+                            setReschedule(c);
+                          }}
+                        >
+                          Reagendar consulta
+                        </Button>
+                      )}
                       {write && c.estado === 'rascunho' && (
                         <Button
                           variant="outline"
@@ -1401,7 +1455,14 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
           />
         ))}
       </div>
-      {keys.length > 0 && <AnatomyMap sites={sites} active={keys} folds={folds} onChoose={(key) => document.getElementById('fold-' + key)?.focus()} />}
+      {keys.length > 0 && (
+        <AnatomyMap
+          sites={sites}
+          active={keys}
+          folds={folds}
+          onChoose={(key) => document.getElementById('fold-' + key)?.focus()}
+        />
+      )}
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}

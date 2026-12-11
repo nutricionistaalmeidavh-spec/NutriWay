@@ -1,7 +1,10 @@
 const KEY = 'nutriway.active-workspace.v1';
 export const WORKSPACES_CHANGED = 'nutriway-workspaces-changed';
 
-export function chooseWorkspace<T extends { id: string }>(items: readonly T[], preferred: string): T | undefined {
+export function chooseWorkspace<T extends { id: string }>(
+  items: readonly T[],
+  preferred: string,
+): T | undefined {
   return items.find((item) => item.id === preferred) ?? items[0];
 }
 

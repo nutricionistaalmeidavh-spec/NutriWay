@@ -927,17 +927,26 @@ export async function clinicalApi(
           try {
             await db.batch([
               guarded(
-                w, user, hash, 'reschedule', 'consulta', rid,
+                w,
+                user,
+                hash,
+                'reschedule',
+                'consulta',
+                rid,
                 "EXISTS(SELECT 1 FROM consultas WHERE workspace_id=? AND id=? AND estado='rascunho' AND versao=?)",
                 [w, rid, v],
               ),
               s(
                 "UPDATE consultas SET data=?,versao=versao+1 WHERE workspace_id=? AND id=? AND estado='rascunho' AND versao=?",
-                when, w, rid, v,
+                when,
+                w,
+                rid,
+                v,
               ),
               s(
                 "INSERT INTO agenda_confirmations(workspace_id,consulta_id,status) VALUES (?,?,'pendente') ON CONFLICT(workspace_id,consulta_id) DO UPDATE SET status='pendente'",
-                w, rid,
+                w,
+                rid,
               ),
             ]);
           } catch {

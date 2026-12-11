@@ -97,11 +97,28 @@ test('account, isolated patients, consultation draft, version conflict, assessme
     );
     assert.equal(evaluation.status, 201);
     assert.equal(evaluation.data.results.resting, 1345.25);
-    assert.equal((await call(path + '/confirmation', 'POST', { status: 'confirmada' }, a.cookie)).status, 200);
-    assert.equal((await call(path + '/reschedule', 'POST', { version: 1, date: '2026-12-10T14:30' }, a.cookie)).status, 409);
-    assert.equal((await call(path + '/reschedule', 'POST', { version: 2, date: '2026-12-10' }, a.cookie)).status, 400);
-    assert.equal((await call(path + '/reschedule', 'POST', { version: 2, date: '2026-12-10T14:30' }, b.cookie)).status, 403);
-    const rescheduled = await call(path + '/reschedule', 'POST', { version: 2, date: '2026-12-10T14:30' }, a.cookie);
+    assert.equal(
+      (await call(path + '/confirmation', 'POST', { status: 'confirmada' }, a.cookie)).status,
+      200,
+    );
+    assert.equal(
+      (await call(path + '/reschedule', 'POST', { version: 1, date: '2026-12-10T14:30' }, a.cookie)).status,
+      409,
+    );
+    assert.equal(
+      (await call(path + '/reschedule', 'POST', { version: 2, date: '2026-12-10' }, a.cookie)).status,
+      400,
+    );
+    assert.equal(
+      (await call(path + '/reschedule', 'POST', { version: 2, date: '2026-12-10T14:30' }, b.cookie)).status,
+      403,
+    );
+    const rescheduled = await call(
+      path + '/reschedule',
+      'POST',
+      { version: 2, date: '2026-12-10T14:30' },
+      a.cookie,
+    );
     assert.equal(rescheduled.status, 200);
     assert.equal(rescheduled.data.version, 3);
     const moved = await call(path, 'GET', undefined, a.cookie);
@@ -109,11 +126,17 @@ test('account, isolated patients, consultation draft, version conflict, assessme
     assert.equal(moved.data.details.complaint, 'Exemplo');
     assert.equal(moved.data.assessments.length, 1);
     const agenda = await call('/w/' + wa + '/consultations', 'GET', undefined, a.cookie);
-    assert.equal(agenda.data.items.find((row: { id: string }) => row.id === c.data.id).confirmation, 'pendente');
+    assert.equal(
+      agenda.data.items.find((row: { id: string }) => row.id === c.data.id).confirmation,
+      'pendente',
+    );
     assert.equal((await call(path + '/complete', 'POST', { version: 3 }, a.cookie)).status, 200);
     assert.equal((await call(path + '/complete', 'POST', { version: 3 }, a.cookie)).status, 200);
     assert.equal((await call(path, 'PUT', { version: 4, details: {} }, a.cookie)).status, 409);
-    assert.equal((await call(path + '/reschedule', 'POST', { version: 4, date: '2026-12-11T09:00' }, a.cookie)).status, 409);
+    assert.equal(
+      (await call(path + '/reschedule', 'POST', { version: 4, date: '2026-12-11T09:00' }, a.cookie)).status,
+      409,
+    );
     const invite = await call('/w/' + wa + '/invites', 'POST', { role: 'viewer' }, a.cookie);
     assert.equal(invite.status, 201);
     assert.equal((await call('/accept-invite', 'POST', { code: invite.data.code }, b.cookie)).status, 200);
