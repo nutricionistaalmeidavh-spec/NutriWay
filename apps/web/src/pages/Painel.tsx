@@ -145,12 +145,27 @@ export function Painel() {
         </div>
       </section>
 
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          ['Consultas hoje', doDia.length],
+          [
+            'Pendentes',
+            doDia.filter((c) => c.estado === 'rascunho' && c.confirmation !== 'cancelada').length,
+          ],
+          ['Planos em rascunho', rascunhos.length],
+        ].map(([label, value]) => (
+          <Card key={label} tone="metric">
+            <p className="text-sm text-muted-foreground">{label}</p>
+            <strong className="text-3xl tabular-nums">{value}</strong>
+          </Card>
+        ))}
+      </div>
       <div className="flex flex-wrap items-start gap-[22px]">
         <Card className="min-w-0 flex-[3_1_480px] gap-3">
           <CardHeader>
             <CardTitle>Agenda de hoje</CardTitle>
             <Button asChild variant="link" size="sm">
-              <Link to="/clinica">Agendar consulta</Link>
+              <Link to="/agenda">Agendar consulta</Link>
             </Button>
           </CardHeader>
           {doDia.length === 0 ? (
@@ -196,7 +211,7 @@ export function Painel() {
         </Card>
 
         <div className="flex min-w-0 flex-[2_1_330px] flex-col gap-[22px]">
-          <Card>
+          <Card tone="feature">
             <p className="flex items-center gap-2 text-[13px] font-bold text-primary">
               <Clock className="size-[18px]" aria-hidden="true" />
               Próximo atendimento

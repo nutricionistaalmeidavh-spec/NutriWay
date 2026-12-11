@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { ClinicalDialog } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -477,6 +478,7 @@ function Documents({
   const [brand, setBrand] = useState<Brand>({ name: '', logo: '' }),
     [brandRevision, setBrandRevision] = useState<number | null>(null),
     [brandNotice, setBrandNotice] = useState('');
+  const [brandOpen, setBrandOpen] = useState(false);
   const brandPath = base + '/document-brand';
   useEffect(() => {
     let live = true;
@@ -642,40 +644,54 @@ function Documents({
   return (
     <div className="flex flex-col gap-4">
       <Card className="gap-3 print:hidden">
-        <CardTitle>Preparar documento</CardTitle>
-        <Field label="Nome da marca">
-          <Input
-            value={brand.name}
-            maxLength={160}
-            onChange={(e) => setBrand((old) => ({ ...old, name: e.target.value }))}
-          />
-        </Field>
-        <Field label="Logotipo">
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) void uploadLogo(f);
-            }}
-          />
-        </Field>
-        {brand.logo && (
-          <>
-            <img
-              src={brand.logo}
-              alt="Logotipo do consultório"
-              className="max-h-24 max-w-40 object-contain"
-            />
-            <Button variant="outline" onClick={() => setBrand((old) => ({ ...old, logo: '' }))}>
-              Remover logotipo
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Preparar documento</CardTitle>
+          <Button variant="outline" onClick={() => setBrandOpen(true)}>
+            Identidade visual
+          </Button>
+        </div>
+        {brandOpen && (
+          <ClinicalDialog title="Identidade visual" variant="drawer" onClose={() => setBrandOpen(false)}>
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
+            <Field label="Nome da marca">
+              <Input
+                value={brand.name}
+                maxLength={160}
+                onChange={(e) => setBrand((old) => ({ ...old, name: e.target.value }))}
+              />
+            </Field>
+            <Field label="Logotipo">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void uploadLogo(f);
+                }}
+              />
+            </Field>
+            {brand.logo && (
+              <>
+                <img
+                  src={brand.logo}
+                  alt="Logotipo do consultório"
+                  className="max-h-24 max-w-40 object-contain"
+                />
+                <Button variant="outline" onClick={() => setBrand((old) => ({ ...old, logo: '' }))}>
+                  Remover logotipo
+                </Button>
+              </>
+            )}
+            <Button variant="outline" disabled={brandRevision === null} onClick={() => void saveBrand()}>
+              Salvar identidade visual
             </Button>
-          </>
+            {brandNotice && <p role="status">{brandNotice}</p>}
+          </ClinicalDialog>
         )}
-        <Button variant="outline" disabled={brandRevision === null} onClick={() => void saveBrand()}>
-          Salvar identidade visual
-        </Button>
-        {brandNotice && <p role="status">{brandNotice}</p>}
         <fieldset disabled={busy} className="flex flex-col gap-3">
           <Field label="Tipo de documento">
             <select
@@ -749,7 +765,15 @@ function Documents({
         {error && <p role="alert">{error}</p>}
       </Card>
       {doc && (
-        <>
+        <ClinicalDialog
+          title="Prévia do documento"
+          variant="wide"
+          onClose={() => {
+            setDoc(null);
+            setReview(false);
+          }}
+        >
+          {error && <p role="alert">{error}</p>}
           <article
             id="nw-print-document"
             className="rounded-xl border bg-white p-6 text-black"
@@ -837,7 +861,7 @@ function Documents({
               desta prévia. Proteja os arquivos exportados.
             </p>
           </Card>
-        </>
+        </ClinicalDialog>
       )}
     </div>
   );

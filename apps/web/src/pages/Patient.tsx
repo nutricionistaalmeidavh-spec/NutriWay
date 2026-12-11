@@ -1,5 +1,6 @@
 import { useState, useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { ClinicalPhoto, ClinicalDialog, WeightTrend } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -146,6 +147,7 @@ function PlanView({ plan }: { plan: Plan }) {
   );
 }
 export function PatientPortal() {
+  const [recordOpen, setRecordOpen] = useState(false);
   const [code, setCode] = useState(''),
     [credential, setCredential] = useState(''),
     [scope, setScope] = useState(''),
@@ -299,9 +301,10 @@ export function PatientPortal() {
     setValue('');
     setImage('');
     setComplete(false);
+    setRecordOpen(false);
   }
   return (
-    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4 sm:p-8">
+    <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4 pb-24 sm:p-8">
       <header>
         <h1 className="text-2xl font-bold">NutriWay · Meu plano</h1>
         <p className="text-sm text-muted-foreground">
@@ -447,9 +450,14 @@ export function PatientPortal() {
           {home && !usable && <p role="alert">A validade offline terminou. Reconecte com seu código.</p>}
           {usable && home && (
             <>
-              <nav aria-label="Áreas do paciente" className="flex flex-wrap gap-2">
+              <nav aria-label="Áreas do paciente" className="nw-patient-nav flex flex-wrap gap-2">
                 {(['plan', 'week', 'journal'] as const).map((t) => (
-                  <Button key={t} variant={tab === t ? 'default' : 'outline'} onClick={() => setTab(t)}>
+                  <Button
+                    key={t}
+                    variant={tab === t ? 'default' : 'outline'}
+                    aria-pressed={tab === t}
+                    onClick={() => setTab(t)}
+                  >
                     {{ plan: 'Plano', week: 'Semana e compras', journal: 'Diário' }[t]}
                   </Button>
                 ))}
@@ -481,97 +489,115 @@ export function PatientPortal() {
               )}
               {tab === 'journal' && (
                 <>
-                  <Card className="gap-3">
-                    <CardTitle>Novo registro</CardTitle>
-                    <Field name="Data">
-                      <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
-                    </Field>
-                    <Field name="Tipo">
-                      <select
-                        aria-label="Tipo"
-                        className={css}
-                        value={kind}
-                        onChange={(e) => {
-                          setKind(e.target.value);
-                          setValue('');
-                          setImage('');
-                        }}
-                      >
-                        {Object.entries({
-                          water: 'Água (ml)',
-                          weight: 'Peso autorrelatado (kg)',
-                          symptom: 'Sintomas',
-                          meal: 'Diário alimentar',
-                          adherence: 'Adesão — dia completo',
-                          photo: 'Foto alimentar',
-                        }).map(([k, v]) => (
-                          <option key={k} value={k}>
-                            {v}
-                          </option>
-                        ))}
-                      </select>
-                    </Field>
-                    {kind === 'adherence' ? (
-                      <>
-                        <Field name="Refeições planejadas">
-                          <Input type="number" value={planned} onChange={(e) => setPlanned(e.target.value)} />
+                  <Button onClick={() => setRecordOpen(true)}>Novo registro</Button>
+                  {recordOpen && (
+                    <ClinicalDialog title="Novo registro" busy={busy} onClose={() => setRecordOpen(false)}>
+                      {msg && <p role="status">{msg}</p>}
+                      <Card className="gap-3">
+                        <Field name="Data">
+                          <Input type="date" value={day} onChange={(e) => setDay(e.target.value)} />
                         </Field>
-                        <Field name="Refeições realizadas conforme plano">
-                          <Input
-                            type="number"
-                            value={completed}
-                            onChange={(e) => setCompleted(e.target.value)}
-                          />
+                        <Field name="Tipo">
+                          <select
+                            aria-label="Tipo"
+                            className={css}
+                            value={kind}
+                            onChange={(e) => {
+                              setKind(e.target.value);
+                              setValue('');
+                              setImage('');
+                            }}
+                          >
+                            {Object.entries({
+                              water: 'Água (ml)',
+                              weight: 'Peso autorrelatado (kg)',
+                              symptom: 'Sintomas',
+                              meal: 'Diário alimentar',
+                              adherence: 'Adesão — dia completo',
+                              photo: 'Foto alimentar',
+                            }).map(([k, v]) => (
+                              <option key={k} value={k}>
+                                {v}
+                              </option>
+                            ))}
+                          </select>
                         </Field>
-                        <label className="flex gap-2">
-                          <input
-                            type="checkbox"
-                            checked={complete}
-                            onChange={(e) => setComplete(e.target.checked)}
-                          />
-                          Confirmei o dia completo
-                        </label>
-                      </>
-                    ) : (
-                      <>
-                        {kind === 'photo' && (
-                          <Field name="Foto">
-                            <input
-                              type="file"
-                              accept="image/*"
-                              onChange={(e) => {
-                                const f = e.target.files?.[0];
-                                if (f) void run(async () => setImage(await photo(f)));
-                              }}
-                            />
-                          </Field>
+                        {kind === 'adherence' ? (
+                          <>
+                            <Field name="Refeições planejadas">
+                              <Input
+                                type="number"
+                                value={planned}
+                                onChange={(e) => setPlanned(e.target.value)}
+                              />
+                            </Field>
+                            <Field name="Refeições realizadas conforme plano">
+                              <Input
+                                type="number"
+                                value={completed}
+                                onChange={(e) => setCompleted(e.target.value)}
+                              />
+                            </Field>
+                            <label className="flex gap-2">
+                              <input
+                                type="checkbox"
+                                checked={complete}
+                                onChange={(e) => setComplete(e.target.checked)}
+                              />
+                              Confirmei o dia completo
+                            </label>
+                          </>
+                        ) : (
+                          <>
+                            {kind === 'photo' && (
+                              <Field name="Foto">
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={(e) => {
+                                    const f = e.target.files?.[0];
+                                    if (f) void run(async () => setImage(await photo(f)));
+                                  }}
+                                />
+                              </Field>
+                            )}
+                            {image && <img className="max-h-48 rounded" src={image} alt="Prévia da foto" />}
+                            <Field
+                              name={
+                                kind === 'water'
+                                  ? 'Quantidade em ml'
+                                  : kind === 'weight'
+                                    ? 'Peso em kg'
+                                    : kind === 'photo'
+                                      ? 'Legenda'
+                                      : 'Descrição'
+                              }
+                            >
+                              <Input
+                                type={kind === 'water' || kind === 'weight' ? 'number' : 'text'}
+                                value={value}
+                                onChange={(e) => setValue(e.target.value)}
+                              />
+                            </Field>
+                          </>
                         )}
-                        {image && <img className="max-h-48 rounded" src={image} alt="Prévia da foto" />}
-                        <Field
-                          name={
-                            kind === 'water'
-                              ? 'Quantidade em ml'
-                              : kind === 'weight'
-                                ? 'Peso em kg'
-                                : kind === 'photo'
-                                  ? 'Legenda'
-                                  : 'Descrição'
-                          }
-                        >
-                          <Input
-                            type={kind === 'water' || kind === 'weight' ? 'number' : 'text'}
-                            value={value}
-                            onChange={(e) => setValue(e.target.value)}
-                          />
-                        </Field>
-                      </>
-                    )}
-                    <Button disabled={busy} onClick={() => void run(add)}>
-                      Registrar
-                    </Button>
-                  </Card>
+                        <Button disabled={busy} onClick={() => void run(add)}>
+                          Registrar
+                        </Button>
+                      </Card>
+                    </ClinicalDialog>
+                  )}
                   <Card>
                     <CardTitle>Registros e evolução</CardTitle>
+                    <WeightTrend
+                      points={[...home.items, ...pending]
+                        .flatMap((r) =>
+                          r.kind === 'weight' && typeof r.payload.kg === 'number'
+                            ? [{ date: r.day, value: r.payload.kg }]
+                            : [],
+                        )
+                        .sort((a, b) => a.date.localeCompare(b.date))}
+                    />
                     <p>
                       Adesão:{' '}
                       {home.adherence.percent === null
@@ -586,7 +612,7 @@ export function PatientPortal() {
                           {r.day} · {r.kind}
                         </strong>
                         {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
-                          <img src={r.payload.data} alt="Foto alimentar" className="max-h-40 rounded" />
+                          <ClinicalPhoto src={r.payload.data} alt="Foto alimentar" />
                         ) : (
                           <p className="text-sm break-words">
                             {Object.entries(r.payload)

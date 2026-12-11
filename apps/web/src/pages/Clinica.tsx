@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { ClinicalDialog, WeightTrend, ClinicalHelp } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 // Curvas OMS (~900 KB) só carregam ao abrir a avaliação pediátrica.
@@ -105,7 +106,7 @@ function Area({ label, value, onChange }: { label: string; value: string; onChan
     </label>
   );
 }
-export function Clinica() {
+export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]),
     [workspace, setWorkspace] = useState('');
   const [mode, setMode] = useState<'login' | 'register' | 'recover' | 'email-reset'>('login'),
@@ -130,6 +131,12 @@ export function Clinica() {
     [sex, setSex] = useState(''),
     [phone, setPhone] = useState(''),
     [contact, setContact] = useState('');
+  const [patientDialog, setPatientDialog] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution'>('overview');
+  const [examEdit, setExamEdit] = useState<{ index: number; value: Exam } | null>(null);
+  const [agendaDate, setAgendaDate] = useState('');
+  const [appointmentDialog, setAppointmentDialog] = useState(false);
   const [appointment, setAppointment] = useState(''),
     [selected, setSelected] = useState<Consult | null>(null),
     [draft, setDraft] = useState<Details>(emptyDetails),
@@ -188,6 +195,10 @@ export function Clinica() {
     };
   }, []);
   useResetOnChange([workspace], () => {
+    setPatientDialog(false);
+    setAppointmentDialog(false);
+    setProfileOpen(false);
+    setExamEdit(null);
     setSelected(null);
     setPatientId('');
     setEditingPatient(null);
@@ -298,7 +309,9 @@ export function Clinica() {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header>
-        <h1 className="text-2xl font-bold">Consultório NutriWay</h1>
+        <h1 className="text-2xl font-bold">
+          {agendaOnly ? 'Agenda de atendimentos' : 'Consultório NutriWay'}
+        </h1>
         <p className="text-sm text-muted-foreground">
           Homologação clínica · use exclusivamente dados fictícios.
         </p>
@@ -326,7 +339,7 @@ export function Clinica() {
       {loading ? (
         <p role="status">Carregando acesso…</p>
       ) : !active ? (
-        <Card className="max-w-xl gap-4">
+        <Card tone="feature" className="mx-auto w-full max-w-xl gap-4">
           <CardTitle>
             {mode === 'login' ? 'Entrar' : mode === 'register' ? 'Criar conta de teste' : 'Recuperar acesso'}
           </CardTitle>
@@ -516,126 +529,78 @@ export function Clinica() {
               ['Consultas em aberto', consults.filter((c) => c.estado === 'rascunho').length],
               ['Consultas concluídas', consults.filter((c) => c.estado === 'concluida').length],
             ].map(([k, v]) => (
-              <Card key={k}>
+              <Card key={k} tone="metric">
                 <p className="text-sm text-muted-foreground">{k}</p>
                 <p className="text-2xl font-bold">{v}</p>
               </Card>
             ))}
           </div>
-          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-            <Card className="gap-4">
-              <CardTitle>Pacientes</CardTitle>
-              <Field label="Buscar paciente" value={query} onChange={setQuery} />
-              <div className="max-h-80 overflow-y-auto">
-                {patients
-                  .filter((p) => p.nome.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')))
-                  .map((p) => (
-                    <div className="flex flex-wrap items-center gap-2 border-b py-2" key={p.id}>
-                      <button
-                        className="min-w-0 flex-1 text-left font-semibold"
-                        onClick={() =>
-                          void run(async () => {
-                            setPatientId(p.id);
-                            setSelected(null);
-                            setEvolution(
-                              (await api<{ items: AssessmentRow[] }>(base + '/evolution/' + p.id)).items,
-                            );
-                          })
-                        }
+          {profileOpen &&
+            patientId &&
+            (() => {
+              const patient = patients.find((p) => p.id === patientId);
+              if (!patient) return null;
+              return (
+                <ClinicalDialog title={patient.nome} variant="drawer" onClose={() => setProfileOpen(false)}>
+                  <nav aria-label="Prontuário do paciente" className="nw-steps flex flex-wrap gap-2">
+                    {(['overview', 'visits', 'evolution'] as const).map((t) => (
+                      <Button
+                        key={t}
+                        size="sm"
+                        variant={profileTab === t ? 'default' : 'outline'}
+                        aria-pressed={profileTab === t}
+                        onClick={() => setProfileTab(t)}
                       >
-                        {p.nome}
-                        {p.arquivado ? ' · Arquivado' : ''}
-                      </button>
-                      {write && (
+                        {{ overview: 'Visão geral', visits: 'Consultas', evolution: 'Evolução' }[t]}
+                      </Button>
+                    ))}
+                  </nav>
+                  {profileTab === 'overview' && (
+                    <Card tone="feature">
+                      <p>{patient.arquivado ? 'Arquivado' : 'Paciente ativo'}</p>
+                      <p>Nascimento: {patient.data_nascimento ?? 'Não informado'}</p>
+                      <p>
+                        {patient.email ?? 'Sem e-mail'} · {patient.telefone ?? 'Sem telefone'}
+                      </p>
+                      <p>
+                        {consults.filter((c) => c.paciente_id === patientId).length} consultas registradas
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        <Button asChild variant="outline">
+                          <Link to="/dietas">Planos</Link>
+                        </Button>
+                        <Button asChild variant="outline">
+                          <Link to="/documentos">Documentos</Link>
+                        </Button>
+                      </div>
+                    </Card>
+                  )}
+                  {profileTab === 'visits' &&
+                    consults
+                      .filter((c) => c.paciente_id === patientId)
+                      .map((c) => (
                         <Button
-                          size="sm"
+                          key={c.id}
                           variant="outline"
-                          disabled={busy}
                           onClick={() => {
-                            setEditingPatient(p);
-                            setPatientName(p.nome);
-                            setBirth(p.data_nascimento ?? '');
-                            setSex(p.sexo ?? '');
-                            setPhone(p.telefone ?? '');
-                            setContact(p.email ?? '');
+                            setProfileOpen(false);
+                            void run(() => openConsult(c.id));
                           }}
                         >
-                          Editar
+                          {c.data.replace('T', ' ')} · {c.estado}
                         </Button>
-                      )}
-                      {write && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => {
-                            if (confirm(p.arquivado ? 'Reativar paciente?' : 'Arquivar paciente?'))
-                              void run(async () => {
-                                await api(base + '/patients/' + p.id, 'PUT', {
-                                  version: p.versao,
-                                  archived: !p.arquivado,
-                                });
-                                await refresh();
-                              });
-                          }}
-                        >
-                          {p.arquivado ? 'Reativar' : 'Arquivar'}
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                {!patients.length && (
-                  <p className="text-sm text-muted-foreground">Nenhum paciente cadastrado.</p>
-                )}
-              </div>
-              {write && (
-                <form
-                  className="flex flex-col gap-3 border-t pt-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void run(async () => {
-                      await api(
-                        base + '/patients' + (editingPatient ? '/' + editingPatient.id : ''),
-                        editingPatient ? 'PUT' : 'POST',
-                        {
-                          name: patientName,
-                          birthDate: birth,
-                          sex,
-                          phone,
-                          email: contact,
-                          ...(editingPatient ? { version: editingPatient.versao } : {}),
-                        },
-                      );
-                      setEditingPatient(null);
-                      setPatientName('');
-                      setBirth('');
-                      setSex('');
-                      setPhone('');
-                      setContact('');
-                      await refresh();
-                      setNotice('Paciente salvo.');
-                    });
-                  }}
-                >
-                  <h2 className="font-semibold">{editingPatient ? 'Editar paciente' : 'Novo paciente'}</h2>
-                  <Field label="Nome do paciente" value={patientName} onChange={setPatientName} required />
-                  <Field label="Nascimento" type="date" value={birth} onChange={setBirth} />
-                  <label className="text-sm font-semibold">
-                    Sexo informado
-                    <select className={fieldClass} value={sex} onChange={(e) => setSex(e.target.value)}>
-                      <option value="">Não informado</option>
-                      <option value="F">Feminino</option>
-                      <option value="M">Masculino</option>
-                      <option value="outro">Outro</option>
-                    </select>
-                  </label>
-                  <Field label="Telefone" value={phone} onChange={setPhone} />
-                  <Field label="E-mail do paciente" type="email" value={contact} onChange={setContact} />
-                  <Button disabled={busy}>{editingPatient ? 'Salvar paciente' : 'Cadastrar paciente'}</Button>
-                  {editingPatient && (
+                      ))}
+                  {profileTab === 'evolution' && <Evolution rows={evolution} />}
+                </ClinicalDialog>
+              );
+            })()}
+          <div className={agendaOnly ? 'grid min-w-0 gap-4' : 'grid min-w-0 gap-4 lg:grid-cols-2'}>
+            {!agendaOnly && (
+              <Card className="gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle>Pacientes</CardTitle>
+                  {write && (
                     <Button
-                      type="button"
-                      variant="outline"
                       onClick={() => {
                         setEditingPatient(null);
                         setPatientName('');
@@ -643,67 +608,247 @@ export function Clinica() {
                         setSex('');
                         setPhone('');
                         setContact('');
+                        setPatientDialog(true);
                       }}
                     >
-                      Cancelar edição
+                      Novo paciente
                     </Button>
                   )}
-                </form>
-              )}
-            </Card>
-            <Card className="gap-4">
-              <CardTitle>Agenda e prontuário</CardTitle>
-              {write && (
-                <form
-                  className="flex flex-col gap-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void run(async () => {
-                      const r = await api<{ id: string }>(base + '/consultations', 'POST', {
-                        patientId,
-                        date: appointment,
-                      });
-                      await refresh();
-                      await openConsult(r.id);
-                      setNotice('Consulta criada.');
-                    });
-                  }}
-                >
-                  <label className="text-sm font-semibold">
-                    Paciente para atendimento
-                    <select
-                      required
-                      className={fieldClass}
-                      value={patientId}
-                      onChange={(e) => {
-                        setPatientId(e.target.value);
-                        setSelected(null);
-                        setEvolution([]);
+                </div>
+                <Field label="Buscar paciente" value={query} onChange={setQuery} />
+                <div className="max-h-80 overflow-y-auto">
+                  {patients
+                    .filter((p) =>
+                      p.nome.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')),
+                    )
+                    .map((p) => (
+                      <div className="flex flex-wrap items-center gap-2 border-b py-2" key={p.id}>
+                        <button
+                          className="min-w-0 flex-1 text-left font-semibold"
+                          onClick={() =>
+                            void run(async () => {
+                              setPatientId(p.id);
+                              setSelected(null);
+                              setProfileTab('overview');
+                              setProfileOpen(true);
+                              setEvolution(
+                                (await api<{ items: AssessmentRow[] }>(base + '/evolution/' + p.id)).items,
+                              );
+                            })
+                          }
+                        >
+                          {p.nome}
+                          {p.arquivado ? ' · Arquivado' : ''}
+                        </button>
+                        {write && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              setPatientDialog(true);
+                              setEditingPatient(p);
+                              setPatientName(p.nome);
+                              setBirth(p.data_nascimento ?? '');
+                              setSex(p.sexo ?? '');
+                              setPhone(p.telefone ?? '');
+                              setContact(p.email ?? '');
+                            }}
+                          >
+                            Editar
+                          </Button>
+                        )}
+                        {write && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              if (confirm(p.arquivado ? 'Reativar paciente?' : 'Arquivar paciente?'))
+                                void run(async () => {
+                                  await api(base + '/patients/' + p.id, 'PUT', {
+                                    version: p.versao,
+                                    archived: !p.arquivado,
+                                  });
+                                  await refresh();
+                                });
+                            }}
+                          >
+                            {p.arquivado ? 'Reativar' : 'Arquivar'}
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  {!patients.length && (
+                    <p className="text-sm text-muted-foreground">Nenhum paciente cadastrado.</p>
+                  )}
+                </div>
+                {write && patientDialog && (
+                  <ClinicalDialog
+                    title={editingPatient ? 'Editar paciente' : 'Novo paciente'}
+                    onClose={() => setPatientDialog(false)}
+                    busy={busy}
+                  >
+                    {error && (
+                      <p role="alert" className="text-destructive">
+                        {error}
+                      </p>
+                    )}
+                    <form
+                      className="flex flex-col gap-3"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        void run(async () => {
+                          await api(
+                            base + '/patients' + (editingPatient ? '/' + editingPatient.id : ''),
+                            editingPatient ? 'PUT' : 'POST',
+                            {
+                              name: patientName,
+                              birthDate: birth,
+                              sex,
+                              phone,
+                              email: contact,
+                              ...(editingPatient ? { version: editingPatient.versao } : {}),
+                            },
+                          );
+                          setEditingPatient(null);
+                          setPatientName('');
+                          setBirth('');
+                          setSex('');
+                          setPhone('');
+                          setContact('');
+                          await refresh();
+                          setNotice('Paciente salvo.');
+                          setPatientDialog(false);
+                        });
                       }}
                     >
-                      <option value="">Selecionar</option>
-                      {patients
-                        .filter((p) => !p.arquivado)
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.nome}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  <Field
-                    label="Data e hora"
-                    type="datetime-local"
-                    value={appointment}
-                    onChange={setAppointment}
-                    required
-                  />
-                  <Button disabled={busy || !patientId}>Agendar consulta</Button>
-                </form>
+                      <Field
+                        label="Nome do paciente"
+                        value={patientName}
+                        onChange={setPatientName}
+                        required
+                      />
+                      <Field label="Nascimento" type="date" value={birth} onChange={setBirth} />
+                      <label className="text-sm font-semibold">
+                        Sexo informado
+                        <select className={fieldClass} value={sex} onChange={(e) => setSex(e.target.value)}>
+                          <option value="">Não informado</option>
+                          <option value="F">Feminino</option>
+                          <option value="M">Masculino</option>
+                          <option value="outro">Outro</option>
+                        </select>
+                      </label>
+                      <Field label="Telefone" value={phone} onChange={setPhone} />
+                      <Field label="E-mail do paciente" type="email" value={contact} onChange={setContact} />
+                      <Button disabled={busy}>
+                        {editingPatient ? 'Salvar paciente' : 'Cadastrar paciente'}
+                      </Button>
+                      {editingPatient && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setEditingPatient(null);
+                            setPatientName('');
+                            setBirth('');
+                            setSex('');
+                            setPhone('');
+                            setContact('');
+                          }}
+                        >
+                          Cancelar edição
+                        </Button>
+                      )}
+                    </form>
+                  </ClinicalDialog>
+                )}
+              </Card>
+            )}
+            <Card className="gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle>Agenda e prontuário</CardTitle>
+                {write && <Button onClick={() => setAppointmentDialog(true)}>Novo atendimento</Button>}
+              </div>
+              {write && appointmentDialog && (
+                <ClinicalDialog
+                  title="Agendar atendimento"
+                  onClose={() => setAppointmentDialog(false)}
+                  busy={busy}
+                >
+                  {error && (
+                    <p role="alert" className="text-destructive">
+                      {error}
+                    </p>
+                  )}
+                  <form
+                    className="flex flex-col gap-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void run(async () => {
+                        const r = await api<{ id: string }>(base + '/consultations', 'POST', {
+                          patientId,
+                          date: appointment,
+                        });
+                        await refresh();
+                        await openConsult(r.id);
+                        setNotice('Consulta criada.');
+                        setAppointmentDialog(false);
+                      });
+                    }}
+                  >
+                    <label className="text-sm font-semibold">
+                      Paciente para atendimento
+                      <select
+                        required
+                        className={fieldClass}
+                        value={patientId}
+                        onChange={(e) => {
+                          setPatientId(e.target.value);
+                          setSelected(null);
+                          setEvolution([]);
+                        }}
+                      >
+                        <option value="">Selecionar</option>
+                        {patients
+                          .filter((p) => !p.arquivado)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.nome}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <Field
+                      label="Data e hora"
+                      type="datetime-local"
+                      value={appointment}
+                      onChange={setAppointment}
+                      required
+                    />
+                    <Button disabled={busy || !patientId}>Agendar consulta</Button>
+                  </form>
+                </ClinicalDialog>
               )}
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label="Filtrar por data" type="date" value={agendaDate} onChange={setAgendaDate} />
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setAgendaDate('');
+                    setPatientId('');
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              </div>
               <div className="max-h-96 overflow-y-auto">
                 {consults
-                  .filter((c) => !patientId || c.paciente_id === patientId)
+                  .filter(
+                    (c) =>
+                      (!patientId || c.paciente_id === patientId) &&
+                      (!agendaDate || c.data.startsWith(agendaDate)),
+                  )
                   .map((c) => (
                     <div key={c.id} className="flex flex-wrap items-center gap-2 border-b p-2">
                       <button
@@ -756,8 +901,8 @@ export function Clinica() {
             </Card>
           </div>
           {selected && (
-            <Card className="gap-4">
-              <div className="flex flex-wrap justify-between gap-2">
+            <Card tone="feature" className="gap-4">
+              <div className="nw-editor-header flex flex-wrap justify-between gap-2">
                 <CardTitle>
                   Atendimento · {patients.find((p) => p.id === selected.paciente_id)?.nome} ·{' '}
                   {selected.estado}
@@ -772,7 +917,7 @@ export function Clinica() {
                   Fechar
                 </Button>
               </div>
-              <nav aria-label="Etapas do atendimento" className="flex flex-wrap gap-2">
+              <nav aria-label="Etapas do atendimento" className="nw-steps flex flex-wrap gap-2">
                 {steps.map((s, i) => (
                   <Button
                     key={s}
@@ -935,7 +1080,51 @@ export function Clinica() {
                       Exames opcionais, sem interpretação automática.
                     </p>
                     {draft.exams.map((r, i) => (
-                      <div key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2">
+                      <div
+                        key={i}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
+                      >
+                        <div>
+                          <strong>{r.marker || 'Marcador não informado'}</strong>
+                          <p className="text-sm">
+                            {r.value} {r.unit} · {r.date}
+                          </p>
+                          <p className="text-xs text-muted-foreground">{r.reference}</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            onClick={() => setExamEdit({ index: i, value: { ...r } })}
+                          >
+                            Editar exame
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            onClick={() =>
+                              setDraft((d) => ({ ...d, exams: d.exams.filter((_, j) => i !== j) }))
+                            }
+                          >
+                            Remover exame
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        setExamEdit({
+                          index: -1,
+                          value: { marker: '', value: '', unit: '', reference: '', date: '' },
+                        })
+                      }
+                    >
+                      Adicionar exame
+                    </Button>
+                    {examEdit && (
+                      <ClinicalDialog
+                        title={examEdit.index < 0 ? 'Adicionar exame' : 'Editar exame'}
+                        onClose={() => setExamEdit(null)}
+                      >
                         {(['marker', 'value', 'unit', 'reference', 'date'] as const).map((k) => (
                           <Field
                             key={k}
@@ -949,36 +1138,29 @@ export function Clinica() {
                               }[k]
                             }
                             type={k === 'date' ? 'date' : 'text'}
-                            value={r[k]}
+                            value={examEdit.value[k]}
                             onChange={(v) =>
-                              setDraft((d) => ({
-                                ...d,
-                                exams: d.exams.map((row, j) => (i === j ? { ...row, [k]: v } : row)),
-                              }))
+                              setExamEdit((old) => (old ? { ...old, value: { ...old.value, [k]: v } } : null))
                             }
                           />
                         ))}
                         <Button
-                          variant="outline"
-                          onClick={() =>
-                            setDraft((d) => ({ ...d, exams: d.exams.filter((_, j) => i !== j) }))
-                          }
+                          disabled={!examEdit.value.marker.trim() || !examEdit.value.value.trim()}
+                          onClick={() => {
+                            setDraft((d) => ({
+                              ...d,
+                              exams:
+                                examEdit.index < 0
+                                  ? [...d.exams, examEdit.value]
+                                  : d.exams.map((r, i) => (i === examEdit.index ? examEdit.value : r)),
+                            }));
+                            setExamEdit(null);
+                          }}
                         >
-                          Remover exame
+                          Salvar exame no rascunho
                         </Button>
-                      </div>
-                    ))}
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        setDraft((d) => ({
-                          ...d,
-                          exams: [...d.exams, { marker: '', value: '', unit: '', reference: '', date: '' }],
-                        }))
-                      }
-                    >
-                      Adicionar exame
-                    </Button>
+                      </ClinicalDialog>
+                    )}
                   </>
                 )}
                 {step === 5 && (
@@ -1048,9 +1230,18 @@ export function Clinica() {
   );
 }
 function Evolution({ rows }: { rows: AssessmentRow[] }) {
+  const points = rows
+    .flatMap((row) => {
+      const input = JSON.parse(row.input_json) as { weight?: number };
+      return typeof input.weight === 'number' && Number.isFinite(input.weight)
+        ? [{ date: row.created_at.slice(0, 10), value: input.weight }]
+        : [];
+    })
+    .sort((a, b) => a.date.localeCompare(b.date));
   return rows.length > 0 ? (
     <div className="overflow-x-auto">
       <h2 className="mb-2 font-semibold">Histórico de avaliações</h2>
+      <WeightTrend points={points} />
       <table className="w-full text-left text-sm">
         <thead>
           <tr>
@@ -1083,7 +1274,9 @@ function Evolution({ rows }: { rows: AssessmentRow[] }) {
         </tbody>
       </table>
     </div>
-  ) : null;
+  ) : (
+    <p className="text-sm text-muted-foreground">Nenhuma avaliação registrada.</p>
+  );
 }
 function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> }) {
   const [weight, setWeight] = useState(''),
@@ -1140,6 +1333,7 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
   return (
     <div className="flex flex-col gap-3">
       <h2 className="font-semibold">Avaliação adulta e gasto energético</h2>
+      <ClinicalHelp text="Preencha as medidas observadas, selecione o protocolo apropriado e revise as estimativas. Nenhuma dobra ausente deve ser presumida." />
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" checked={eligible} onChange={(e) => setEligible(e.target.checked)} />
         Confirmo adulto elegível para o protocolo, sem gestação ou condição que invalide a estimativa.
@@ -1193,6 +1387,21 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
           />
         ))}
       </div>
+      {keys.length > 0 && (
+        <Card tone="inset">
+          <h3 className="font-semibold">Pontos do protocolo selecionado</h3>
+          <div className="flex flex-wrap gap-2">
+            {keys.map((k) => (
+              <span key={k} className="rounded-lg border bg-card px-3 py-2 text-sm">
+                {sites[k]} · {folds[k] ? folds[k] + ' mm' : 'Pendente'}
+              </span>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Use o protocolo técnico para localizar e medir cada dobra.
+          </p>
+        </Card>
+      )}
       {problem && (
         <p role="alert" className="text-sm text-destructive">
           {problem}

@@ -1,12 +1,17 @@
 import * as React from 'react';
 import { cn } from '@/lib/utils';
 
-function Card({ className, ...props }: React.ComponentProps<'div'>) {
+function Card({
+  className,
+  tone = 'default',
+  ...props
+}: React.ComponentProps<'div'> & { tone?: 'default' | 'feature' | 'metric' | 'inset' }) {
   return (
     <div
       data-slot="card"
+      data-tone={tone}
       className={cn(
-        'bg-card text-card-foreground flex flex-col gap-4 rounded-[22px] border border-sidebar-border/70 p-4 shadow-sm sm:p-6',
+        'bg-card text-card-foreground flex flex-col gap-4 rounded-[22px] border border-sidebar-border/70 p-4 sm:p-6',
         className,
       )}
       {...props}

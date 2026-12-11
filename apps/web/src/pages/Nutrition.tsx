@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { moveItem } from '@/lib/reorder';
 import { Link } from 'react-router-dom';
 import { Plus, Undo2, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ClinicalDialog, Coverage, MoveButtons, ClinicalHelp } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -338,6 +340,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
   const c = useCatalog(w);
   const [tab, setTab] = useState<'list' | 'food' | 'recipe' | 'import'>('list'),
     [selected, setSelected] = useState<Food | null>(null),
+    [gallery, setGallery] = useState(false),
     [message, setMessage] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
@@ -392,8 +395,8 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
           {error}
         </p>
       )}
-      {tab === 'list' && (
-        <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+      {(tab === 'list' || tab === 'food') && (
+        <div className="grid min-w-0 gap-4">
           <Card className="gap-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <TextField label="Buscar por nome, código ou grupo" value={c.q} onChange={c.setQ} />
@@ -415,40 +418,79 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
               {c.total} resultados · {c.loading ? 'carregando' : 'por 100 g'}
             </p>
             {c.error && <p role="alert">{c.error}</p>}
-            <div className="max-h-[560px] overflow-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="sticky top-0 bg-card">
-                  <tr>
-                    {['Alimento', 'Fonte', 'kcal', 'P (g)', 'C (g)', 'G (g)'].map((x) => (
-                      <th key={x} className="p-2">
-                        {x}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {c.items.map((f) => (
-                    <tr key={f.id} className="border-b hover:bg-accent">
-                      <td className="p-2">
-                        <button className="text-left font-medium text-primary" onClick={() => setSelected(f)}>
-                          {f.name}
-                        </button>
-                        {f.brand && <p className="text-xs text-muted-foreground">{f.brand}</p>}
-                      </td>
-                      <td className="p-2 text-xs">
-                        {f.source} · {f.code}
-                      </td>
-                      {(['kcal', 'protein', 'carb', 'fat'] as const).map((k) => (
-                        <td className="p-2" key={k}>
-                          {fmt(f.nutrients[k])}
-                        </td>
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant={!gallery ? 'default' : 'outline'}
+                aria-pressed={!gallery}
+                onClick={() => setGallery(false)}
+              >
+                Lista
+              </Button>
+              <Button
+                size="sm"
+                variant={gallery ? 'default' : 'outline'}
+                aria-pressed={gallery}
+                onClick={() => setGallery(true)}
+              >
+                Galeria
+              </Button>
+            </div>
+            {gallery ? (
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {c.items.map((f) => (
+                  <button key={f.id} className="nw-gallery-item" onClick={() => setSelected(f)}>
+                    <span className="text-xs font-semibold text-primary">
+                      {f.recipe ? 'Receita' : f.group || 'Alimento'}
+                    </span>
+                    <strong>{f.name}</strong>
+                    <span className="text-sm">{fmt(f.nutrients.kcal)} kcal / 100 g</span>
+                    <span className="text-xs text-muted-foreground">
+                      {f.source} · {f.edition}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="max-h-[560px] overflow-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="sticky top-0 bg-card">
+                    <tr>
+                      {['Alimento', 'Fonte', 'kcal', 'P (g)', 'C (g)', 'G (g)'].map((x) => (
+                        <th key={x} className="p-2">
+                          {x}
+                        </th>
                       ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-              {!c.items.length && !c.loading && <p className="p-3">Nenhum alimento encontrado.</p>}
-            </div>
+                  </thead>
+                  <tbody>
+                    {c.items.map((f) => (
+                      <tr key={f.id} className="border-b hover:bg-accent">
+                        <td className="p-2">
+                          <button
+                            className="text-left font-medium text-primary"
+                            onClick={() => setSelected(f)}
+                          >
+                            {f.name}
+                          </button>
+                          {f.brand && <p className="text-xs text-muted-foreground">{f.brand}</p>}
+                        </td>
+                        <td className="p-2 text-xs">
+                          {f.source} · {f.code}
+                        </td>
+                        {(['kcal', 'protein', 'carb', 'fat'] as const).map((k) => (
+                          <td className="p-2" key={k}>
+                            {fmt(f.nutrients[k])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {!c.items.length && !c.loading && <p className="p-3">Nenhum alimento encontrado.</p>}
+              </div>
+            )}
+            {gallery && !c.items.length && !c.loading && <p>Nenhum alimento encontrado.</p>}
             <div className="flex justify-between gap-2">
               <Button
                 variant="outline"
@@ -466,83 +508,94 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
               </Button>
             </div>
           </Card>
-          <Card className="gap-3 self-start">
-            <CardTitle>{selected?.name ?? 'Composição nutricional'}</CardTitle>
-            {selected ? (
-              <>
-                <p className="text-sm">
-                  {selected.source} · {selected.edition} · código {selected.code}
-                </p>
-                {nutrientKeys.map((k) => (
-                  <div key={k} className="flex justify-between gap-2 text-sm">
-                    <span>{labels[k]}</span>
-                    <strong>{fmt(selected.nutrients[k])}</strong>
-                  </div>
-                ))}
-                <p className="text-xs text-muted-foreground">
-                  Traços: {selected.traces.join(', ') || 'nenhum marcado'}. Alérgenos:{' '}
-                  {selected.allergens === null
-                    ? 'não informados'
-                    : selected.allergens.join(', ') || 'nenhum declarado pelo cadastro'}
-                  .
-                </p>
-                {selected.measures.map((m) => (
-                  <p key={m.name} className="text-sm">
-                    {m.name}: {fmt(m.grams)} g
-                  </p>
-                ))}
-                {Object.entries(selected.micros).length > 0 && (
-                  <details>
-                    <summary className="cursor-pointer font-medium text-sm">Vitaminas e minerais</summary>
-                    {Object.entries(selected.micros).map(([k, v]) => (
-                      <div key={k} className="flex justify-between gap-2 text-xs py-1">
-                        <span>{k}</span>
-                        <span>{fmt(v)}</span>
+          {selected && (
+            <ClinicalDialog title={selected.name} variant="drawer" onClose={() => setSelected(null)}>
+              <Card tone="inset" className="gap-3">
+                <CardTitle>Composição nutricional por 100 g</CardTitle>
+                {selected ? (
+                  <>
+                    <p className="text-sm">
+                      {selected.source} · {selected.edition} · código {selected.code}
+                    </p>
+                    {nutrientKeys.map((k) => (
+                      <div key={k} className="flex justify-between gap-2 text-sm">
+                        <span>{labels[k]}</span>
+                        <strong>{fmt(selected.nutrients[k])}</strong>
                       </div>
                     ))}
-                  </details>
-                )}
-                {selected.recipe && (
-                  <>
-                    <p className="font-medium">
-                      Ficha técnica · {selected.recipe.category || 'Preparação'} ·{' '}
-                      {selected.recipe.servings ?? 1} porções
+                    <p className="text-xs text-muted-foreground">
+                      Traços: {selected.traces.join(', ') || 'nenhum marcado'}. Alérgenos:{' '}
+                      {selected.allergens === null
+                        ? 'não informados'
+                        : selected.allergens.join(', ') || 'nenhum declarado pelo cadastro'}
+                      .
                     </p>
-                    <p>
-                      Rendimento: {fmt(selected.recipe.yieldGrams)} g ·{' '}
-                      {fmt(selected.recipe.yieldGrams / (selected.recipe.servings ?? 1))} g/porção
-                    </p>
-                    <p>Preparo: {selected.recipe.prepMinutes ?? 'Não informado'} min</p>
-                    {selected.recipe.ingredients.map((i, j) => (
-                      <p key={j} className="text-sm">
-                        {i.food.name} · bruto {fmt(i.grossGrams ?? i.grams)} g · líquido {fmt(i.grams)} g
+                    {selected.measures.map((m) => (
+                      <p key={m.name} className="text-sm">
+                        {m.name}: {fmt(m.grams)} g
                       </p>
                     ))}
-                    <p className="whitespace-pre-wrap text-sm">{selected.recipe.instructions}</p>
+                    {Object.entries(selected.micros).length > 0 && (
+                      <details>
+                        <summary className="cursor-pointer font-medium text-sm">Vitaminas e minerais</summary>
+                        {Object.entries(selected.micros).map(([k, v]) => (
+                          <div key={k} className="flex justify-between gap-2 text-xs py-1">
+                            <span>{k}</span>
+                            <span>{fmt(v)}</span>
+                          </div>
+                        ))}
+                      </details>
+                    )}
+                    {selected.recipe && (
+                      <>
+                        <p className="font-medium">
+                          Ficha técnica · {selected.recipe.category || 'Preparação'} ·{' '}
+                          {selected.recipe.servings ?? 1} porções
+                        </p>
+                        <p>
+                          Rendimento: {fmt(selected.recipe.yieldGrams)} g ·{' '}
+                          {fmt(selected.recipe.yieldGrams / (selected.recipe.servings ?? 1))} g/porção
+                        </p>
+                        <p>Preparo: {selected.recipe.prepMinutes ?? 'Não informado'} min</p>
+                        {selected.recipe.ingredients.map((i, j) => (
+                          <p key={j} className="text-sm">
+                            {i.food.name} · bruto {fmt(i.grossGrams ?? i.grams)} g · líquido {fmt(i.grams)} g
+                          </p>
+                        ))}
+                        <p className="whitespace-pre-wrap text-sm">{selected.recipe.instructions}</p>
+                      </>
+                    )}
                   </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Selecione um alimento para ver a composição, fonte e medidas.
+                  </p>
                 )}
-              </>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Selecione um alimento para ver a composição, fonte e medidas.
-              </p>
-            )}
-            <p className="text-xs text-muted-foreground">
-              Fonte TACO: NEPA/UNICAMP, 4ª edição, 2011. Valores em traços/ausentes não são zeros.
-            </p>
-          </Card>
+                <p className="text-xs text-muted-foreground">
+                  Fonte TACO: NEPA/UNICAMP, 4ª edição, 2011. Valores em traços/ausentes não são zeros.
+                </p>
+              </Card>
+            </ClinicalDialog>
+          )}
         </div>
       )}
       {tab === 'food' && (
-        <NewFood
-          busy={busy}
-          onSave={(data) =>
-            void run(async () => {
-              await api(base + '/foods', 'POST', data);
-              done('Alimento cadastrado.');
-            })
-          }
-        />
+        <ClinicalDialog title="Novo alimento" onClose={() => setTab('list')} busy={busy}>
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+          <NewFood
+            busy={busy}
+            onSave={(data) =>
+              void run(async () => {
+                await api(base + '/foods', 'POST', data);
+                done('Alimento cadastrado.');
+              })
+            }
+          />
+        </ClinicalDialog>
       )}
       {tab === 'recipe' && (
         <Recipe
@@ -850,6 +903,7 @@ export function DietPlans() {
 }
 function Plans({ w, write }: { w: string; write: boolean }) {
   const base = '/w/' + w;
+  const [newPlan, setNewPlan] = useState(false);
   const [patients, setPatients] = useState<Patient[]>([]),
     [consults, setConsults] = useState<Consultation[]>([]),
     [rows, setRows] = useState<PlanRow[]>([]),
@@ -918,86 +972,98 @@ function Plans({ w, write }: { w: string; write: boolean }) {
         />
       ) : (
         <>
-          <Card className="gap-4">
-            <CardTitle>Novo plano</CardTitle>
-            {write ? (
-              <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Paciente">
-                    <select
-                      aria-label="Paciente"
-                      className={css}
-                      value={patient}
-                      onChange={(e) => {
-                        setPatient(e.target.value);
-                        setConsult('');
-                      }}
-                    >
-                      <option value="">Selecionar paciente</option>
-                      {patients
-                        .filter((p) => !p.arquivado)
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.nome}
-                          </option>
-                        ))}
-                    </select>
-                  </Field>
-                  <TextField label="Título do plano" value={title} onChange={setTitle} />
-                  <Field label="Origem">
-                    <select
-                      aria-label="Origem"
-                      className={css}
-                      value={mode}
-                      onChange={(e) => setMode(e.target.value)}
-                    >
-                      <option value="blank">Em branco</option>
-                      <option value="model">Modelo de refeições</option>
-                      <option value="recall">Recordatório da consulta</option>
-                    </select>
-                  </Field>
-                  {mode === 'recall' && (
-                    <Field label="Consulta com recordatório">
+          {write && (
+            <div className="flex justify-end">
+              <Button onClick={() => setNewPlan(true)}>Novo plano</Button>
+            </div>
+          )}
+          {write && newPlan && (
+            <ClinicalDialog title="Novo plano" onClose={() => setNewPlan(false)} busy={busy}>
+              {error && (
+                <p role="alert" className="text-destructive">
+                  {error}
+                </p>
+              )}
+              {write ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <Field label="Paciente">
                       <select
-                        aria-label="Consulta com recordatório"
+                        aria-label="Paciente"
                         className={css}
-                        value={consult}
-                        onChange={(e) => setConsult(e.target.value)}
+                        value={patient}
+                        onChange={(e) => {
+                          setPatient(e.target.value);
+                          setConsult('');
+                        }}
                       >
-                        <option value="">Selecionar consulta</option>
-                        {consults
-                          .filter((c) => c.paciente_id === patient)
-                          .map((c) => (
-                            <option key={c.id} value={c.id}>
-                              {c.data.replace('T', ' ')}
+                        <option value="">Selecionar paciente</option>
+                        {patients
+                          .filter((p) => !p.arquivado)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.nome}
                             </option>
                           ))}
                       </select>
                     </Field>
-                  )}
-                </div>
-                <Button
-                  disabled={busy || !patient || !title.trim() || (mode === 'recall' && !consult)}
-                  onClick={() =>
-                    void run(async () => {
-                      const r = await api<{ id: string }>(base + '/diet-plans', 'POST', {
-                        patientId: patient,
-                        title,
-                        mode,
-                        consultationId: consult,
-                      });
-                      await open(r.id);
-                    })
-                  }
-                >
-                  <Plus size={16} />
-                  Criar rascunho
-                </Button>
-              </>
-            ) : (
-              <p>Seu perfil permite apenas consulta.</p>
-            )}
-          </Card>
+                    <TextField label="Título do plano" value={title} onChange={setTitle} />
+                    <Field label="Origem">
+                      <select
+                        aria-label="Origem"
+                        className={css}
+                        value={mode}
+                        onChange={(e) => setMode(e.target.value)}
+                      >
+                        <option value="blank">Em branco</option>
+                        <option value="model">Modelo de refeições</option>
+                        <option value="recall">Recordatório da consulta</option>
+                      </select>
+                    </Field>
+                    {mode === 'recall' && (
+                      <Field label="Consulta com recordatório">
+                        <select
+                          aria-label="Consulta com recordatório"
+                          className={css}
+                          value={consult}
+                          onChange={(e) => setConsult(e.target.value)}
+                        >
+                          <option value="">Selecionar consulta</option>
+                          {consults
+                            .filter((c) => c.paciente_id === patient)
+                            .map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.data.replace('T', ' ')}
+                              </option>
+                            ))}
+                        </select>
+                      </Field>
+                    )}
+                  </div>
+                  <Button
+                    disabled={busy || !patient || !title.trim() || (mode === 'recall' && !consult)}
+                    onClick={() =>
+                      void run(async () => {
+                        const r = await api<{ id: string }>(base + '/diet-plans', 'POST', {
+                          patientId: patient,
+                          title,
+                          mode,
+                          consultationId: consult,
+                        });
+                        await open(r.id);
+                        setNewPlan(false);
+                      })
+                    }
+                  >
+                    <Plus size={16} />
+                    Criar rascunho
+                  </Button>
+                </>
+              ) : (
+                <p>Seu perfil permite apenas consulta.</p>
+              )}
+            </ClinicalDialog>
+          )}
           <Card className="gap-3">
             <CardTitle>Prescrições e rascunhos</CardTitle>
             {rows.length ? (
@@ -1062,6 +1128,10 @@ function PlanEditor({
     [picker, setPicker] = useState<{ meal: number; item?: number; recall?: number } | null>(null),
     [incomplete, setIncomplete] = useState(false),
     [targets, setTargets] = useState(false);
+  const [periodOpen, setPeriodOpen] = useState(false);
+  const [publishOpen, setPublishOpen] = useState(false);
+  const [collapsedMeals, setCollapsedMeals] = useState<number[]>([]);
+  const [dragMeal, setDragMeal] = useState<number | null>(null);
   const editable = write && detail.status === 'rascunho';
   const remember = (f: Food) => setFoods((old) => new Map(old).set(f.id, f));
   const update = (fn: (d: Draft) => Draft) => {
@@ -1153,7 +1223,7 @@ function PlanEditor({
   }
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      <header className="nw-editor-header flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold">{draft.title}</h2>
           <p className="text-sm text-muted-foreground">
@@ -1262,86 +1332,105 @@ function PlanEditor({
               />
             </Field>
           </Card>
-          <Card className="gap-3">
-            <CardTitle>Periodização nutricional (opcional)</CardTitle>
-            <label className="flex gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={Boolean(draft.periodization)}
-                onChange={(e) =>
-                  update((d) => ({
-                    ...d,
-                    reviewed: false,
-                    periodization: e.target.checked
-                      ? {
-                          kind: 'training',
-                          label: 'Treino',
-                          targetKcal: null,
-                          proteinG: null,
-                          carbG: null,
-                          fatG: null,
-                        }
-                      : undefined,
-                  }))
-                }
-              />
-              Definir metas específicas para este tipo de dia
-            </label>
-            {draft.periodization && (
-              <>
-                <Field label="Tipo de dia">
-                  <select
-                    aria-label="Tipo de dia"
-                    className={css}
-                    value={draft.periodization.kind}
+          <Card tone="inset" className="gap-3">
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <CardTitle>Periodização nutricional (opcional)</CardTitle>
+              <Button variant="outline" onClick={() => setPeriodOpen(true)}>
+                Configurar periodização
+              </Button>
+            </div>
+            <p className="text-sm">{draft.periodization ? draft.periodization.label : 'Não configurada'}</p>
+          </Card>
+          {periodOpen && (
+            <ClinicalDialog
+              title="Periodização nutricional"
+              variant="drawer"
+              onClose={() => setPeriodOpen(false)}
+            >
+              <Card className="gap-3">
+                <label className="flex gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(draft.periodization)}
                     onChange={(e) =>
                       update((d) => ({
                         ...d,
                         reviewed: false,
-                        periodization: { ...d.periodization!, kind: e.target.value as Periodization['kind'] },
+                        periodization: e.target.checked
+                          ? {
+                              kind: 'training',
+                              label: 'Treino',
+                              targetKcal: null,
+                              proteinG: null,
+                              carbG: null,
+                              fatG: null,
+                            }
+                          : undefined,
                       }))
                     }
-                  >
-                    <option value="training">Treino</option>
-                    <option value="rest">Descanso</option>
-                    <option value="competition">Competição</option>
-                    <option value="custom">Personalizado</option>
-                  </select>
-                </Field>
-                <TextField
-                  label="Identificação do dia"
-                  value={draft.periodization.label}
-                  onChange={(v) =>
-                    update((d) => ({
-                      ...d,
-                      reviewed: false,
-                      periodization: { ...d.periodization!, label: v },
-                    }))
-                  }
-                />
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {(['targetKcal', 'proteinG', 'carbG', 'fatG'] as const).map((k, i) => (
-                    <NumberField
-                      key={k}
-                      label={['Energia (kcal)', 'Proteínas (g)', 'Carboidratos (g)', 'Gorduras (g)'][i]}
-                      value={draft.periodization![k]}
+                  />
+                  Definir metas específicas para este tipo de dia
+                </label>
+                {draft.periodization && (
+                  <>
+                    <Field label="Tipo de dia">
+                      <select
+                        aria-label="Tipo de dia"
+                        className={css}
+                        value={draft.periodization.kind}
+                        onChange={(e) =>
+                          update((d) => ({
+                            ...d,
+                            reviewed: false,
+                            periodization: {
+                              ...d.periodization!,
+                              kind: e.target.value as Periodization['kind'],
+                            },
+                          }))
+                        }
+                      >
+                        <option value="training">Treino</option>
+                        <option value="rest">Descanso</option>
+                        <option value="competition">Competição</option>
+                        <option value="custom">Personalizado</option>
+                      </select>
+                    </Field>
+                    <TextField
+                      label="Identificação do dia"
+                      value={draft.periodization.label}
                       onChange={(v) =>
                         update((d) => ({
                           ...d,
                           reviewed: false,
-                          periodization: { ...d.periodization!, [k]: v },
+                          periodization: { ...d.periodization!, label: v },
                         }))
                       }
                     />
-                  ))}
-                </div>
-                <p className="text-xs">
-                  Crie planos distintos para treino e descanso e selecione cada versão no calendário. Metas
-                  não alteram automaticamente os alimentos.
-                </p>
-              </>
-            )}
-          </Card>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {(['targetKcal', 'proteinG', 'carbG', 'fatG'] as const).map((k, i) => (
+                        <NumberField
+                          key={k}
+                          label={['Energia (kcal)', 'Proteínas (g)', 'Carboidratos (g)', 'Gorduras (g)'][i]}
+                          value={draft.periodization![k]}
+                          onChange={(v) =>
+                            update((d) => ({
+                              ...d,
+                              reviewed: false,
+                              periodization: { ...d.periodization!, [k]: v },
+                            }))
+                          }
+                        />
+                      ))}
+                    </div>
+                    <p className="text-xs">
+                      Crie planos distintos para treino e descanso e selecione cada versão no calendário.
+                      Metas não alteram automaticamente os alimentos.
+                    </p>
+                  </>
+                )}
+              </Card>
+            </ClinicalDialog>
+          )}
           {draft.unmapped.length > 0 && (
             <Card className="gap-3">
               <CardTitle>Recordatório a revisar</CardTitle>
@@ -1385,149 +1474,225 @@ function PlanEditor({
             </Card>
           )}
           {draft.meals.map((m, mi) => (
-            <Card key={mi} className="gap-3">
-              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_130px]">
-                <TextField
-                  label="Refeição"
-                  value={m.name}
-                  onChange={(v) => patchMeal(mi, (x) => ({ ...x, name: v }))}
-                />
-                <TextField
-                  label="Horário"
-                  type="time"
-                  value={m.time}
-                  onChange={(v) => patchMeal(mi, (x) => ({ ...x, time: v }))}
-                />
-                <NumberField
-                  label="Meta (kcal)"
-                  value={m.targetKcal}
-                  onChange={(v) => patchMeal(mi, (x) => ({ ...x, targetKcal: v }))}
-                />
-              </div>
-              {m.items.map((i, ii) => {
-                const f = foods.get(i.foodId);
-                return (
-                  <div key={ii} className="flex flex-col gap-2 rounded-xl border p-3">
-                    <div className="flex flex-wrap justify-between gap-2">
-                      <div>
-                        <strong>{f?.name ?? i.foodId}</strong>
-                        <p className="text-xs text-muted-foreground">
-                          {f?.source} ·{' '}
-                          {fmt(f?.nutrients.kcal == null ? null : (f.nutrients.kcal * i.grams) / 100)} kcal
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() =>
-                          patchMeal(mi, (x) => ({ ...x, items: x.items.filter((_, j) => ii !== j) }))
-                        }
-                      >
-                        Remover
-                      </Button>
-                    </div>
-                    <NumberField
-                      label={'Gramas de ' + (f?.name ?? 'alimento')}
-                      value={i.grams}
-                      min={0.001}
-                      onChange={(v) => patchItem(mi, ii, (x) => ({ ...x, grams: v ?? 0 }))}
+            <Card
+              key={mi}
+              className="nw-meal gap-3"
+              onDragOver={(e) => {
+                if (editable && dragMeal !== null) e.preventDefault();
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (editable && dragMeal !== null) {
+                  update((d) => ({ ...d, reviewed: false, meals: moveItem(d.meals, dragMeal, mi) }));
+                  setCollapsedMeals([]);
+                }
+                setDragMeal(null);
+              }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  aria-expanded={!collapsedMeals.includes(mi)}
+                  onClick={() =>
+                    setCollapsedMeals((old) =>
+                      old.includes(mi) ? old.filter((i) => i !== mi) : [...old, mi],
+                    )
+                  }
+                >
+                  {m.name || 'Refeição'} · {m.items.length} itens {collapsedMeals.includes(mi) ? '▾' : '▴'}
+                </Button>
+                {editable && (
+                  <div className="flex items-center gap-2">
+                    <span
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData('text/plain', String(mi));
+                        setDragMeal(mi);
+                      }}
+                      onDragEnd={() => setDragMeal(null)}
+                      className="cursor-grab rounded-lg border px-3 py-2 text-xs"
+                      aria-hidden="true"
+                    >
+                      Arrastar
+                    </span>
+                    <MoveButtons
+                      index={mi}
+                      length={draft.meals.length}
+                      name={m.name || 'refeição'}
+                      onMove={(from, to) => {
+                        update((d) => ({ ...d, reviewed: false, meals: moveItem(d.meals, from, to) }));
+                        setCollapsedMeals([]);
+                      }}
                     />
-                    {f && f.measures.length > 0 && (
-                      <Field label="Medida caseira (1 unidade)">
-                        <select
-                          className={css}
-                          value=""
-                          onChange={(e) => {
-                            const m = e.target.value === '' ? undefined : f.measures[Number(e.target.value)];
-                            if (m) patchItem(mi, ii, (x) => ({ ...x, grams: portionGrams(1, m.grams) }));
-                          }}
-                        >
-                          <option value="">Selecionar medida</option>
-                          {f.measures.map((m, j) => (
-                            <option key={j} value={j}>
-                              {m.name} ({m.grams} g)
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
-                    )}
-                    {i.substitutions.map((a, j) => (
-                      <div
-                        key={j}
-                        className="grid items-end gap-2 rounded-lg bg-muted p-2 sm:grid-cols-[1fr_110px_auto]"
-                      >
-                        <p className="text-sm">
-                          Alternativa: {foods.get(a.foodId)?.name ?? a.foodId} ·{' '}
-                          {fmt(
-                            foods.get(a.foodId)?.nutrients.kcal == null
-                              ? null
-                              : (foods.get(a.foodId)!.nutrients.kcal! * a.grams) / 100,
-                          )}{' '}
-                          kcal
-                        </p>
-                        <NumberField
-                          label="Gramas da alternativa"
-                          value={a.grams}
-                          min={0.001}
-                          onChange={(v) =>
-                            patchItem(mi, ii, (x) => ({
-                              ...x,
-                              substitutions: x.substitutions.map((z, k) =>
-                                j === k ? { ...z, grams: v ?? 0 } : z,
-                              ),
-                            }))
-                          }
-                        />
+                  </div>
+                )}
+              </div>
+              <div
+                hidden={collapsedMeals.includes(mi)}
+                className={collapsedMeals.includes(mi) ? 'hidden' : 'flex flex-col gap-3'}
+              >
+                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_130px]">
+                  <TextField
+                    label="Refeição"
+                    value={m.name}
+                    onChange={(v) => patchMeal(mi, (x) => ({ ...x, name: v }))}
+                  />
+                  <TextField
+                    label="Horário"
+                    type="time"
+                    value={m.time}
+                    onChange={(v) => patchMeal(mi, (x) => ({ ...x, time: v }))}
+                  />
+                  <NumberField
+                    label="Meta (kcal)"
+                    value={m.targetKcal}
+                    onChange={(v) => patchMeal(mi, (x) => ({ ...x, targetKcal: v }))}
+                  />
+                </div>
+                {m.items.map((i, ii) => {
+                  const f = foods.get(i.foodId);
+                  return (
+                    <div key={ii} className="flex flex-col gap-2 rounded-xl border p-3">
+                      <div className="flex flex-wrap justify-between gap-2">
+                        <div>
+                          <strong>{f?.name ?? i.foodId}</strong>
+                          {editable && (
+                            <MoveButtons
+                              index={ii}
+                              length={m.items.length}
+                              name={f?.name ?? 'alimento'}
+                              onMove={(from, to) =>
+                                patchMeal(mi, (x) => ({ ...x, items: moveItem(x.items, from, to) }))
+                              }
+                            />
+                          )}
+                          <p className="text-xs text-muted-foreground">
+                            {f?.source} ·{' '}
+                            {fmt(f?.nutrients.kcal == null ? null : (f.nutrients.kcal * i.grams) / 100)} kcal
+                          </p>
+                        </div>
                         <Button
-                          variant="outline"
                           size="sm"
+                          variant="ghost"
                           onClick={() =>
-                            patchItem(mi, ii, (x) => ({
-                              ...x,
-                              substitutions: x.substitutions.filter((_, k) => j !== k),
-                            }))
+                            patchMeal(mi, (x) => ({ ...x, items: x.items.filter((_, j) => ii !== j) }))
                           }
                         >
-                          Retirar
+                          Remover
                         </Button>
                       </div>
-                    ))}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={i.substitutions.length >= 4}
-                      onClick={() => setPicker({ meal: mi, item: ii })}
-                    >
-                      Adicionar substituição
-                    </Button>
-                  </div>
-                );
-              })}
-              <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" onClick={() => setPicker({ meal: mi })}>
-                  <Plus size={16} />
-                  Adicionar alimento
-                </Button>
-                <Button
-                  variant="ghost"
-                  disabled={draft.meals.length <= 1 || draft.unmapped.some((r) => r.meal === m.name)}
-                  onClick={() => {
-                    if (confirm('Remover refeição?'))
-                      update((d) => ({ ...d, reviewed: false, meals: d.meals.filter((_, j) => mi !== j) }));
-                  }}
-                >
-                  Remover refeição
-                </Button>
-                <span className="ml-auto text-sm">
-                  {summary ? (
-                    <TotalValue
-                      total={summary.meals[mi]?.totals.kcal ?? { value: 0, subtotal: 0, count: 0, known: 0 }}
-                    />
-                  ) : (
-                    '—'
-                  )}{' '}
-                  kcal
-                </span>
+                      <NumberField
+                        label={'Gramas de ' + (f?.name ?? 'alimento')}
+                        value={i.grams}
+                        min={0.001}
+                        onChange={(v) => patchItem(mi, ii, (x) => ({ ...x, grams: v ?? 0 }))}
+                      />
+                      {f && f.measures.length > 0 && (
+                        <Field label="Medida caseira (1 unidade)">
+                          <select
+                            className={css}
+                            value=""
+                            onChange={(e) => {
+                              const m =
+                                e.target.value === '' ? undefined : f.measures[Number(e.target.value)];
+                              if (m) patchItem(mi, ii, (x) => ({ ...x, grams: portionGrams(1, m.grams) }));
+                            }}
+                          >
+                            <option value="">Selecionar medida</option>
+                            {f.measures.map((m, j) => (
+                              <option key={j} value={j}>
+                                {m.name} ({m.grams} g)
+                              </option>
+                            ))}
+                          </select>
+                        </Field>
+                      )}
+                      {i.substitutions.length > 0 && (
+                        <details className="nw-details" open>
+                          <summary>Substituições ({i.substitutions.length})</summary>
+                          {i.substitutions.map((a, j) => (
+                            <div
+                              key={j}
+                              className="grid items-end gap-2 rounded-lg bg-muted p-2 sm:grid-cols-[1fr_110px_auto]"
+                            >
+                              <p className="text-sm">
+                                Alternativa: {foods.get(a.foodId)?.name ?? a.foodId} ·{' '}
+                                {fmt(
+                                  foods.get(a.foodId)?.nutrients.kcal == null
+                                    ? null
+                                    : (foods.get(a.foodId)!.nutrients.kcal! * a.grams) / 100,
+                                )}{' '}
+                                kcal
+                              </p>
+                              <NumberField
+                                label="Gramas da alternativa"
+                                value={a.grams}
+                                min={0.001}
+                                onChange={(v) =>
+                                  patchItem(mi, ii, (x) => ({
+                                    ...x,
+                                    substitutions: x.substitutions.map((z, k) =>
+                                      j === k ? { ...z, grams: v ?? 0 } : z,
+                                    ),
+                                  }))
+                                }
+                              />
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() =>
+                                  patchItem(mi, ii, (x) => ({
+                                    ...x,
+                                    substitutions: x.substitutions.filter((_, k) => j !== k),
+                                  }))
+                                }
+                              >
+                                Retirar
+                              </Button>
+                            </div>
+                          ))}
+                        </details>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={i.substitutions.length >= 4}
+                        onClick={() => setPicker({ meal: mi, item: ii })}
+                      >
+                        Adicionar substituição
+                      </Button>
+                    </div>
+                  );
+                })}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button variant="outline" onClick={() => setPicker({ meal: mi })}>
+                    <Plus size={16} />
+                    Adicionar alimento
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    disabled={draft.meals.length <= 1 || draft.unmapped.some((r) => r.meal === m.name)}
+                    onClick={() => {
+                      if (confirm('Remover refeição?'))
+                        update((d) => ({ ...d, reviewed: false, meals: d.meals.filter((_, j) => mi !== j) }));
+                    }}
+                  >
+                    Remover refeição
+                  </Button>
+                  <span className="ml-auto text-sm">
+                    {summary ? (
+                      <TotalValue
+                        total={
+                          summary.meals[mi]?.totals.kcal ?? { value: 0, subtotal: 0, count: 0, known: 0 }
+                        }
+                      />
+                    ) : (
+                      '—'
+                    )}{' '}
+                    kcal
+                  </span>
+                </div>
               </div>
             </Card>
           ))}
@@ -1545,22 +1710,20 @@ function PlanEditor({
             Nova refeição
           </Button>
           {picker && (
-            <Card className="gap-2">
-              <div className="flex justify-between">
-                <CardTitle>
-                  {picker.item === undefined ? 'Selecionar alimento' : 'Selecionar substituição'}
-                </CardTitle>
-                <Button variant="ghost" onClick={() => setPicker(null)}>
-                  Fechar busca
-                </Button>
-              </div>
+            <ClinicalDialog
+              title={picker.item === undefined ? 'Selecionar alimento' : 'Selecionar substituição'}
+              description="Busque no catálogo e adicione à refeição atual."
+              variant="drawer"
+              onClose={() => setPicker(null)}
+            >
               <FoodSearch w={w} onPick={pick} />
-            </Card>
+            </ClinicalDialog>
           )}
         </fieldset>
         <div className="flex flex-col gap-4 xl:sticky xl:top-4 self-start">
-          <Card className="gap-3">
+          <Card tone="feature" className="gap-3">
             <CardTitle>Total do dia</CardTitle>
+            <ClinicalHelp text="Os totais usam alimentos principais. Substituições e dados ausentes não entram como valores presumidos. As metas são definidas pelo profissional." />
             {summary ? (
               nutrientKeys.map((k) => (
                 <div key={k} className="flex flex-wrap items-center justify-between gap-2">
@@ -1577,6 +1740,7 @@ function PlanEditor({
               Substituições não entram no total principal. Valores parciais não representam o total completo.
             </p>
             {draft.targetKcal !== null && <p className="text-sm">Meta: {fmt(draft.targetKcal)} kcal</p>}
+            <Coverage value={summary?.totals.kcal.value ?? null} target={draft.targetKcal} />
           </Card>
           {summary && (
             <Card className="gap-2">
@@ -1663,24 +1827,39 @@ function PlanEditor({
                   draft.unmapped.length > 0 ||
                   Boolean(summary?.restrictions.length)
                 }
-                onClick={() => {
-                  if (confirm('Publicar esta versão de homologação? O snapshot será imutável.'))
-                    void run(async () => {
-                      const rev = dirty ? await save() : revision;
-                      await api(path + '/publish', 'POST', {
-                        revision: rev,
-                        reviewed: true,
-                        acceptIncomplete: incomplete,
-                        acceptTargetConflict: targets,
-                      });
-                      await onRefresh(detail.id);
-                      setNotice('Plano publicado.');
-                    });
-                }}
+                onClick={() => setPublishOpen(true)}
               >
                 <ShieldCheck size={16} />
                 Publicar versão
               </Button>
+              {publishOpen && (
+                <ClinicalDialog title="Revisar publicação" busy={busy} onClose={() => setPublishOpen(false)}>
+                  <p>
+                    Plano: <strong>{draft.title}</strong> · versão {detail.version}
+                  </p>
+                  <p>A publicação preserva um snapshot imutável. Confirme somente após revisão clínica.</p>
+                  {error && <p role="alert">{error}</p>}
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        const rev = dirty ? await save() : revision;
+                        await api(path + '/publish', 'POST', {
+                          revision: rev,
+                          reviewed: true,
+                          acceptIncomplete: incomplete,
+                          acceptTargetConflict: targets,
+                        });
+                        setPublishOpen(false);
+                        await onRefresh(detail.id);
+                        setNotice('Plano publicado.');
+                      })
+                    }
+                  >
+                    Confirmar publicação
+                  </Button>
+                </ClinicalDialog>
+              )}
             </Card>
           )}
           {!editable && (

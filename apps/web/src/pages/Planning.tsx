@@ -10,6 +10,7 @@ import {
 const ProteinQuality = lazy(() => import('./ProteinQuality').then((m) => ({ default: m.ProteinQuality })));
 import { Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
+import { ClinicalDialog, ClinicalPhoto, Coverage, ClinicalHelp } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -226,9 +227,14 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
             ))}
         </select>
       </Field>
-      <nav aria-label="Módulos de planejamento" className="flex flex-wrap gap-2">
+      <nav aria-label="Módulos de planejamento" className="nw-steps flex flex-wrap gap-2">
         {(['lab', 'solver', 'week', 'calendar', 'portal'] as const).map((t) => (
-          <Button key={t} variant={tab === t ? 'default' : 'outline'} onClick={() => setTab(t)}>
+          <Button
+            key={t}
+            variant={tab === t ? 'default' : 'outline'}
+            aria-pressed={tab === t}
+            onClick={() => setTab(t)}
+          >
             {
               {
                 lab: 'Laboratório',
@@ -389,7 +395,9 @@ function Lab({ base, plans }: { base: string; plans: Plan[] }) {
                         }
                       />
                     </td>
-                    <td className="p-2">{n.adequacy === null ? '—' : fmt(n.adequacy, 1) + '%'}</td>
+                    <td className="p-2">
+                      {n.adequacy === null ? '—' : <Coverage value={n.adequacy} target={100} />}
+                    </td>
                     {other && (
                       <td className="p-2">
                         {other.nutrients[k]?.value == null ? '—' : fmt(other.nutrients[k].value)}
@@ -978,13 +986,15 @@ function AccessPanel({
         </>
       )}
       {code && (
-        <div className="rounded-lg border p-3">
-          <p className="text-sm">Código confidencial (copie e entregue por canal seguro):</p>
-          <p className="break-all font-mono select-all">{code}</p>
-          <Button variant="outline" onClick={() => setCode('')}>
-            Ocultar código
-          </Button>
-        </div>
+        <ClinicalDialog title="Código de acesso do paciente" onClose={() => setCode('')}>
+          <div className="rounded-lg border p-3">
+            <p className="text-sm">Código confidencial (copie e entregue por canal seguro):</p>
+            <p className="break-all font-mono select-all">{code}</p>
+            <Button variant="outline" onClick={() => setCode('')}>
+              Ocultar código
+            </Button>
+          </div>
+        </ClinicalDialog>
       )}
       {!window.nutriwayDesktop && (
         <Button variant="outline" asChild>
@@ -1035,12 +1045,11 @@ function AccessPanel({
               </strong>
               {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
                 <>
-                  <img
-                    className="max-h-40 max-w-full rounded"
+                  <ClinicalPhoto
                     src={r.payload.data}
                     alt="Foto alimentar autorrelatada"
+                    caption={String(r.payload.caption ?? '')}
                   />
-                  <p>{String(r.payload.caption ?? '')}</p>
                 </>
               ) : (
                 <p className="break-words">
@@ -1153,6 +1162,7 @@ function CalendarPlanner({
     <div className="flex flex-col gap-4">
       <Card className="gap-3">
         <CardTitle>Cardápios por período</CardTitle>
+        <ClinicalHelp text="Atribua apenas versões publicadas. O calendário mantém as alterações como rascunho até salvar. As propostas de economia não substituem planos automaticamente." />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field name="Visualização">
             <select
@@ -1175,9 +1185,22 @@ function CalendarPlanner({
         </Button>
         {data && (
           <>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            <div
+              className={
+                mode === 'month'
+                  ? 'grid gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7'
+                  : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'
+              }
+            >
               {dates.map((d, i) => (
-                <div key={d} className="rounded-lg border p-3">
+                <div
+                  key={d}
+                  className={
+                    ids[i]
+                      ? 'rounded-xl border border-primary/30 bg-secondary/40 p-3'
+                      : 'rounded-xl border bg-muted p-3'
+                  }
+                >
                   <Field name={d}>
                     <select
                       aria-label={'Plano de ' + d}
