@@ -15,11 +15,7 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - name: Resolve pinned MIT dependencies
-        run: |
-          npm install --save-exact -w @nutriway/web three@0.180.0
-          npm install --save-dev --save-exact -w @nutriway/web @types/three@0.180.0
-          npm ci
+      - run: npm ci
       - name: Format and commit
         run: |
           npm run format

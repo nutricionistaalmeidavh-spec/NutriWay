@@ -504,3 +504,6 @@ input:not([type='checkbox']):not([type='radio']) {
   font-weight: 600;
   padding: 4px;
 }
+
+.nw-anatomy-3d-pin::before { content:''; position:absolute; left:50%; top:50%; width:var(--leader-length,0); height:1px; background:#315641; transform:rotate(var(--leader-angle,0rad)); transform-origin:left; pointer-events:none; }
+.nw-anatomy-3d-pin span {position:relative; z-index:1;}
