@@ -3,6 +3,7 @@ import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace, rememberWorkspace, notifyWorkspaceMembership } from '@/lib/workspace-preference';
 import { AnatomyMap } from '@/components/ui/anatomy-map';
+import { measurementScope } from '@/lib/anatomy';
 import { Button } from '@/components/ui/button';
 import { ClinicalDialog, WeightTrend, ClinicalHelp } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -11,7 +12,7 @@ import { Input } from '@/components/ui/input';
 const Pediatric = lazy(() => import('./Pediatric').then((m) => ({ default: m.Pediatric })));
 import { anamnesisTemplates } from '../../../../packages/shared/src/templates';
 import type { GrowthInput } from '../../../../packages/shared/src/growth';
-import { calculateAssessment, type AssessmentInput } from '../../../../packages/shared/src/assessment';
+import { calculateAssessment, assessmentFoldSites, type AssessmentInput } from '../../../../packages/shared/src/assessment';
 type Workspace = { id: string; nome: string; papel: 'owner' | 'professional' | 'viewer' };
 type Patient = {
   id: string;
@@ -1355,30 +1356,13 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
     [formula, setFormula] = useState<AssessmentInput['formula']>('mifflin'),
     [activity, setActivity] = useState('1.4'),
     [protocol, setProtocol] = useState<AssessmentInput['protocol']>('none'),
-    [folds, setFolds] = useState<Record<string, string>>({}),
+    [foldDrafts, setFoldDrafts] = useState<Record<string, Record<string, string>>>({}),
     [waist, setWaist] = useState(''),
     [hip, setHip] = useState(''),
     [eligible, setEligible] = useState(false);
-  const sites: Record<string, string> = {
-    chest: 'Peitoral',
-    midaxillary: 'Axilar média',
-    triceps: 'Tríceps',
-    subscapular: 'Subescapular',
-    abdomen: 'Abdominal',
-    suprailiac: 'Suprailíaca',
-    thigh: 'Coxa',
-    biceps: 'Bíceps',
-  };
-  const keys =
-    protocol === 'none'
-      ? []
-      : protocol === 'pollock7'
-        ? ['chest', 'midaxillary', 'triceps', 'subscapular', 'abdomen', 'suprailiac', 'thigh']
-        : protocol === 'pollock3'
-          ? sex === 'M'
-            ? ['chest', 'abdomen', 'thigh']
-            : ['triceps', 'suprailiac', 'thigh']
-          : ['biceps', 'triceps', 'subscapular', 'suprailiac'];
+  const scope = measurementScope(protocol, sex);
+  const folds = foldDrafts[scope] ?? {};
+  const keys = assessmentFoldSites(protocol, sex);
   const input: AssessmentInput = {
     weight: Number(weight),
     height: Number(height),
@@ -1446,24 +1430,9 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
             <option value="durnin">Durnin–Womersley</option>
           </select>
         </label>
-        {keys.map((k) => (
-          <Field
-            key={k}
-            id={'fold-' + k}
-            label={sites[k] + ' (mm)'}
-            value={folds[k] ?? ''}
-            type="number"
-            onChange={(v) => setFolds((old) => ({ ...old, [k]: v }))}
-          />
-        ))}
       </div>
       {keys.length > 0 && (
-        <AnatomyMap
-          sites={sites}
-          active={keys}
-          folds={folds}
-          onChoose={(key) => document.getElementById('fold-' + key)?.focus()}
-        />
+        <AnatomyMap key={scope} sex={sex} protocol={protocol} active={keys} folds={folds} onChange={(key,value) => setFoldDrafts(old => ({...old,[scope]:{...old[scope],[key]:value}}))} />
       )}
       {problem && (
         <p role="alert" className="text-sm text-destructive">

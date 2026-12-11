@@ -1,133 +1,96 @@
+import { useId, useState } from 'react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { validFold, type AssessmentInput, type FoldSite } from '../../../../../packages/shared/src/assessment.ts';
+import { foldGuide, foldProgress, fullViewport, pointViewport, viewLabels, type AnatomyView } from '@/lib/anatomy';
 
-const locations: Record<string, { x: number; y: number; n: number }> = {
-  chest: { x: 76, y: 87, n: 1 },
-  midaxillary: { x: 194, y: 107, n: 2 },
-  triceps: { x: 318, y: 115, n: 3 },
-  subscapular: { x: 283, y: 100, n: 4 },
-  abdomen: { x: 69, y: 130, n: 5 },
-  suprailiac: { x: 93, y: 143, n: 6 },
-  thigh: { x: 82, y: 190, n: 7 },
-  biceps: { x: 111, y: 111, n: 8 },
-};
-
-function Body({ x, back = false }: { x: number; back?: boolean }) {
-  return (
-    <g
-      transform={'translate(' + x + ' 0)'}
-      fill="#e5eee7"
-      stroke="#799083"
-      strokeWidth="1.5"
-      strokeLinejoin="round"
-    >
-      <ellipse cx="0" cy="27" rx="15" ry="20" />
-      <path d="M-9 45 L-10 54 Q-23 55 -32 65 L-41 93 -49 133 -55 151 Q-55 160 -49 160 L-41 151 -30 118 -23 90 -20 128 -26 155 -20 205 -14 239 -15 260 -23 269 Q-25 274 -15 274 L-2 271 0 202 2 271 15 274 Q25 274 23 269 L15 260 14 239 20 205 26 155 20 128 23 90 30 118 41 151 49 160 Q55 160 55 151 L49 133 41 93 32 65 Q23 55 10 54 L9 45" />
-      <path
-        d={
-          back
-            ? 'M0 55 L0 151 M-21 76 Q-13 95 -4 95 M21 76 Q13 95 4 95 M-20 156 Q-10 166 0 161 Q10 166 20 156'
-            : 'M-23 80 Q-12 92 -2 87 M23 80 Q12 92 2 87 M0 93 L0 146 M-20 146 Q0 153 20 146 M-16 209 L-5 209 M5 209 L16 209'
-        }
-        fill="none"
-        opacity=".65"
-      />
-    </g>
-  );
+// Original vector surface anatomy. The drawings are deliberately schematic; no third-party art.
+function Figure({ sex, view, gradient }: {sex: AssessmentInput['sex']; view: AnatomyView; gradient: string}) {
+  const female=sex==='F', back=view==='back';
+  const stroke='#72867b';
+  const body= female
+    ? 'M99 50 L99 62 Q85 64 69 72 Q57 80 51 98 L42 125 30 165 21 195 Q18 202 24 205 Q31 207 37 197 L52 172 63 140 72 113 Q79 138 81 153 Q82 169 69 195 Q62 212 68 238 L77 278 Q79 291 78 309 L81 350 78 365 Q66 372 71 379 L96 379 Q102 376 100 367 L100 346 104 306 107 275 110 237 113 275 116 306 120 346 120 367 Q118 376 124 379 L149 379 Q154 372 142 365 L139 350 142 309 Q141 291 143 278 L152 238 Q158 212 151 195 Q138 169 139 153 Q141 138 148 113 L157 140 168 172 183 197 Q189 207 196 205 Q202 202 199 195 L190 165 178 125 169 98 Q163 80 151 72 Q135 64 121 62 L121 50 Z'
+    : 'M98 50 L98 62 Q83 64 67 71 Q51 76 47 93 L38 126 28 165 19 194 Q15 203 23 206 Q30 207 36 197 L51 171 62 140 70 111 Q76 138 80 156 Q84 173 76 192 Q70 210 75 238 L81 278 Q84 292 83 308 L86 350 82 365 Q69 372 74 379 L98 379 Q105 376 102 367 L103 346 107 306 108 273 110 238 112 273 113 306 117 346 118 367 Q115 376 122 379 L146 379 Q151 372 138 365 L134 350 137 308 Q136 292 139 278 L145 238 Q150 210 144 192 Q136 173 140 156 Q144 138 150 111 L158 140 169 171 184 197 Q190 207 197 206 Q205 203 201 194 L192 165 182 126 173 93 Q169 76 153 71 Q137 64 122 62 L122 50 Z';
+  return <g stroke={stroke} strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round" fill={'url(#'+gradient+')'}>
+    {view==='side' ? <>
+      <path d="M112 11 Q138 12 138 37 Q138 50 124 57 L124 65 Q142 73 145 100 L143 129 Q140 151 145 174 Q156 193 149 221 L137 267 Q134 286 136 307 L132 350 134 365 Q139 374 132 379 H98 Q89 375 99 369 L110 363 109 345 111 306 110 282 99 244 Q88 217 91 197 L92 172 Q84 155 88 137 L86 112 Q80 95 88 79 L101 64 101 53 Q90 47 91 39 L83 35 92 29 Q93 13 112 11Z" />
+      <path d={female?'M91 86 Q78 92 82 104 Q85 110 94 109 M94 146 Q101 161 95 178 M145 172 Q157 194 149 216':'M92 86 Q81 98 89 112 M96 141 Q103 158 96 177 M145 174 Q152 191 148 211'} fill="none" />
+      <path d="M117 76 Q132 77 135 91 L133 123 130 152 138 191 Q141 202 135 205 Q129 207 126 198 L117 173 114 145 108 111 Q102 90 117 76Z" opacity=".94" />
+      <path d="M100 26 L104 26 M97 43 Q103 45 107 42 M126 217 Q119 246 123 274 M118 291 Q125 297 132 293 M122 315 L118 351" fill="none" opacity=".65"/>
+    </> : <>
+      <path d="M91 27 Q91 11 110 8 Q129 11 129 27 L128 43 Q125 56 110 59 Q95 56 92 43 Z" />
+      <path d="M91 30 Q84 28 87 39 L93 43 M129 30 Q136 28 133 39 L127 43" fill="none"/>
+      <path d={body}/>
+      {!back && <g fill="none" opacity=".65"><path d="M98 29 Q102 27 106 30 M114 30 Q118 27 122 29 M110 33 L108 40 L112 40 M105 47 Q110 49 115 47 M99 66 L110 75 121 66"/><path d={female?'M73 93 Q83 89 96 99 Q106 111 101 123 Q88 130 78 120 M147 93 Q137 89 124 99 Q114 111 119 123 Q132 130 142 120':'M73 85 Q88 81 106 94 L106 112 Q90 122 73 111 M147 85 Q132 81 114 94 L114 112 Q130 122 147 111'}/><path d="M110 121 L110 183 M85 146 Q97 151 104 149 M135 146 Q123 151 116 149 M108 164 Q110 168 112 164 M79 185 Q89 190 104 201 M141 185 Q131 190 116 201 M82 213 Q87 238 85 266 M138 213 Q133 238 135 266 M81 286 Q89 291 98 286 M139 286 Q131 291 122 286 M91 307 L93 347 M129 307 L127 347"/></g>}
+      {back && <g fill="none" opacity=".73"><path d="M110 67 L110 189 M73 83 Q87 82 104 105 Q94 125 80 118 Q74 109 73 83 M147 83 Q133 82 116 105 Q126 125 140 118 Q146 109 147 83 M91 132 Q95 147 104 156 M129 132 Q125 147 116 156 M77 192 Q92 185 110 202 Q128 185 143 192 M110 202 L110 232 M79 237 Q87 259 91 278 M141 237 Q133 259 129 278 M83 305 Q91 316 91 347 M137 305 Q129 316 129 347"/></g>}
+      <g fill="none" opacity=".55"><path d="M55 101 Q47 115 47 135 M165 101 Q173 115 173 135 M46 149 L34 187 M174 149 L186 187 M25 194 L30 201 M195 194 L190 201 M84 368 L93 371 M136 368 L127 371"/></g>
+    </>}
+  </g>;
 }
 
-export function AnatomyMap({
-  sites,
-  active,
-  folds,
-  onChoose,
-}: {
-  sites: Record<string, string>;
-  active: string[];
-  folds: Record<string, string>;
-  onChoose: (key: string) => void;
+export function AnatomyMap({ sex, protocol, active, folds, onChange }: {
+  sex: AssessmentInput['sex']; protocol: AssessmentInput['protocol']; active: FoldSite[]; folds: Record<string,string>; onChange:(key:FoldSite,value:string)=>void;
 }) {
+  const uid=useId();
+  const [selected,setSelected]=useState<FoldSite>(active[0]);
+  const [view,setView]=useState<AnatomyView>(()=>foldGuide(active[0],protocol,sex).view);
+  const [zoom,setZoom]=useState(false);
+  const point=foldGuide(selected,protocol,sex);
+  const box=zoom ? pointViewport(point) : fullViewport;
+  const progress=foldProgress(active,folds);
+  const guides=active.map(key=>({key,...foldGuide(key,protocol,sex)}));
+  const visible=guides.filter(g=>g.view===view && (!zoom || g.key===selected));
+  function choose(key:FoldSite, focus=false) {
+    const guide=foldGuide(key,protocol,sex);
+    setSelected(key);setView(guide.view);
+    if(focus) document.getElementById(uid+'-'+key)?.focus();
+  }
+  function changeView(next:AnatomyView) {
+    setView(next);setZoom(false);
+    const first=guides.find(g=>g.view===next);
+    if(first && point.view!==next) setSelected(first.key);
+  }
   return (
-    <Card tone="inset" className="gap-3">
-      <h3 className="font-semibold">Mapa anatômico do protocolo</h3>
-      <p className="text-sm text-muted-foreground">
-        Selecione um ponto na legenda para preencher a medida. As posições são esquemáticas; siga a técnica
-        padronizada do protocolo selecionado.
-      </p>
-      <svg
-        viewBox="0 0 360 300"
-        role="img"
-        aria-label="Mapa anatômico esquemático de dobras cutâneas"
-        className="mx-auto w-full max-w-lg"
-      >
-        <Body x={67} />
-        <Body x={293} back />
-        <g transform="translate(180 0)" fill="#e5eee7" stroke="#799083" strokeWidth="1.5">
-          <ellipse cx="0" cy="27" rx="14" ry="19" />
-          <path d="M-7 46 L-8 56 Q-18 62 -17 82 L-14 126 -20 151 -14 202 -9 250 -17 272 6 273 7 251 11 202 19 157 10 130 13 88 Q17 64 7 56 L7 46" />
-          <path d="M-4 64 Q6 67 8 86 L14 116 16 151 10 158 5 151 2 118 -7 85 Q-10 69 -4 64Z" />
-        </g>
-        <g fill="#4b6052" fontSize="11" textAnchor="middle">
-          <text x="67" y="293">
-            Anterior
-          </text>
-          <text x="180" y="293">
-            Lateral
-          </text>
-          <text x="293" y="293">
-            Posterior
-          </text>
-        </g>
-        {active.map((key) => {
-          const point = locations[key];
-          if (!point) return null;
-          const filled = folds[key] !== undefined && folds[key] !== '';
-          return (
-            <g key={key}>
-              <circle
-                cx={point.x}
-                cy={point.y}
-                r="9"
-                fill={filled ? '#2f7d4f' : '#ffffff'}
-                stroke="#24643e"
-                strokeWidth="2"
-              />
-              <text
-                x={point.x}
-                y={point.y + 3.5}
-                textAnchor="middle"
-                fontSize="10"
-                fontWeight="bold"
-                fill={filled ? '#ffffff' : '#24643e'}
-              >
-                {point.n}
-              </text>
-              <title>{sites[key]}</title>
-            </g>
-          );
-        })}
-      </svg>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {active.map((key) => (
-          <Button
-            key={key}
-            type="button"
-            variant="outline"
-            aria-label={'Preencher ' + sites[key]}
-            className="h-auto min-h-10 justify-start whitespace-normal text-left"
-            onClick={() => onChoose(key)}
-          >
-            <span className="font-semibold">
-              {locations[key]?.n}. {sites[key]}
-            </span>
-            <span className="ml-auto text-xs">{folds[key] ? folds[key] + ' mm' : 'Pendente'}</span>
-          </Button>
-        ))}
+    <Card tone="inset" className="gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h3 className="text-lg font-bold">Dobras cutâneas</h3><p className="text-sm text-muted-foreground">{sex==='F'?'Modelo feminino':'Modelo masculino'} · lado direito de referência · {protocol==='durnin'?'Durnin–Womersley':protocol==='pollock7'?'Jackson–Pollock · 7 dobras':'Jackson–Pollock · 3 dobras'}</p></div>
+        <div className="min-w-36"><p className="text-sm font-semibold" role="status">{progress} de {active.length} medidas válidas</p><progress className="nw-anatomy-progress w-full" aria-label="Progresso das dobras" value={progress} max={active.length}/></div>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Ilustração vetorial original incorporada ao aplicativo; funciona sem internet. Não substitui material
-        técnico de antropometria.
-      </p>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(240px,1fr)_minmax(250px,1fr)]">
+        <div className="rounded-2xl border bg-card p-3">
+          <nav aria-label="Vistas anatômicas" className="flex flex-wrap gap-1">
+            {(['front','side','back'] as const).map(v=><Button key={v} type="button" size="sm" variant={view===v?'default':'outline'} aria-pressed={view===v} onClick={()=>changeView(v)}>{viewLabels[v]} <span className="text-xs">{guides.filter(g=>g.view===v).length}</span></Button>)}
+          </nav>
+          <div className="nw-anatomy-figure relative mx-auto mt-3 w-full max-w-[260px]">
+            <svg viewBox={box.x+' '+box.y+' '+box.width+' '+box.height} role="img" aria-label="Mapa anatômico esquemático de dobras cutâneas" className="block w-full">
+              <defs><linearGradient id={uid+'-skin'} x1="0" x2="1" y1="0" y2=".2"><stop stopColor="#cbdcd0"/><stop offset=".48" stopColor="#f4f7f1"/><stop offset="1" stopColor="#a5b9aa"/></linearGradient></defs>
+              <Figure sex={sex} view={view} gradient={uid+'-skin'}/>
+              {visible.map(g=><g key={g.key} transform={'translate('+g.x+' '+g.y+') rotate('+g.angle+')'}><line x1="-13" y1="0" x2="13" y2="0" stroke="#174f32" strokeWidth="2.8" strokeLinecap="round"/><line x1="-13" y1="-3" x2="-13" y2="3" stroke="#174f32" strokeWidth="1.3"/><line x1="13" y1="-3" x2="13" y2="3" stroke="#174f32" strokeWidth="1.3"/></g>)}
+            </svg>
+            {visible.map(g=><button key={g.key} type="button" aria-label={'Ponto '+g.label+' no corpo'} aria-pressed={selected===g.key} title={g.label+' · '+g.orientation} onClick={()=>choose(g.key,true)} data-filled={validFold(Number(folds[g.key]))} className="nw-anatomy-pin" style={{left:((g.x-box.x)/box.width*100)+'%',top:((g.y-box.y)/box.height*100)+'%'}}><span>{active.indexOf(g.key)+1}</span></button>)}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">{viewLabels[view]} · {visible.length} {visible.length===1?'ponto':'pontos'}</p>
+            <Button type="button" size="sm" variant="outline" disabled={point.view!==view} aria-pressed={zoom} onClick={()=>setZoom(v=>!v)}>{zoom?'Voltar à vista completa':'Ampliar região'}</Button>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">Os traços mostram o eixo da dobra; os pontos são guias visuais aproximados, não marcos palpáveis validados.</p>
+        </div>
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="rounded-xl border border-primary/30 bg-card p-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">Localização selecionada</p>
+            <p className="mt-1 font-bold">{point.label} · {point.orientation}</p><p className="mt-1 text-sm">{point.landmark}</p>
+          </div>
+          {guides.map((g,i)=>{
+            const value=folds[g.key]??'', valid=validFold(Number(value)), invalid=value!==''&&!valid;
+            return <div key={g.key} data-selected={selected===g.key} className="nw-anatomy-field grid grid-cols-[minmax(0,1fr)_88px] items-center gap-2 rounded-xl border bg-card p-2.5">
+              <div className="min-w-0"><button type="button" className="flex min-h-8 w-full items-center gap-2 text-left font-semibold" aria-label={'Preencher '+g.label} onClick={()=>choose(g.key,true)}><span className="nw-anatomy-number">{i+1}</span><span>{g.label}</span></button><p className="pl-8 text-xs text-muted-foreground">{g.orientation} · {viewLabels[g.view]} · {valid?value+' mm':invalid?'Inválida':'Pendente'}</p></div>
+              <div><label className="sr-only" htmlFor={uid+'-'+g.key}>{g.label} (mm)</label><Input id={uid+'-'+g.key} type="number" inputMode="decimal" min="0.01" max="100" step="any" placeholder="mm" value={value} aria-invalid={invalid} aria-describedby={invalid?uid+'-error-'+g.key:undefined} onFocus={()=>choose(g.key)} onChange={e=>onChange(g.key,e.target.value)}/>{invalid&&<p id={uid+'-error-'+g.key} className="text-[10px] text-destructive">0 &lt; mm ≤ 100</p>}</div>
+            </div>;
+          })}
+        </div>
+      </div>
+      <details className="nw-help text-sm"><summary>Referências e técnica de medição</summary><div className="mt-2 flex flex-col gap-2"><p>Utilize adipômetro calibrado, identifique os marcos por palpação e padronize o lado e a orientação. As medidas são registradas em milímetros; não reutilizamos automaticamente valores de outro protocolo ou sexo de referência.</p><p>Jackson–Pollock: ACSM, Guidelines for Exercise Testing and Prescription, descrição padronizada das dobras; <a className="text-primary underline" href="https://pubhtml5.com/ylgr/pbcb/basic/101-150" target="_blank" rel="noreferrer">Box 4.2</a>.</p><p>Durnin–Womersley (1974), <a className="text-primary underline" href="https://pubmed.ncbi.nlm.nih.gov/4843734/" target="_blank" rel="noreferrer">artigo original</a>; <a className="text-primary underline" href="https://search.r-project.org/CRAN/refmans/bodycomp/html/Durnin.4sites.html" target="_blank" rel="noreferrer">descrição dos pontos</a>.</p><p>Ilustrações vetoriais originais; não substituem treinamento antropométrico nem foram certificadas como atlas anatômico.</p></div></details>
     </Card>
   );
 }

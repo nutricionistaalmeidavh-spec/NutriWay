@@ -84,14 +84,39 @@ try {
   await page.getByRole('button', { name: '3. Antropometria', exact: true }).click();
   await page.getByLabel('Protocolo de dobras').selectOption('pollock7');
   await page.getByRole('img', { name: 'Mapa anatômico esquemático de dobras cutâneas' }).waitFor();
-  await page.getByRole('button', { name: 'Preencher Peitoral' }).click();
+  await page.getByRole('button', { name: 'Ponto Peitoral no corpo' }).click();
   assert.equal(await page.getByLabel('Peitoral (mm)').evaluate((el) => document.activeElement === el), true);
-  await page.getByLabel('Peitoral (mm)').fill('12');
-  await page
-    .getByRole('button', { name: 'Preencher Peitoral' })
-    .getByText('12 mm', { exact: true })
-    .waitFor();
-  await page.screenshot({ path: 'artifacts/clinical/mapa-anatomico.png', fullPage: true });
+  await page.getByLabel('Peitoral (mm)').fill('12.5');
+  await page.getByText('1 de 7 medidas válidas', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Ampliar região' }).click();
+  await page.getByRole('button', { name: 'Voltar à vista completa' }).waitFor();
+  await page.getByRole('button', { name: 'Voltar à vista completa' }).click();
+  await page.getByLabel('Abdominal (mm)').fill('0');
+  assert.equal(await page.getByLabel('Abdominal (mm)').getAttribute('aria-invalid'),'true');
+  await page.getByLabel('Abdominal (mm)').fill('18');
+  await page.getByRole('button', { name: 'Preencher Tríceps' }).click();
+  await page.getByRole('button', { name: 'Ponto Tríceps no corpo' }).waitFor();
+  await page.getByLabel('Tríceps (mm)').fill('16');
+  await page.getByLabel('Subescapular (mm)').fill('14');
+  await page.getByLabel('Axilar média (mm)').fill('13');
+  await page.getByLabel('Suprailíaca (mm)').fill('15');
+  await page.getByLabel('Coxa (mm)').fill('21');
+  await page.getByText('7 de 7 medidas válidas', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Preencher Peitoral' }).click();
+  await page.screenshot({ path: 'artifacts/clinical/mapa-anatomico-feminino.png', fullPage: true });
+  await page.getByLabel('Sexo de referência da equação').selectOption('M');
+  await page.getByText('0 de 7 medidas válidas', { exact: true }).waitFor();
+  await page.getByLabel('Peitoral (mm)').fill('10');
+  await page.screenshot({ path: 'artifacts/clinical/mapa-anatomico-masculino.png', fullPage: true });
+  await page.getByLabel('Protocolo de dobras').selectOption('durnin');
+  await page.getByText('0 de 4 medidas válidas', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Preencher Suprailíaca' }).click();
+  await page.getByRole('button', { name: 'Ponto Suprailíaca no corpo' }).waitFor();
+  await page.getByText(/Não confundir com a referência anterior/).waitFor();
+  await page.screenshot({ path: 'artifacts/clinical/mapa-anatomico-durnin.png', fullPage: true });
+  await page.getByLabel('Sexo de referência da equação').selectOption('F');
+  await page.getByLabel('Protocolo de dobras').selectOption('pollock7');
+  assert.equal(await page.getByLabel('Peitoral (mm)').inputValue(),'12.5');
   await page.getByLabel('Protocolo de avaliação').selectOption('pediatric');
   await page.getByLabel('Idade completa (meses)').fill('120');
   await page.getByLabel('Peso (kg)', { exact: true }).fill('37.379925');
