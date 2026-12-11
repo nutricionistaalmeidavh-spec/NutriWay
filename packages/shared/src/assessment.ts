@@ -10,6 +10,26 @@ export type AssessmentInput = {
   folds?: Record<string, number>;
   circumferences?: Record<string, number>;
 };
+export type FoldSite =
+  'chest' | 'midaxillary' | 'triceps' | 'subscapular' | 'abdomen' | 'suprailiac' | 'thigh' | 'biceps';
+export function assessmentFoldSites(
+  protocol: AssessmentInput['protocol'],
+  sex: AssessmentInput['sex'],
+): FoldSite[] {
+  switch (protocol) {
+    case 'none':
+      return [];
+    case 'pollock3':
+      return sex === 'M' ? ['chest', 'abdomen', 'thigh'] : ['triceps', 'suprailiac', 'thigh'];
+    case 'pollock7':
+      return ['chest', 'midaxillary', 'triceps', 'subscapular', 'abdomen', 'suprailiac', 'thigh'];
+    case 'durnin':
+      return ['biceps', 'triceps', 'subscapular', 'suprailiac'];
+  }
+}
+export function validFold(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 100;
+}
 export function calculateAssessment(x: AssessmentInput) {
   const { weight: w, height: h, age: a, sex, formula, activity, protocol } = x;
   if (
@@ -52,20 +72,12 @@ export function calculateAssessment(x: AssessmentInput) {
   if (resting <= 0) throw new Error('Estimativa energética inválida');
   const fold = (name: string) => {
     const n = x.folds?.[name];
-    if (typeof n !== 'number' || !Number.isFinite(n) || n <= 0 || n > 100)
-      throw new Error('Dobra ausente ou inválida: ' + name);
+    if (!validFold(n)) throw new Error('Dobra ausente ou inválida: ' + name);
     return n;
   };
   let bodyFat: number | null = null;
   if (protocol !== 'none') {
-    const sites =
-      protocol === 'pollock7'
-        ? ['chest', 'midaxillary', 'triceps', 'subscapular', 'abdomen', 'suprailiac', 'thigh']
-        : protocol === 'pollock3'
-          ? m
-            ? ['chest', 'abdomen', 'thigh']
-            : ['triceps', 'suprailiac', 'thigh']
-          : ['biceps', 'triceps', 'subscapular', 'suprailiac'];
+    const sites = assessmentFoldSites(protocol, sex);
     if (a > (protocol === 'durnin' ? (m ? 72 : 68) : m ? 61 : 55))
       throw new Error('Idade fora da população do protocolo de dobras');
     const s = sites.reduce((v, k) => v + fold(k), 0);
