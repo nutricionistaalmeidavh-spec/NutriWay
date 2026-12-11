@@ -103,34 +103,29 @@ try {
   await page.getByLabel('Coxa (mm)').fill('21');
   await page.getByText('7 de 7 medidas válidas', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Preencher Peitoral' }).click();
-  await page
-    .getByTestId('anatomy-map')
-    .screenshot({ path: 'artifacts/clinical/mapa-anatomico-feminino.png' });
+  const anatomy = page.getByTestId('anatomy-map');
+  await anatomy.screenshot({ path: 'artifacts/clinical/mapa-anatomico-feminino.png' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByTestId('anatomy-map').getByRole('button', { name: 'Ponto Abdominal no corpo' }).click();
+  await anatomy.getByRole('button', { name: 'Ponto Abdominal no corpo' }).click();
   assert.equal(await page.getByLabel('Abdominal (mm)').evaluate((el) => document.activeElement === el), true);
-  const mobile = await page
-    .getByTestId('anatomy-map')
-    .evaluate((el) => ({
-      width: el.getBoundingClientRect().width,
-      scroll: el.scrollWidth,
-      client: el.clientWidth,
-    }));
+  const mobile = await anatomy.evaluate((el) => ({
+    width: el.getBoundingClientRect().width,
+    scroll: el.scrollWidth,
+    client: el.clientWidth,
+  }));
   assert.ok(mobile.width <= 390 && mobile.scroll <= mobile.client + 1, 'Mapa deve caber no celular');
-  await page.getByTestId('anatomy-map').screenshot({ path: 'artifacts/clinical/mapa-anatomico-mobile.png' });
+  await anatomy.screenshot({ path: 'artifacts/clinical/mapa-anatomico-mobile.png' });
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.getByLabel('Sexo de referência da equação').selectOption('M');
   await page.getByText('0 de 7 medidas válidas', { exact: true }).waitFor();
   await page.getByLabel('Peitoral (mm)').fill('10');
-  await page
-    .getByTestId('anatomy-map')
-    .screenshot({ path: 'artifacts/clinical/mapa-anatomico-masculino.png' });
+  await anatomy.screenshot({ path: 'artifacts/clinical/mapa-anatomico-masculino.png' });
   await page.getByLabel('Protocolo de dobras').selectOption('durnin');
   await page.getByText('0 de 4 medidas válidas', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Preencher Suprailíaca' }).click();
   await page.getByRole('button', { name: 'Ponto Suprailíaca no corpo' }).waitFor();
   await page.getByText(/Não confundir com a referência anterior/).waitFor();
-  await page.getByTestId('anatomy-map').screenshot({ path: 'artifacts/clinical/mapa-anatomico-durnin.png' });
+  await anatomy.screenshot({ path: 'artifacts/clinical/mapa-anatomico-durnin.png' });
   await page.getByLabel('Sexo de referência da equação').selectOption('F');
   await page.getByLabel('Protocolo de dobras').selectOption('pollock7');
   assert.equal(await page.getByLabel('Peitoral (mm)').inputValue(), '12.5');
