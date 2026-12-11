@@ -52,7 +52,7 @@ function Figure({
             fill="none"
           />
           <path
-            d="M117 76 Q132 77 135 91 L133 123 130 152 138 191 Q141 202 135 205 Q129 207 126 198 L117 173 114 145 108 111 Q102 90 117 76Z"
+            d="M117 76 Q127 71 139 61 L163 37 Q170 29 174 20 L180 12 Q184 8 188 11 Q191 15 187 23 L180 40 Q177 47 169 55 L144 85 Q130 99 117 94 Q108 88 117 76Z"
             opacity=".94"
           />
           <path
@@ -115,6 +115,14 @@ export function AnatomyMap({
   const progress = foldProgress(active, folds);
   const guides = active.map((key) => ({ key, ...foldGuide(key, protocol, sex) }));
   const visible = guides.filter((g) => g.view === view && (!zoom || g.key === selected));
+  const marker = (g: (typeof guides)[number]) => {
+    if (zoom) return { x: g.x + 15, y: g.y - 15 };
+    if (g.key === 'abdomen') return { x: g.x + 18, y: g.y - 10 };
+    if (g.key === 'suprailiac' && g.view === 'front') return { x: g.x - 22, y: g.y + 8 };
+    if (g.key === 'chest') return { x: g.x - 18, y: g.y - 10 };
+    if (g.key === 'triceps') return { x: g.x + 20, y: g.y };
+    return { x: g.x + 16, y: g.y - 8 };
+  };
   function choose(key: FoldSite, focus = false) {
     const guide = foldGuide(key, protocol, sex);
     setSelected(key);
@@ -128,7 +136,7 @@ export function AnatomyMap({
     if (first && point.view !== next) setSelected(first.key);
   }
   return (
-    <Card tone="inset" className="gap-4">
+    <Card tone="inset" className="gap-4" data-testid="anatomy-map">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="text-lg font-bold">Dobras cutâneas</h3>
@@ -184,6 +192,12 @@ export function AnatomyMap({
                 </linearGradient>
               </defs>
               <Figure sex={sex} view={view} gradient={uid + '-skin'} />
+              {visible.map(g => (
+                <g key={'leader-'+g.key}>
+                  <line x1={g.x} y1={g.y} x2={marker(g).x} y2={marker(g).y} stroke="#51715d" strokeWidth="1" strokeDasharray="2 2" />
+                  <circle cx={g.x} cy={g.y} r="2.6" fill="#174f32" />
+                </g>
+              ))}
               {visible.map((g) => (
                 <g key={g.key} transform={'translate(' + g.x + ' ' + g.y + ') rotate(' + g.angle + ')'}>
                   <line
@@ -211,8 +225,8 @@ export function AnatomyMap({
                 data-filled={validFold(Number(folds[g.key]))}
                 className="nw-anatomy-pin"
                 style={{
-                  left: ((g.x - box.x) / box.width) * 100 + '%',
-                  top: ((g.y - box.y) / box.height) * 100 + '%',
+                  left: ((marker(g).x - box.x) / box.width) * 100 + '%',
+                  top: ((marker(g).y - box.y) / box.height) * 100 + '%',
                 }}
               >
                 <span>{active.indexOf(g.key) + 1}</span>
@@ -234,9 +248,9 @@ export function AnatomyMap({
               {zoom ? 'Voltar à vista completa' : 'Ampliar região'}
             </Button>
           </div>
+          {visible.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Nenhuma dobra deste protocolo nesta vista.</p>}
           <p className="mt-2 text-xs text-muted-foreground">
-            Os traços mostram o eixo da dobra; os pontos são guias visuais aproximados, não marcos palpáveis
-            validados.
+            Os traços mostram o eixo da dobra. Os números apontam para regiões aproximadas, não para marcos palpáveis validados.
           </p>
         </div>
         <div className="flex min-w-0 flex-col gap-2">
