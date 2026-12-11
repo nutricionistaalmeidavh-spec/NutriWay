@@ -42,8 +42,7 @@ test('local clinical database opens twice, authenticates and keeps patients offl
     assert.equal(created.status, 201);
     const consultation = '/w/' + w + '/consultations/' + (created.data as { id: string }).id;
     assert.equal(
-      (await request(consultation + '/reschedule', 'POST', { version: 1, date: '2026-12-11T14:30' }))
-        .status,
+      (await request(consultation + '/reschedule', 'POST', { version: 1, date: '2026-12-11T14:30' })).status,
       200,
     );
     const moved = await request(consultation, 'GET');
