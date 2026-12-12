@@ -64,7 +64,8 @@ export function PatientAttachments({ path, write }: { path: string; write: boole
         throw Error('Integridade do anexo inválida');
       const bytes = Uint8Array.from(atob(result.data), (c) => c.charCodeAt(0));
       if (window.nutriwayDesktop?.exportDocument) {
-        const format = result.mime === 'application/pdf' ? 'pdf' : result.mime === 'image/png' ? 'png' : 'jpg';
+        const format =
+          result.mime === 'application/pdf' ? 'pdf' : result.mime === 'image/png' ? 'png' : 'jpg';
         await window.nutriwayDesktop.exportDocument(format, bytes);
       } else {
         const url = URL.createObjectURL(new Blob([bytes], { type: 'application/octet-stream' }));
@@ -83,7 +84,9 @@ export function PatientAttachments({ path, write }: { path: string; write: boole
   return (
     <Card className="gap-3">
       <h3 className="font-semibold">Anexos do prontuário</h3>
-      <p className="text-sm">PDF, JPG e PNG até 1 MiB. Arquivos importados acompanham o backup e a réplica.</p>
+      <p className="text-sm">
+        PDF, JPG e PNG até 1 MiB. Arquivos importados acompanham o backup e a réplica.
+      </p>
       {write && (
         <>
           <label className="text-sm">
