@@ -74,7 +74,9 @@ test('replica delta rejects nested or non-finite values and explicit null collec
   assert.throws(() =>
     applyReplicaDelta({}, { changed: { pacientes: [{ id: 'a', peso: Infinity }] }, absent: {} }),
   );
-  const malformed = JSON.parse('{"changed":{"pacientes":[{"id":"a","nome":{"unexpected":true}}]},"absent":{}}');
+  const malformed = JSON.parse(
+    '{"changed":{"pacientes":[{"id":"a","nome":{"unexpected":true}}]},"absent":{}}',
+  );
   assert.throws(() => applyReplicaDelta({}, malformed));
   assert.throws(() => applyReplicaDelta({}, JSON.parse('{"changed":{"pacientes":null},"absent":{}}')));
   await assert.rejects(deltaFromManifest({}, { pacientes: null }));
