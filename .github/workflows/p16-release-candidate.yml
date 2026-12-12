@@ -1,0 +1,88 @@
+name: NutriWay P16 release candidate
+on:
+  pull_request:
+    paths:
+      - 'apps/desktop/**'
+      - 'apps/web/package.json'
+      - 'tools/**'
+      - 'tests/desktop-e2e.mjs'
+      - '.github/workflows/p16-release-candidate.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Install Electron runtime
+        shell: bash
+        run: |
+          npm install --prefix "$RUNNER_TEMP/nutriway-release" --no-save --package-lock=false electron@43.9.2
+          node -e "console.log('ELECTRON_PATH='+require(process.argv[1]))" "$RUNNER_TEMP/nutriway-release/node_modules/electron" >> "$GITHUB_ENV"
+          echo "NW_VERSION=$(node -p "require('./apps/web/package.json').version")" >> "$GITHUB_ENV"
+      - name: Package desktop
+        run: node tools/package-desktop.mjs
+      - name: Prepare Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $compiler = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $compiler)) {
+            choco install innosetup --yes --no-progress
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed" }
+          }
+          $source = (Resolve-Path 'artifacts/portable/win32-x64').Path
+          $output = Join-Path (Get-Location).Path 'artifacts/release'
+          New-Item -ItemType Directory -Force $output | Out-Null
+          & $compiler "/DSourceDir=$source" "/DReleaseVersion=$env:NW_VERSION" "/O$output" 'tools/nutriway-installer.iss'
+          if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+          $target = Join-Path $env:RUNNER_TEMP 'nutriway-installed'
+          $installer = Join-Path $output "NutriWay-$env:NW_VERSION-windows-x64-setup.exe"
+          $process = Start-Process $installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$target`"") -Wait -PassThru
+          if ($process.ExitCode -ne 0 -or !(Test-Path "$target\NutriWay.exe")) { throw "Installer smoke failed" }
+          "NUTRIWAY_QA_INSTALL_DIR=$target" >> $env:GITHUB_ENV
+      - name: Build previous desktop for upgrade regression
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          BASE="$RUNNER_TEMP/nutriway-baseline"
+          git worktree add --detach "$BASE" 3d25b291464fb2d13d6b9292a695ce8e4a252079
+          (cd "$BASE" && npm ci && npm run build && node tools/package-desktop.mjs)
+          echo "NUTRIWAY_QA_BASELINE_DIR=$BASE/artifacts/portable/win32-x64" >> "$GITHUB_ENV"
+      - name: Test installed Windows candidate with previous version data
+        if: runner.os == 'Windows'
+        env:
+          NUTRIWAY_QA_PORTABLE: '1'
+        run: node tests/desktop-e2e.mjs
+      - name: Linux offline native QA and tarball
+        if: runner.os == 'Linux'
+        env:
+          NUTRIWAY_QA_PORTABLE: '1'
+        run: |
+          sudo chown root:root artifacts/portable/linux-x64/chrome-sandbox
+          sudo chmod 4755 artifacts/portable/linux-x64/chrome-sandbox
+          xvfb-run -a node tests/desktop-e2e.mjs
+          mkdir -p artifacts/release
+          tar -C artifacts/portable -czf "artifacts/release/NutriWay-$NW_VERSION-linux-x64.tar.gz" linux-x64
+      - name: Generate artifact checksums
+        run: node tools/p16-checksums.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nutriway-p16-${{ runner.os }}
+          path: artifacts/release
+          if-no-files-found: error
+          retention-days: 14
