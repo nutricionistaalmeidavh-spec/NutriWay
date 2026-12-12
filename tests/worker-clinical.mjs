@@ -64,7 +64,23 @@ try {
   await page.getByRole('button', { name: 'Editar', exact: true }).click();
   await page.getByLabel('Nome do paciente').fill('Paciente revisado UI');
   await page.getByRole('button', { name: 'Salvar paciente' }).click();
-  await page.getByRole('button', { name: 'Paciente revisado UI', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Paciente revisado UI', exact: true }).click();
+  await page.getByRole('button', { name: 'Anexos', exact: true }).click();
+  const pdfFixture = Buffer.from('%PDF-1.4\n% fictitious QA document\n%%EOF');
+  await page.getByLabel('Selecionar arquivo').setInputFiles({
+    name: 'exame-qa.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdfFixture,
+  });
+  await page.getByRole('button', { name: 'Salvar anexo' }).click();
+  await page.getByText('Anexo salvo.', { exact: true }).waitFor();
+  await page.getByText('exame-qa.pdf', { exact: true }).waitFor();
+  await page.screenshot({ path: 'artifacts/clinical/anexos-prontuario.png' });
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar anexo' }).click();
+  assert.equal((await download).suggestedFilename(), 'exame-qa.pdf');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Paciente revisado UI' }).waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Novo atendimento' }).click();
   await page.getByRole('dialog', { name: 'Agendar atendimento' }).waitFor();
   await page.getByLabel('Paciente para atendimento').selectOption({ label: 'Paciente revisado UI' });
