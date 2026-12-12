@@ -67,7 +67,9 @@ const server = createServer(async (req, res) => {
           size >
           (process.env.NW_SYNC === '1' && /^\/api\/w\/[^/]+\/replica(?:\/delta)?$/.test(url.pathname)
             ? replicaLimits.transportBytes
-            : 64000)
+            : /^\/api\/w\/[^/]+\/attachments\/[^/]+$/.test(url.pathname)
+              ? 1_500_000
+              : 64000)
         ) {
           send(res, 413, 'Request too large');
           return;
