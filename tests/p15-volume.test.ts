@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { openClinicalStore } from '../apps/desktop/src/clinical-store.ts';
+import { replicaLimits } from '../packages/shared/src/workspace-sync.ts';
 import { createClinicalBridge } from '../apps/desktop/src/clinical-bridge.ts';
 test('massa sintética de 5000 pacientes: isolamento, busca e réplica dentro da cota', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'nw-volume-'));
@@ -51,6 +52,17 @@ test('massa sintética de 5000 pacientes: isolamento, busca e réplica dentro da
       Array.from({ length: 5001 }, (_, i) => ({
         sql: 'INSERT INTO pacientes(id,workspace_id,nome) VALUES (?,?,?)',
         params: ['extra-' + i, w, 'Paciente excedente QA ' + i],
+      })),
+    );
+    const expanded = await api('/w/' + w + '/replica', 'GET');
+    assert.equal(expanded.status, 200);
+    assert.equal((expanded.data as { data: { pacientes: unknown[] } }).data.pacientes.length, 10001);
+    assert.ok(replicaLimits.records > 10000);
+    assert.ok(replicaLimits.bytes > 32000000);
+    await db.batch(
+      Array.from({ length: replicaLimits.records - 10000 }, (_, i) => ({
+        sql: 'INSERT INTO pacientes(id,workspace_id,nome) VALUES (?,?,?)',
+        params: ['limit-' + i, w, 'Paciente QA ' + i],
       })),
     );
     assert.equal((await api('/w/' + w + '/replica', 'GET')).status, 413);
