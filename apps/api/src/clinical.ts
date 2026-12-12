@@ -748,7 +748,7 @@ export async function clinicalApi(
       }
       return err(405, 'Operação inválida');
     }
-
+    if (entity === 'patients') {
       if (method === 'GET' && !rid) {
         const search = (url.searchParams.get('q') ?? '').slice(0, 100);
         return json({
