@@ -125,10 +125,7 @@ export function applyReplicaDelta(base: Replica, delta: Delta): Replica {
           (k) => typeof row[k] !== 'string' || !String(row[k]).trim() || String(row[k]).length > 200,
         ) ||
         Object.values(row).some(
-          (v) =>
-            v !== null &&
-            typeof v !== 'string' &&
-            !(typeof v === 'number' && Number.isFinite(v)),
+          (v) => v !== null && typeof v !== 'string' && !(typeof v === 'number' && Number.isFinite(v)),
         )
       )
         throw Error('Registro inválido');
