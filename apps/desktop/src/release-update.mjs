@@ -76,7 +76,9 @@ function trustedRedirect(url) {
     !u.username &&
     !u.password &&
     !u.port &&
-    ['github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'].includes(u.hostname)
+    ['github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'].includes(
+      u.hostname,
+    )
   );
 }
 
