@@ -327,6 +327,18 @@ try {
   await page.getByRole('button', { name: 'Salvar semana' }).click();
   await page.getByText('Semana salva.', { exact: true }).waitFor();
   await page.getByText('Alimento QA 100 · 150 g', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Calendário e variedade' }).click();
+  await page.getByLabel('Visualização', { exact: true }).selectOption('day');
+  await page.getByRole('button', { name: 'Carregar calendário' }).click();
+  await page.getByRole('checkbox', { name: 'Plano QA · v1', exact: true }).check();
+  await page.getByLabel('Custo diário padrão Plano QA').fill('5');
+  await page.getByLabel('Mínimo de planos distintos').fill('1');
+  await page.getByLabel('Mínimo de ingredientes distintos (opcional)').fill('1');
+  await page.getByRole('button', { name: 'Calcular sugestão de cardápio' }).click();
+  await page.getByText('Ingredientes distintos: 1', { exact: true }).waitFor();
+  await page.getByLabel('Mínimo de ingredientes distintos (opcional)').fill('2');
+  await page.getByRole('button', { name: 'Calcular sugestão de cardápio' }).click();
+  await page.getByText('Nenhuma combinação satisfaz os critérios.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Portal do paciente', exact: true }).click();
   await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano QA · v1 · publicado' });
   await page.getByRole('button', { name: 'Gerar código de acesso' }).click();
