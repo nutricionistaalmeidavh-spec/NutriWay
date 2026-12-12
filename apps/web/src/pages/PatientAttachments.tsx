@@ -40,8 +40,9 @@ export function PatientAttachments({ path, write }: { path: string; write: boole
       if (file.size > attachmentLimit) throw Error('Anexo acima de 1 MiB');
       const bytes = new Uint8Array(await file.arrayBuffer());
       let binary = '';
-      for (let i = 0; i < bytes.length; i += 8192)
+      for (let i = 0; i < bytes.length; i += 8192) {
         binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+      }
       const value = await parseAttachment({ name: file.name, mime: file.type, data: btoa(binary) });
       await api(path, 'POST', value);
       setFile(null);
