@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace, rememberWorkspace, notifyWorkspaceMembership } from '@/lib/workspace-preference';
@@ -64,22 +65,6 @@ const emptyDetails = (): Details => ({
   recall: [],
   exams: [],
 });
-async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
-  if (window.nutriwayDesktop?.clinicRequest) {
-    const result = await window.nutriwayDesktop.clinicRequest(path, method, data);
-    if (result.status >= 400) throw new Error((result.data as { error?: string }).error ?? 'Falha local');
-    return result.data as T;
-  }
-  const r = await fetch('/api' + path, {
-    method,
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    ...(data === undefined ? {} : { body: JSON.stringify(data) }),
-  });
-  const result = await r.json();
-  if (!r.ok) throw new Error(result.error ?? 'Falha na operação');
-  return result as T;
-}
 const fieldClass = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
 const fmt = (n: number | null | undefined, d = 1) =>
   n == null || !Number.isFinite(n)
