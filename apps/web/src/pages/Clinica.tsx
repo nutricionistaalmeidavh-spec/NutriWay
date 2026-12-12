@@ -549,14 +549,12 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         aria-pressed={profileTab === t}
                         onClick={() => setProfileTab(t)}
                       >
-                        {
-                          {
-                            overview: 'Visão geral',
-                            visits: 'Consultas',
-                            evolution: 'Evolução',
-                            attachments: 'Anexos',
-                          }[t]
-                        }
+                        {{
+                          overview: 'Visão geral',
+                          visits: 'Consultas',
+                          evolution: 'Evolução',
+                          attachments: 'Anexos',
+                        }[t]}
                       </Button>
                     ))}
                   </nav>
