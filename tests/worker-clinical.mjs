@@ -294,7 +294,34 @@ try {
   await page.getByRole('button', { name: 'Calcular proposta' }).click();
   await page.getByText('Proposta viável', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Cardápio semanal' }).click();
-  await page.getByRole('button', { name: 'Carregar semana' }).click();
+  const weekRoute = /\/api\/w\/[^/]+\/weekly\/[^?]+\?start=/;
+  let releaseWeek;
+  let finishWeek;
+  const weekFinished = new Promise((resolve) => {
+    finishWeek = resolve;
+  });
+  const weekGate = new Promise((resolve) => {
+    releaseWeek = resolve;
+  });
+  await page.route(weekRoute, async (route) => {
+    await weekGate;
+    try {
+      await route.continue();
+    } finally {
+      finishWeek();
+    }
+  });
+  try {
+    const requested = page.waitForRequest(weekRoute);
+    await page.getByRole('button', { name: 'Carregar semana' }).click();
+    await requested;
+    assert.equal(await page.getByLabel('Segunda-feira da semana').isDisabled(), true);
+    assert.equal(await page.getByRole('button', { name: 'Carregar semana' }).isDisabled(), true);
+  } finally {
+    releaseWeek();
+    await weekFinished;
+    await page.unroute(weekRoute);
+  }
   const daySelect = page.getByRole('combobox', { name: /^Plano \d{4}-\d{2}-\d{2}$/ }).first();
   await daySelect.selectOption({ label: 'Plano QA · v1' });
   await page.getByRole('button', { name: 'Salvar semana' }).click();

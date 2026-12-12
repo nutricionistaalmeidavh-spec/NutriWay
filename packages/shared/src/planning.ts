@@ -99,6 +99,13 @@ export type OptimizeResult = {
   exhaustive?: boolean;
   reason: string;
 };
+function unknownRecipeAllergens(food: Food, depth = 0): boolean {
+  return (
+    depth > 4 ||
+    food.allergens === null ||
+    (food.recipe?.ingredients.some((i) => unknownRecipeAllergens(i.food, depth + 1)) ?? false)
+  );
+}
 export function optimize(input: OptimizeInput): OptimizeResult {
   const { items, limits, restrictions, budget } = input;
   const maxNodes = Math.min(100000, Math.max(1, input.maxNodes ?? 50000));
@@ -124,7 +131,8 @@ export function optimize(input: OptimizeInput): OptimizeResult {
   }
   if (
     items.some(
-      (i) => matchingTerms(i.food, restrictions).length || (restrictions.length && i.food.allergens === null),
+      (i) =>
+        (restrictions.length && unknownRecipeAllergens(i.food)) || matchingTerms(i.food, restrictions).length,
     )
   )
     return {
@@ -142,12 +150,20 @@ export function optimize(input: OptimizeInput): OptimizeResult {
       a.some((g) => !Number.isFinite(g) || g <= 0 || g > 100000) ||
       !Number.isFinite(i.grams) ||
       i.grams <= 0 ||
+      i.grams > 100000 ||
       (i.pricePerKg !== null && (!Number.isFinite(i.pricePerKg) || i.pricePerKg < 0))
     )
       throw Error('Porções ou preços inválidos');
     return a;
   });
-  if (items.some((i) => keys.some((k) => i.food.nutrients[k] === null) || i.pricePerKg === null))
+  for (const i of items) {
+    for (const k of keys) {
+      const value = i.food.nutrients[k];
+      if (value != null && (!Number.isFinite(value) || value < 0 || value > (k === 'kcal' ? 1000 : 100)))
+        throw Error('Composição nutricional inválida');
+    }
+  }
+  if (items.some((i) => keys.some((k) => i.food.nutrients[k] == null) || i.pricePerKg === null))
     return {
       status: 'infeasible' as const,
       grams: null,
@@ -155,6 +171,26 @@ export function optimize(input: OptimizeInput): OptimizeResult {
       nodes: 0,
       reason: 'Composição exigida ou preço ausente. Não foi assumido zero.',
     };
+  // Limites admissíveis das porções restantes: eliminam ramos impossíveis sem alterar a solução.
+  const suffix = Array.from({ length: items.length + 1 }, () => ({
+    cost: 0,
+    min: Object.fromEntries(keys.map((k) => [k, 0])) as Record<NutrientKey, number>,
+    max: Object.fromEntries(keys.map((k) => [k, 0])) as Record<NutrientKey, number>,
+  }));
+  for (let depth = items.length - 1; depth >= 0; depth--) {
+    const i = items[depth],
+      low = choices[depth][0],
+      high = choices[depth][choices[depth].length - 1],
+      current = suffix[depth],
+      next = suffix[depth + 1];
+    current.cost = next.cost + (i.pricePerKg! / 1000) * low;
+    if (!Number.isFinite(current.cost) || !Number.isFinite((i.pricePerKg! / 1000) * high))
+      throw Error('Custo fora dos limites numéricos');
+    for (const k of keys) {
+      current.min[k] = next.min[k] + (i.food.nutrients[k]! * low) / 100;
+      current.max[k] = next.max[k] + (i.food.nutrients[k]! * high) / 100;
+    }
+  }
   let nodes = 0,
     limited = false,
     best: number[] | null = null,
@@ -169,9 +205,13 @@ export function optimize(input: OptimizeInput): OptimizeResult {
     }
     nodes++;
     if (
-      cost > bestCost + 1e-9 ||
-      (budget !== undefined && cost > budget + 1e-9) ||
-      keys.some((k) => sums[k] > limits[k]!.max + 1e-9)
+      cost + suffix[depth].cost > bestCost + 1e-9 ||
+      (budget !== undefined && cost + suffix[depth].cost > budget + 1e-9) ||
+      keys.some(
+        (k) =>
+          sums[k] + suffix[depth].min[k] > limits[k]!.max + 1e-9 ||
+          sums[k] + suffix[depth].max[k] < limits[k]!.min - 1e-9,
+      )
     )
       return;
     if (depth === items.length) {
@@ -188,7 +228,7 @@ export function optimize(input: OptimizeInput): OptimizeResult {
       if (limited) break;
       current[depth] = g;
       for (const k of keys) sums[k] += (i.food.nutrients[k]! * g) / 100;
-      walk(depth + 1, cost + (i.pricePerKg! * g) / 1000, distance + Math.abs(g - i.grams));
+      walk(depth + 1, cost + (i.pricePerKg! / 1000) * g, distance + Math.abs(g - i.grams));
       for (const k of keys) sums[k] -= (i.food.nutrients[k]! * g) / 100;
     }
   };
