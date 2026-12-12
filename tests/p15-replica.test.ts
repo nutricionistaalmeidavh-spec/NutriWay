@@ -156,6 +156,32 @@ test('réplica recusa totais adulterados, acesso viewer e escrita obsoleta; acei
     };
     assert.equal((await portal('journal', 'POST', entry)).status, 201);
     assert.equal((await portal('journal', 'POST', entry)).status, 200);
+    // JPEG de 4x4 pixels gerado para QA, sem dados de paciente.
+    const jpeg =
+      'data:image/jpeg;base64,' +
+      '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwg' +
+      'JC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIy' +
+      'MjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAEAAQDASIAAhEBAxEB/8QAFQAB' +
+      'AQAAAAAAAAAAAAAAAAAAAAP/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAA' +
+      'BAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCQAKG//9k=';
+    const photo = {
+      ...entry,
+      operationId: crypto.randomUUID(),
+      kind: 'photo',
+      payload: { data: jpeg, caption: 'Foto fictícia' },
+    };
+    assert.equal((await portal('journal', 'POST', photo)).status, 201);
+    assert.equal((await portal('journal', 'POST', photo)).status, 200);
+    assert.equal(
+      (
+        await portal('journal', 'POST', {
+          ...photo,
+          operationId: crypto.randomUUID(),
+          payload: { data: 'data:image/jpeg;base64,/9j/', caption: '' },
+        })
+      ).status,
+      400,
+    );
     const remoteAfter = await call(wb + '/replica', 'GET', undefined, b.cookie),
       localBefore = await call(wa + '/replica', 'GET', undefined, a.cookie);
     assert.equal(
@@ -171,7 +197,8 @@ test('réplica recusa totais adulterados, acesso viewer e escrita obsoleta; acei
     );
     const localJournal = await call(wa + '/patient-journal/' + p.data.id, 'GET', undefined, a.cookie);
     assert.equal(localJournal.status, 200);
-    assert.equal(localJournal.data.items.length, 1);
+    assert.equal(localJournal.data.items.length, 2);
+    assert.deepEqual(localJournal.data.items.find((x: any) => x.kind === 'photo')?.payload, photo.payload);
     assert.equal(
       (
         await call(
