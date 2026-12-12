@@ -32,7 +32,8 @@ jobs:
         shell: bash
         run: |
           npm install --prefix "$RUNNER_TEMP/nutriway-release" --no-save --package-lock=false electron@43.9.2
-          node -e "console.log('ELECTRON_PATH='+require(process.argv[1]))" "$RUNNER_TEMP/nutriway-release/node_modules/electron" >> "$GITHUB_ENV"
+          node -e "console.log('ELECTRON_PATH='+require(process.argv[1]))" "$RUNNER_TEMP/nutriway-release/node_modules/electron" | tee "$RUNNER_TEMP/nutriway-release-electron.log"
+          grep '^ELECTRON_PATH=' "$RUNNER_TEMP/nutriway-release-electron.log" >> "$GITHUB_ENV"
           echo "NW_VERSION=$(node -p "require('./apps/web/package.json').version")" >> "$GITHUB_ENV"
       - name: Package desktop
         run: node tools/package-desktop.mjs
