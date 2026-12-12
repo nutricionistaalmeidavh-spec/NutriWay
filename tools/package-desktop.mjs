@@ -1,7 +1,9 @@
-import { cp, mkdir, writeFile, stat, rename, rm } from 'node:fs/promises';
+import { cp, mkdir, readFile, writeFile, stat, rename, rm } from 'node:fs/promises';
 import { dirname, resolve, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
+const version = JSON.parse(await readFile(join(root, 'apps/web/package.json'), 'utf8')).version;
+if (!/^\d+\.\d+\.\d+(?:-rc\.\d+)?$/.test(version)) throw Error('Versão de pacote inválida');
 const exe = process.env.ELECTRON_PATH;
 if (!exe) throw Error('Informe ELECTRON_PATH para o runtime Electron compatível já instalado');
 const runtime = process.platform === 'darwin' ? resolve(dirname(exe), '../..') : dirname(resolve(exe));
@@ -19,11 +21,7 @@ const app =
 await mkdir(app, { recursive: true });
 await writeFile(
   join(app, 'package.json'),
-  JSON.stringify(
-    { name: 'nutriway', version: '0.1.0', type: 'module', main: 'apps/desktop/main.mjs' },
-    null,
-    2,
-  ),
+  JSON.stringify({ name: 'nutriway', version, type: 'module', main: 'apps/desktop/main.mjs' }, null, 2),
 );
 for (const path of [
   'apps/desktop/main.mjs',

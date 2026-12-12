@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, protocol, session, dialog } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, session, dialog, shell } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, sep, extname } from 'node:path';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -6,6 +6,7 @@ import { openDemoStore } from './src/demo-store.ts';
 import { openClinicalStore } from './src/clinical-store.ts';
 import { createClinicalBridge } from './src/clinical-bridge.ts';
 import { RemoteSync } from './src/remote-sync.ts';
+import { checkRelease } from './src/release-update.mjs';
 import { makeClinicalBackup, restoreClinicalBackup } from './src/clinical-backup.ts';
 const here = dirname(fileURLToPath(import.meta.url)),
   root = resolve(here, '../web/dist');
@@ -286,7 +287,7 @@ else {
         height: 900,
         minWidth: 390,
         minHeight: 650,
-        title: 'NutriWay — demonstração',
+        title: 'NutriWay ' + app.getVersion(),
         webPreferences: {
           preload: resolve(here, 'preload.cjs'),
           contextIsolation: true,
@@ -302,6 +303,25 @@ else {
       });
       win.webContents.on('will-attach-webview', (event) => event.preventDefault());
       await win.loadURL(origin + '/index.html');
+      // Consulta apenas metadados públicos; falha de rede nunca impede uso offline.
+      if (app.isPackaged && !process.env.NUTRIWAY_QA_PHASE) {
+        void checkRelease(app.getVersion())
+          .then(async (offer) => {
+            if (!offer || !win || win.isDestroyed()) return;
+            const answer = await dialog.showMessageBox(win, {
+              type: 'info',
+              title: 'Atualização disponível',
+              message: 'NutriWay ' + offer.version + ' está disponível.',
+              detail:
+                'Faça backup clínico cifrado antes de atualizar. Abrir a página oficial não instala nem baixa arquivos.',
+              buttons: ['Agora não', 'Abrir página da versão'],
+              defaultId: 0,
+              cancelId: 0,
+            });
+            if (answer.response === 1) await shell.openExternal(offer.url);
+          })
+          .catch(() => {});
+      }
     })
     .catch((error) => {
       console.error(error);

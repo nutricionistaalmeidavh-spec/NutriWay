@@ -1,17 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, readFileSync, existsSync, cpSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, dirname } from 'node:path';
+import { join, resolve } from 'node:path';
 const data = mkdtempSync(join(tmpdir(), 'nutriway-electron-'));
 const packaged = process.env.NUTRIWAY_QA_PORTABLE === '1';
-let executable = process.env.ELECTRON_PATH,
-  qaApp = resolve('tests/desktop-app'),
-  originalManifest,
-  manifestPath;
-if (packaged) {
-  const out = resolve('artifacts/portable', process.platform + '-' + process.arch);
+const defaultDir = resolve('artifacts/portable', process.platform + '-' + process.arch);
+function preparePackage(out) {
   const root = process.platform === 'darwin' ? join(out, 'NutriWay.app', 'Contents') : out;
-  executable =
+  const executable =
     process.platform === 'darwin'
       ? join(root, 'MacOS', 'Electron')
       : join(root, process.platform === 'win32' ? 'NutriWay.exe' : 'electron');
@@ -21,18 +17,32 @@ if (packaged) {
   const qaDir = join(appDir, 'tests');
   cpSync(resolve('tests/desktop-app'), join(qaDir, 'desktop-app'), { recursive: true });
   cpSync(resolve('tests/desktop-native.mjs'), join(qaDir, 'desktop-native.mjs'));
-  qaApp = join(qaDir, 'desktop-app');
-  manifestPath = join(appDir, 'package.json');
-  originalManifest = readFileSync(manifestPath, 'utf8');
+  const manifestPath = join(appDir, 'package.json');
+  const originalManifest = readFileSync(manifestPath, 'utf8');
   writeFileSync(
     manifestPath,
     JSON.stringify({ ...JSON.parse(originalManifest), main: 'tests/desktop-app/bootstrap.cjs' }),
   );
+  return {
+    executable,
+    cleanup() {
+      writeFileSync(manifestPath, originalManifest);
+      rmSync(qaDir, { recursive: true, force: true });
+    },
+  };
 }
+let current;
+let baseline;
 try {
+  if (packaged) {
+    current = preparePackage(process.env.NUTRIWAY_QA_INSTALL_DIR ?? defaultDir);
+    if (process.env.NUTRIWAY_QA_BASELINE_DIR) baseline = preparePackage(process.env.NUTRIWAY_QA_BASELINE_DIR);
+  }
   for (const phase of ['save', 'restore', 'verify']) {
     const log = join(data, phase + '.log');
-    const r = spawnSync(executable, packaged ? [] : [qaApp], {
+    const executable =
+      (phase === 'save' && baseline ? baseline : current)?.executable ?? process.env.ELECTRON_PATH;
+    const r = spawnSync(executable, packaged ? [] : [resolve('tests/desktop-app')], {
       env: {
         ...process.env,
         NUTRIWAY_QA_DATA: data,
@@ -49,8 +59,6 @@ try {
   }
 } finally {
   rmSync(data, { recursive: true, force: true });
-  if (packaged) {
-    writeFileSync(manifestPath, originalManifest);
-    rmSync(dirname(qaApp), { recursive: true, force: true });
-  }
+  baseline?.cleanup();
+  current?.cleanup();
 }
