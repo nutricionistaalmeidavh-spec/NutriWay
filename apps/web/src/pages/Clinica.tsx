@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { api } from '@/lib/api';
+import { PatientAttachments } from './PatientAttachments';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace, rememberWorkspace, notifyWorkspaceMembership } from '@/lib/workspace-preference';
@@ -133,7 +134,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     [contact, setContact] = useState('');
   const [patientDialog, setPatientDialog] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution'>('overview');
+  const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution' | 'attachments'>('overview');
   const [examEdit, setExamEdit] = useState<{ index: number; value: Exam } | null>(null);
   const [agendaDate, setAgendaDate] = useState('');
   const [reschedule, setReschedule] = useState<Consult | null>(null);
@@ -540,7 +541,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               return (
                 <ClinicalDialog title={patient.nome} variant="drawer" onClose={() => setProfileOpen(false)}>
                   <nav aria-label="Prontuário do paciente" className="nw-steps flex flex-wrap gap-2">
-                    {(['overview', 'visits', 'evolution'] as const).map((t) => (
+                    {(['overview', 'visits', 'evolution', 'attachments'] as const).map((t) => (
                       <Button
                         key={t}
                         size="sm"
@@ -548,7 +549,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         aria-pressed={profileTab === t}
                         onClick={() => setProfileTab(t)}
                       >
-                        {{ overview: 'Visão geral', visits: 'Consultas', evolution: 'Evolução' }[t]}
+                        {
+                          {
+                            overview: 'Visão geral',
+                            visits: 'Consultas',
+                            evolution: 'Evolução',
+                            attachments: 'Anexos',
+                          }[t]
+                        }
                       </Button>
                     ))}
                   </nav>
@@ -588,6 +596,13 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         </Button>
                       ))}
                   {profileTab === 'evolution' && <Evolution rows={evolution} />}
+                  {profileTab === 'attachments' && (
+                    <PatientAttachments
+                      key={base + patientId}
+                      path={base + '/attachments/' + patientId}
+                      write={write}
+                    />
+                  )}
                 </ClinicalDialog>
               );
             })()}
