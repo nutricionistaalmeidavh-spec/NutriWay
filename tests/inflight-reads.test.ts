@@ -37,11 +37,10 @@ test('invalidation isolates pending reads from a subsequent authentication epoch
 
 test('failed requests are released and unrelated paths never share results', async () => {
   const reads = createInFlightReads();
-  await assert.rejects(
-    reads.run('a', async () => {
-      throw Error('offline');
-    }),
-  );
+  const failed = reads.run('a', async () => {
+    throw Error('offline');
+  });
+  await assert.rejects(failed);
   const result = await Promise.all([reads.run('a', async () => 1), reads.run('b', async () => 2)]);
   assert.deepEqual(result, [1, 2]);
 });
