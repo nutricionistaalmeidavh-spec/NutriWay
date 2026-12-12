@@ -296,12 +296,20 @@ try {
   await page.getByRole('button', { name: 'Cardápio semanal' }).click();
   const weekRoute = /\/api\/w\/[^/]+\/weekly\/[^?]+\?start=/;
   let releaseWeek;
+  let finishWeek;
+  const weekFinished = new Promise((resolve) => {
+    finishWeek = resolve;
+  });
   const weekGate = new Promise((resolve) => {
     releaseWeek = resolve;
   });
   await page.route(weekRoute, async (route) => {
     await weekGate;
-    await route.continue();
+    try {
+      await route.continue();
+    } finally {
+      finishWeek();
+    }
   });
   try {
     const requested = page.waitForRequest(weekRoute);
@@ -311,6 +319,7 @@ try {
     assert.equal(await page.getByRole('button', { name: 'Carregar semana' }).isDisabled(), true);
   } finally {
     releaseWeek();
+    await weekFinished;
     await page.unroute(weekRoute);
   }
   const daySelect = page.getByRole('combobox', { name: /^Plano \d{4}-\d{2}-\d{2}$/ }).first();
