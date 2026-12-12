@@ -131,7 +131,8 @@ export function optimize(input: OptimizeInput): OptimizeResult {
   }
   if (
     items.some(
-      (i) => (restrictions.length && unknownRecipeAllergens(i.food)) || matchingTerms(i.food, restrictions).length,
+      (i) =>
+        (restrictions.length && unknownRecipeAllergens(i.food)) || matchingTerms(i.food, restrictions).length,
     )
   )
     return {
