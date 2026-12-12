@@ -6,7 +6,8 @@ import { openDemoStore } from './src/demo-store.ts';
 import { openClinicalStore } from './src/clinical-store.ts';
 import { createClinicalBridge } from './src/clinical-bridge.ts';
 import { RemoteSync } from './src/remote-sync.ts';
-import { checkRelease } from './src/release-update.mjs';
+import { checkRelease, downloadInstaller } from './src/release-update.mjs';
+import { spawn } from 'node:child_process';
 import { makeClinicalBackup, restoreClinicalBackup } from './src/clinical-backup.ts';
 const here = dirname(fileURLToPath(import.meta.url)),
   root = resolve(here, '../web/dist');
@@ -312,13 +313,59 @@ else {
               type: 'info',
               title: 'Atualização disponível',
               message: 'NutriWay ' + offer.version + ' está disponível.',
-              detail:
-                'Faça backup clínico cifrado antes de atualizar. Abrir a página oficial não instala nem baixa arquivos.',
-              buttons: ['Agora não', 'Abrir página da versão'],
+              detail: offer.installer
+                ? 'Baixar o instalador verificado? Salve seus rascunhos e faça backup clínico antes de instalar.'
+                : 'Instalador automático indisponível nesta plataforma. Abra a página oficial se desejar.',
+              buttons: ['Agora não', offer.installer ? 'Baixar e instalar agora' : 'Abrir página da versão'],
               defaultId: 0,
               cancelId: 0,
             });
-            if (answer.response === 1) await shell.openExternal(offer.url);
+            if (answer.response !== 1) return;
+            if (!offer.installer) {
+              await shell.openExternal(offer.url);
+              return;
+            }
+            let downloaded;
+            try {
+              downloaded = await downloadInstaller(offer.installer);
+              if (!win || win.isDestroyed()) return;
+              const ready = await dialog.showMessageBox(win, {
+                type: 'question',
+                title: 'Instalador verificado',
+                message: 'Fechar NutriWay e instalar a atualização?',
+                detail: 'Confirme que salvou os rascunhos e fez o backup. O banco local não será removido.',
+                buttons: ['Cancelar', 'Instalar agora'],
+                defaultId: 0,
+                cancelId: 0,
+              });
+              if (ready.response !== 1) return;
+              if (maintenance || inflight || syncing) throw Error('Banco ocupado. Tente novamente ao abrir.');
+              maintenance = true;
+              stopAuto();
+              const child = spawn(downloaded.file, ['/RESTARTAPPLICATIONS=no'], {
+                detached: true,
+                stdio: 'ignore',
+                windowsHide: false,
+              });
+              await new Promise((resolve, reject) => {
+                child.once('spawn', resolve);
+                child.once('error', reject);
+              });
+              child.unref();
+              downloaded = undefined;
+              app.quit();
+            } catch (error) {
+              maintenance = false;
+              if (win && !win.isDestroyed())
+                await dialog.showMessageBox(win, {
+                  type: 'error',
+                  title: 'Atualização não instalada',
+                  message: error instanceof Error ? error.message : 'Falha na atualização',
+                  detail: 'O sistema continua disponível. Nenhum dado local foi removido.',
+                });
+            } finally {
+              await downloaded?.cleanup().catch(() => {});
+            }
           })
           .catch(() => {});
       }
