@@ -206,13 +206,17 @@ else {
       ipcMain.handle('document:export', async (event, format, bytes) => {
         trusted(event);
         if (
-          !['pdf', 'json'].includes(format) ||
+          !['pdf', 'json', 'jpg', 'png'].includes(format) ||
           !(bytes instanceof Uint8Array) ||
           bytes.byteLength > 96 * 1024 * 1024
         )
           throw Error('Documento inválido');
         if (format === 'pdf' && Buffer.from(bytes.subarray(0, 5)).toString() !== '%PDF-')
           throw Error('PDF inválido');
+        if (format === 'jpg' && (bytes[0] !== 255 || bytes[1] !== 216 || bytes[2] !== 255))
+          throw Error('JPEG inválido');
+        if (format === 'png' && Buffer.from(bytes.subarray(0, 8)).toString('hex') !== '89504e470d0a1a0a')
+          throw Error('PNG inválido');
         const file = await dialog.showSaveDialog(win, {
           title: 'Exportar documento',
           defaultPath: 'nutriway-documento.' + format,
