@@ -18,6 +18,7 @@ export const replicaKeys = {
   refeicao_itens: ['id'],
   weekly_menus: ['patient_id', 'week_start'],
   patient_journal: ['patient_id', 'operation_id'],
+  patient_attachments: ['id'],
   clinical_support: ['patient_id'],
   document_brand: [],
 } as const;
