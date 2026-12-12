@@ -5,7 +5,8 @@ export async function parseAttachment(raw: Record<string, unknown>) {
     typeof name !== 'string' ||
     !name.trim() ||
     name.length > 160 ||
-    /[\\/\u0000-\u001f\u007f]/.test(name) ||
+    /[\\/]/.test(name) ||
+    Array.from(name).some((c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127) ||
     name === '.' ||
     name === '..' ||
     typeof data !== 'string' ||
@@ -27,9 +28,7 @@ export async function parseAttachment(raw: Record<string, unknown>) {
       /\.jpe?g$/i.test(name) &&
       binary.startsWith('\xff\xd8\xff') &&
       binary.endsWith('\xff\xd9')) ||
-    (mime === 'image/png' &&
-      /\.png$/i.test(name) &&
-      binary.startsWith('\x89PNG\r\n\x1a\n'));
+    (mime === 'image/png' && /\.png$/i.test(name) && binary.startsWith('\x89PNG\r\n\x1a\n'));
   if (!valid) throw Error('Formato de anexo inválido');
   const bytes = Uint8Array.from(binary, (v) => v.charCodeAt(0));
   const digest = await crypto.subtle.digest('SHA-256', bytes);
