@@ -17,10 +17,16 @@ test('invalidation isolates pending reads from a subsequent authentication epoch
   const reads = createInFlightReads();
   let resolveOld!: (value: string) => void;
   let resolveNew!: (value: string) => void;
-  const old = reads.run('workspaces', () => new Promise<string>((resolve) => (resolveOld = resolve)));
+  const oldValue = new Promise<string>((resolve) => {
+    resolveOld = resolve;
+  });
+  const old = reads.run('workspaces', () => oldValue);
   await Promise.resolve();
   reads.invalidate();
-  const fresh = reads.run('workspaces', () => new Promise<string>((resolve) => (resolveNew = resolve)));
+  const newValue = new Promise<string>((resolve) => {
+    resolveNew = resolve;
+  });
+  const fresh = reads.run('workspaces', () => newValue);
   await Promise.resolve();
   resolveOld('old');
   assert.equal(await old, 'old');
@@ -36,5 +42,6 @@ test('failed requests are released and unrelated paths never share results', asy
       throw Error('offline');
     }),
   );
-  assert.deepEqual(await Promise.all([reads.run('a', async () => 1), reads.run('b', async () => 2)]), [1, 2]);
+  const result = await Promise.all([reads.run('a', async () => 1), reads.run('b', async () => 2)]);
+  assert.deepEqual(result, [1, 2]);
 });
