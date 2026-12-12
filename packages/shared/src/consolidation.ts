@@ -53,7 +53,13 @@ export function calendarDates(start: string, mode: CalendarMode): string[] {
 }
 export type CalendarCandidate = { id: string; costs: (number | null)[]; ingredients?: string[] };
 export function calendarIngredients(snapshot: Snapshot) {
-  return [...new Set(shoppingList([snapshot]).map((i) => normalize(i.name)).filter(Boolean))].sort();
+  return [
+    ...new Set(
+      shoppingList([snapshot])
+        .map((i) => normalize(i.name))
+        .filter(Boolean),
+    ),
+  ].sort();
 }
 export function calendarSuggestion(
   days: string[],
