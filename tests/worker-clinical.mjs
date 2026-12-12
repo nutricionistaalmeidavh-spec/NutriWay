@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 const origin = 'http://127.0.0.1:4174';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE);
 const call = async (path, method = 'GET', data, cookie = '') => {
@@ -41,6 +41,29 @@ const browser = await chromium.launch({
 await mkdir('artifacts/clinical', { recursive: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 }, reducedMotion: 'reduce' });
+  const counters = new Map();
+  const active = new Map();
+  const paths = new WeakMap();
+  function completed(request) {
+    const key = paths.get(request);
+    if (key) active.set(key, (active.get(key) ?? 1) - 1);
+  }
+  page.on('request', (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (!pathname.startsWith('/api/')) return;
+    const key = request.method() + ' ' + pathname.replace(/[a-f0-9-]{36}/gi, ':id');
+    paths.set(request, key);
+    const entry = counters.get(key) ?? { count: 0, peak: 0 };
+    const pending = (active.get(key) ?? 0) + 1;
+    active.set(key, pending);
+    entry.count++;
+    entry.peak = Math.max(entry.peak, pending);
+    counters.set(key, entry);
+  });
+  page.on('requestfinished', completed);
+  page.on('requestfailed', completed);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Performance.enable');
   page.on('pageerror', (e) => console.error('RENDER:', e.message));
   page.on('console', (m) => {
     if (m.type() === 'error') console.error('BROWSER:', m.text().slice(0, 500));
@@ -64,7 +87,23 @@ try {
   await page.getByRole('button', { name: 'Editar', exact: true }).click();
   await page.getByLabel('Nome do paciente').fill('Paciente revisado UI');
   await page.getByRole('button', { name: 'Salvar paciente' }).click();
-  await page.getByRole('button', { name: 'Paciente revisado UI', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Paciente revisado UI', exact: true }).click();
+  await page.getByRole('button', { name: 'Anexos', exact: true }).click();
+  const pdfFixture = Buffer.from('%PDF-1.4\n% fictitious QA document\n%%EOF');
+  await page.getByLabel('Selecionar arquivo').setInputFiles({
+    name: 'exame-qa.pdf',
+    mimeType: 'application/pdf',
+    buffer: pdfFixture,
+  });
+  await page.getByRole('button', { name: 'Salvar anexo' }).click();
+  await page.getByText('Anexo salvo.', { exact: true }).waitFor();
+  await page.getByText('exame-qa.pdf', { exact: true }).waitFor();
+  await page.screenshot({ path: 'artifacts/clinical/anexos-prontuario.png' });
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Baixar anexo' }).click();
+  assert.equal((await download).suggestedFilename(), 'exame-qa.pdf');
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog', { name: 'Paciente revisado UI' }).waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Novo atendimento' }).click();
   await page.getByRole('dialog', { name: 'Agendar atendimento' }).waitFor();
   await page.getByLabel('Paciente para atendimento').selectOption({ label: 'Paciente revisado UI' });
@@ -431,6 +470,16 @@ try {
   await page.getByRole('button', { name: 'Sair', exact: true }).click();
   await globalClinic.waitFor({ state: 'hidden' });
   await page.getByRole('button', { name: 'Entrar', exact: true }).waitFor();
+  const perf = await cdp.send('Performance.getMetrics');
+  const selected = ['TaskDuration', 'ScriptDuration', 'LayoutCount', 'RecalcStyleCount', 'JSHeapUsedSize'];
+  const metrics = Object.fromEntries(
+    perf.metrics.filter((m) => selected.includes(m.name)).map((m) => [m.name, m.value]),
+  );
+  await writeFile(
+    'artifacts/clinical/performance.json',
+    JSON.stringify({ api: Object.fromEntries(counters), metrics }, null, 2),
+  );
+  assert.ok(Object.values(metrics).every((n) => Number.isFinite(n) && n >= 0));
   console.log('Worker/D1 clinical browser flow passed');
 } finally {
   await browser.close();

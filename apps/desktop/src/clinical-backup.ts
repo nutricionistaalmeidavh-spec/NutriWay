@@ -15,7 +15,7 @@ function check(path: string) {
   try {
     const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
     if (
-      version !== 7 ||
+      ![7, 8].includes(version) ||
       db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok' ||
       db.prepare('PRAGMA foreign_key_check').all().length
     )
@@ -23,6 +23,7 @@ function check(path: string) {
     db.prepare('SELECT id FROM workspaces LIMIT 1').get();
     db.prepare('SELECT token_hash FROM sessoes LIMIT 1').get();
     db.prepare('SELECT revision FROM clinical_support LIMIT 1').get();
+    if (version === 8) db.prepare('SELECT id FROM patient_attachments LIMIT 1').get();
   } finally {
     db.close();
   }

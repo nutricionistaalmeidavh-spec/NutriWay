@@ -2,6 +2,10 @@
  * Cliente da API clínica: usa a ponte do desktop (SQLite local) quando existe,
  * senão o Worker/self-host em /api. Mesma regra das páginas Clínica e Nutrição.
  */
+import { createInFlightReads } from '../../../../packages/shared/src/inflight-reads';
+
+const workspaceReads = createInFlightReads();
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -12,6 +16,18 @@ export class ApiError extends Error {
 }
 
 export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
+  if (method === 'GET' && path === '/workspaces')
+    return workspaceReads.run(path, () => request<T>(path, method, data));
+  if (method === 'GET') return request<T>(path, method, data);
+  workspaceReads.invalidate();
+  try {
+    return await request<T>(path, method, data);
+  } finally {
+    workspaceReads.invalidate();
+  }
+}
+
+async function request<T>(path: string, method: string, data?: unknown): Promise<T> {
   if (window.nutriwayDesktop?.clinicRequest) {
     const result = await window.nutriwayDesktop.clinicRequest(path, method, data);
     if (result.status >= 400)

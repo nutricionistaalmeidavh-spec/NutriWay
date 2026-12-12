@@ -58,7 +58,7 @@ export class RemoteSync {
     const r = await fetch(this.origin + '/api' + path, {
       method,
       redirect: 'error',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(path.includes('/replica') ? 120000 : 15000),
       headers: { origin: this.origin, cookie: this.cookie, 'content-type': 'application/json' },
       ...(method === 'GET' ? {} : { body: JSON.stringify(data) }),
     });

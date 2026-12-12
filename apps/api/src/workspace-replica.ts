@@ -1,3 +1,4 @@
+import { parseAttachment } from '../../../packages/shared/src/attachments.ts';
 import { deltaFromManifest, applyReplicaDelta } from '../../../packages/shared/src/replica-delta.ts';
 import { statement as s, type SqlPort, type SqlStatement } from '../../../packages/shared/src/contracts.ts';
 import {
@@ -37,6 +38,7 @@ const columns: Record<ReplicaTable, string> = {
   refeicao_itens: 'id refeicao_id alimento_id quantidade_g medida_caseira',
   weekly_menus: 'patient_id week_start revision days_json',
   patient_journal: 'patient_id operation_id day kind payload_json created_at',
+  patient_attachments: 'id patient_id name mime data size sha256 created_at',
   clinical_support: 'patient_id revision value_json',
   document_brand: 'revision value_json',
 };
@@ -46,6 +48,7 @@ const immutable = new Set<ReplicaTable>([
   'nutrition_food_meta',
   'consulta_avaliacoes',
   'patient_journal',
+  'patient_attachments',
 ]);
 const revisionColumn = (t: ReplicaTable) =>
   t === 'pacientes' || t === 'consultas'
@@ -80,26 +83,33 @@ export async function readReplica(db: SqlPort, w: string) {
     count += usage?.count ?? 0;
     estimated += usage?.bytes ?? 0;
     if (count > replicaLimits.records || estimated > replicaLimits.bytes)
-      fail(413, 'Réplica acima da cota self-host: ' + replicaLimits.records + ' registros ou 32 MB');
-    data[t] = await db.all<ReplicaRow>(
-      s(
-        'SELECT ' +
-          cols.join(',') +
-          ' FROM ' +
-          t +
-          ' WHERE workspace_id=?' +
-          (keys.length ? ' ORDER BY ' + keys.join(',') : '') +
-          ' LIMIT ' +
-          (replicaLimits.records + 1),
-        w,
-      ),
-    );
+      fail(413, 'Réplica acima da cota self-host: ' + replicaLimits.records + ' registros ou 64 MB');
+    data[t] = [];
+    const total = usage?.count ?? 0;
+    for (let offset = 0; offset < total; offset += 256) {
+      const page = await db.all<ReplicaRow>(
+        s(
+          'SELECT ' +
+            cols.join(',') +
+            ' FROM ' +
+            t +
+            ' WHERE workspace_id=?' +
+            (keys.length ? ' ORDER BY ' + keys.join(',') : '') +
+            ' LIMIT 256 OFFSET ' +
+            offset,
+          w,
+        ),
+      );
+      data[t].push(...page);
+      if (first !== (await generation(db, w)))
+        fail(409, 'Consultório alterado durante leitura; tente novamente');
+    }
     if (data[t].length !== (usage?.count ?? 0))
       fail(409, 'Consultório alterado durante leitura; tente novamente');
   }
   if (first !== (await generation(db, w))) fail(409, 'Consultório alterado durante leitura; tente novamente');
   const bytes = new TextEncoder().encode(JSON.stringify(data)).length;
-  if (bytes > replicaLimits.bytes) fail(413, 'Réplica acima de 32 MB');
+  if (bytes > replicaLimits.bytes) fail(413, 'Réplica acima de 64 MB');
   return { generation: first, data, usage: { records: count, bytes, limits: replicaLimits } };
 }
 function parseReplica(value: unknown): Replica {
@@ -162,7 +172,7 @@ function parseReplica(value: unknown): Replica {
   }
   return data;
 }
-function validateClinicalReplica(data: Replica) {
+async function validateClinicalReplica(data: Replica) {
   const foods = new Map<string, Food>(tacoFoods.map((f) => [f.id, f]));
   const meta = new Map(data.nutrition_food_meta.map((r) => [r.food_id, r]));
   for (const row of data.alimentos) {
@@ -229,6 +239,15 @@ function validateClinicalReplica(data: Replica) {
     if (stableJson(journalPayload(String(row.kind), raw)) !== stableJson(raw))
       return fail(400, 'Conteúdo do diário inválido');
   }
+  for (const row of data.patient_attachments) {
+    const parsed = await parseAttachment(row);
+    if (
+      parsed.sha256 !== row.sha256 ||
+      parsed.size !== row.size ||
+      !Number.isFinite(Date.parse(String(row.created_at)))
+    )
+      return fail(400, 'Integridade de anexo inválida');
+  }
   for (const row of data.weekly_menus) {
     const days = JSON.parse(String(row.days_json));
     if (
@@ -287,11 +306,11 @@ export async function applyReplica(
     return fail(400, 'Geração inválida');
   const next = parseReplica(value);
   if (new TextEncoder().encode(JSON.stringify(next)).length > replicaLimits.bytes)
-    return fail(413, 'Réplica acima de 32 MB');
+    return fail(413, 'Réplica acima de 64 MB');
   const current = await readReplica(db, w);
   if (current.generation !== expected) return fail(409, 'Consultório alterado; compare novamente');
   try {
-    validateClinicalReplica(next);
+    await validateClinicalReplica(next);
   } catch (e) {
     if (e instanceof NutritionError) throw e;
     return fail(400, 'Conteúdo clínico da réplica inválido');

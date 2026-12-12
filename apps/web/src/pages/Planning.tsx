@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
 import {
   calendarDates,
@@ -70,22 +71,6 @@ type Journal = {
   limit: number;
 };
 type Access = { accessId: string; plan_id: string; expires_at: string; revoked_at: string | null };
-async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
-  if (window.nutriwayDesktop?.clinicRequest) {
-    const r = await window.nutriwayDesktop.clinicRequest(path, method, body);
-    if (r.status >= 400) throw Error((r.data as { error?: string }).error ?? 'Falha local');
-    return r.data as T;
-  }
-  const r = await fetch('/api' + path, {
-    method,
-    credentials: 'same-origin',
-    headers: { 'content-type': 'application/json' },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw Error(j.error ?? 'Falha');
-  return j as T;
-}
 function Field({ name, children }: { name: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">

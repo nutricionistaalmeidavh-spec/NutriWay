@@ -3,9 +3,18 @@ on:
   pull_request:
     paths:
       - 'apps/desktop/**'
-      - 'apps/web/package.json'
+      - 'apps/web/**'
+      - 'apps/api/**'
+      - 'packages/shared/**'
       - 'tools/**'
       - 'tests/desktop-e2e.mjs'
+      - '.github/workflows/p16-release-candidate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'packages/shared/**'
+      - 'tools/**'
       - '.github/workflows/p16-release-candidate.yml'
   workflow_dispatch:
 permissions:

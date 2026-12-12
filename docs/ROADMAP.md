@@ -2,7 +2,7 @@
 
 Status: P0/P1 integrados (#3/#4), CI web, axe e Electron nativo validados. P2–P4 integrados (#5/#6) em homologação (ver P2-P4.md e FINALIZACAO-P2-P4.md); P5/P6 mergeados e validados no PR #7; P7–P10 em homologação no PR #8 (ver P7-P10.md); não confundir implementação inicial com aceite clínico de produção. Base: PR #1, protótipos em docs/design e curadoria de projetos abertos. NutriWay é produto independente: banco novo, sem importador, migração ou compatibilidade com NutriDesk.
 
-P11–P14: implementação e homologação incremental (ver [P11/P12](P11-P12.md) e [P13/P14](P13-P14.md)). P15: auditoria técnica, testes de regressão e evidências em [P15.md](P15.md); aceite clínico/produção não concluído. P16 não executado.
+P11–P14: implementação e homologação incremental (ver [P11/P12](P11-P12.md) e [P13/P14](P13-P14.md)). P15: auditoria técnica, testes de regressão e evidências em [P15.md](P15.md); aceite clínico/produção não concluído. P16 candidato 0.1.1-rc.2 integrado, com empacotamento Windows/Linux, checksums e teste de continuidade do banco; distribuição clínica continua condicionada aos gates. Ver [P16](P16.md).
 
 ## Decisões vinculantes
 - TypeScript como linguagem de aplicação: React/Vite no web, Electron no desktop, PWA do paciente; sem Python/PySide6/Rust obrigatórios.

@@ -1,4 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { api } from '@/lib/api';
+import { PatientAttachments } from './PatientAttachments';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace, rememberWorkspace, notifyWorkspaceMembership } from '@/lib/workspace-preference';
@@ -64,22 +66,6 @@ const emptyDetails = (): Details => ({
   recall: [],
   exams: [],
 });
-async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
-  if (window.nutriwayDesktop?.clinicRequest) {
-    const result = await window.nutriwayDesktop.clinicRequest(path, method, data);
-    if (result.status >= 400) throw new Error((result.data as { error?: string }).error ?? 'Falha local');
-    return result.data as T;
-  }
-  const r = await fetch('/api' + path, {
-    method,
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    ...(data === undefined ? {} : { body: JSON.stringify(data) }),
-  });
-  const result = await r.json();
-  if (!r.ok) throw new Error(result.error ?? 'Falha na operação');
-  return result as T;
-}
 const fieldClass = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
 const fmt = (n: number | null | undefined, d = 1) =>
   n == null || !Number.isFinite(n)
@@ -148,7 +134,9 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     [contact, setContact] = useState('');
   const [patientDialog, setPatientDialog] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution'>('overview');
+  const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution' | 'attachments'>(
+    'overview',
+  );
   const [examEdit, setExamEdit] = useState<{ index: number; value: Exam } | null>(null);
   const [agendaDate, setAgendaDate] = useState('');
   const [reschedule, setReschedule] = useState<Consult | null>(null);
@@ -555,7 +543,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               return (
                 <ClinicalDialog title={patient.nome} variant="drawer" onClose={() => setProfileOpen(false)}>
                   <nav aria-label="Prontuário do paciente" className="nw-steps flex flex-wrap gap-2">
-                    {(['overview', 'visits', 'evolution'] as const).map((t) => (
+                    {(['overview', 'visits', 'evolution', 'attachments'] as const).map((t) => (
                       <Button
                         key={t}
                         size="sm"
@@ -563,7 +551,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         aria-pressed={profileTab === t}
                         onClick={() => setProfileTab(t)}
                       >
-                        {{ overview: 'Visão geral', visits: 'Consultas', evolution: 'Evolução' }[t]}
+                        {
+                          {
+                            overview: 'Visão geral',
+                            visits: 'Consultas',
+                            evolution: 'Evolução',
+                            attachments: 'Anexos',
+                          }[t]
+                        }
                       </Button>
                     ))}
                   </nav>
@@ -603,6 +598,13 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         </Button>
                       ))}
                   {profileTab === 'evolution' && <Evolution rows={evolution} />}
+                  {profileTab === 'attachments' && (
+                    <PatientAttachments
+                      key={base + patientId}
+                      path={base + '/attachments/' + patientId}
+                      write={write}
+                    />
+                  )}
                 </ClinicalDialog>
               );
             })()}

@@ -10,6 +10,7 @@ const migrationNames = [
   '0005_planning.sql',
   '0006_support.sql',
   '0007_replica.sql',
+  '0008_attachments.sql',
 ];
 export function openClinicalStore(directory: string) {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
