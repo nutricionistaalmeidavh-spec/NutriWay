@@ -413,6 +413,22 @@ export function journalPayload(kind: string, v: unknown) {
         !data.startsWith('data:image/jpeg;base64,/9j/')
       )
         return fail(400, 'Foto JPEG inválida ou muito grande');
+      // O portal produz JPEG canônico. Recuse base64 truncado antes de persistir ou replicar.
+      try {
+        const encoded = data.slice('data:image/jpeg;base64,'.length);
+        const bytes = atob(encoded);
+        if (
+          btoa(bytes) !== encoded ||
+          bytes.length < 16 ||
+          bytes.charCodeAt(0) !== 255 ||
+          bytes.charCodeAt(1) !== 216 ||
+          bytes.charCodeAt(bytes.length - 2) !== 255 ||
+          bytes.charCodeAt(bytes.length - 1) !== 217
+        )
+          return fail(400, 'Foto JPEG inválida ou truncada');
+      } catch {
+        return fail(400, 'Foto JPEG inválida ou truncada');
+      }
       return { data, caption: p.caption === undefined ? '' : str(p.caption, 200, false) };
     }
     default:
