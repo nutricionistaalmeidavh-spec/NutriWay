@@ -780,6 +780,7 @@ function Weekly({
     dates = weekDates(start);
   } catch {}
   async function load() {
+    setBusy(true);
     setMessage('');
     try {
       const r = await api<Week>(path + '?start=' + start);
@@ -788,6 +789,8 @@ function Weekly({
     } catch (e) {
       setData(null);
       setMessage(e instanceof Error ? e.message : 'Falha');
+    } finally {
+      setBusy(false);
     }
   }
   useResetOnChange([start], () => {
@@ -799,7 +802,7 @@ function Weekly({
     <Card className="gap-4">
       <CardTitle>Cardápio semanal</CardTitle>
       <Field name="Segunda-feira da semana">
-        <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+        <Input type="date" value={start} disabled={busy} onChange={(e) => setStart(e.target.value)} />
       </Field>
       <Button disabled={!dates.length || busy} onClick={() => void load()}>
         Carregar semana
@@ -835,7 +838,7 @@ function Weekly({
                   <>
                     <Button
                       variant="outline"
-                      disabled={i === 0}
+                      disabled={busy || i === 0}
                       onClick={() =>
                         setDays((old) => {
                           const a = [...old];
@@ -848,7 +851,7 @@ function Weekly({
                     </Button>
                     <Button
                       variant="outline"
-                      disabled={i === 6}
+                      disabled={busy || i === 6}
                       onClick={() =>
                         setDays((old) => {
                           const a = [...old];
@@ -1161,6 +1164,7 @@ function CalendarPlanner({
               aria-label="Visualização"
               className={css}
               value={mode}
+              disabled={busy}
               onChange={(e) => changeMode(e.target.value as CalendarMode)}
             >
               <option value="day">Diário</option>
@@ -1169,7 +1173,7 @@ function CalendarPlanner({
             </select>
           </Field>
           <Field name="Início do período">
-            <Input type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+            <Input type="date" value={start} disabled={busy} onChange={(e) => setStart(e.target.value)} />
           </Field>
         </div>
         <Button disabled={!dates.length || busy} onClick={() => void load()}>
@@ -1321,6 +1325,7 @@ function CalendarPlanner({
                   {write && (
                     <Button
                       variant="outline"
+                      disabled={busy}
                       onClick={() => {
                         if (
                           confirm('Copiar a sugestão para o calendário em edição? Revise e salve depois.')
