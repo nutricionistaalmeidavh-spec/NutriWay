@@ -80,26 +80,33 @@ export async function readReplica(db: SqlPort, w: string) {
     count += usage?.count ?? 0;
     estimated += usage?.bytes ?? 0;
     if (count > replicaLimits.records || estimated > replicaLimits.bytes)
-      fail(413, 'Réplica acima da cota self-host: ' + replicaLimits.records + ' registros ou 32 MB');
-    data[t] = await db.all<ReplicaRow>(
-      s(
-        'SELECT ' +
-          cols.join(',') +
-          ' FROM ' +
-          t +
-          ' WHERE workspace_id=?' +
-          (keys.length ? ' ORDER BY ' + keys.join(',') : '') +
-          ' LIMIT ' +
-          (replicaLimits.records + 1),
-        w,
-      ),
-    );
+      fail(413, 'Réplica acima da cota self-host: ' + replicaLimits.records + ' registros ou 64 MB');
+    data[t] = [];
+    const total = usage?.count ?? 0;
+    for (let offset = 0; offset < total; offset += 256) {
+      const page = await db.all<ReplicaRow>(
+        s(
+          'SELECT ' +
+            cols.join(',') +
+            ' FROM ' +
+            t +
+            ' WHERE workspace_id=?' +
+            (keys.length ? ' ORDER BY ' + keys.join(',') : '') +
+            ' LIMIT 256 OFFSET ' +
+            offset,
+          w,
+        ),
+      );
+      data[t].push(...page);
+      if (first !== (await generation(db, w)))
+        fail(409, 'Consultório alterado durante leitura; tente novamente');
+    }
     if (data[t].length !== (usage?.count ?? 0))
       fail(409, 'Consultório alterado durante leitura; tente novamente');
   }
   if (first !== (await generation(db, w))) fail(409, 'Consultório alterado durante leitura; tente novamente');
   const bytes = new TextEncoder().encode(JSON.stringify(data)).length;
-  if (bytes > replicaLimits.bytes) fail(413, 'Réplica acima de 32 MB');
+  if (bytes > replicaLimits.bytes) fail(413, 'Réplica acima de 64 MB');
   return { generation: first, data, usage: { records: count, bytes, limits: replicaLimits } };
 }
 function parseReplica(value: unknown): Replica {
@@ -287,7 +294,7 @@ export async function applyReplica(
     return fail(400, 'Geração inválida');
   const next = parseReplica(value);
   if (new TextEncoder().encode(JSON.stringify(next)).length > replicaLimits.bytes)
-    return fail(413, 'Réplica acima de 32 MB');
+    return fail(413, 'Réplica acima de 64 MB');
   const current = await readReplica(db, w);
   if (current.generation !== expected) return fail(409, 'Consultório alterado; compare novamente');
   try {
