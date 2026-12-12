@@ -1,5 +1,5 @@
-import { optimize, type OptimizeInput, type OptimizeItem } from './planning.ts';
-import type { Food } from './nutrition.ts';
+import { optimize, shoppingList, type Snapshot, type OptimizeInput, type OptimizeItem } from './planning.ts';
+import { normalize, type Food } from './nutrition.ts';
 export type Periodization = {
   kind: 'training' | 'rest' | 'competition' | 'custom';
   label: string;
@@ -51,7 +51,10 @@ export function calendarDates(start: string, mode: CalendarMode): string[] {
         : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
   return Array.from({ length: count }, (_, i) => new Date(+d + i * 86400000).toISOString().slice(0, 10));
 }
-export type CalendarCandidate = { id: string; costs: (number | null)[] };
+export type CalendarCandidate = { id: string; costs: (number | null)[]; ingredients?: string[] };
+export function calendarIngredients(snapshot: Snapshot) {
+  return [...new Set(shoppingList([snapshot]).map((i) => normalize(i.name)).filter(Boolean))].sort();
+}
 export function calendarSuggestion(
   days: string[],
   candidates: CalendarCandidate[],
@@ -59,6 +62,7 @@ export function calendarSuggestion(
   maxRepeat: number,
   budget?: number,
   maxNodes = 100000,
+  minIngredients = 0,
 ) {
   if (
     !days.length ||
@@ -76,7 +80,10 @@ export function calendarSuggestion(
     (budget !== undefined && (!Number.isFinite(budget) || budget < 0)) ||
     !Number.isInteger(maxNodes) ||
     maxNodes < 1 ||
-    maxNodes > 500000
+    maxNodes > 500000 ||
+    !Number.isInteger(minIngredients) ||
+    minIngredients < 0 ||
+    minIngredients > 500
   )
     throw Error('Critérios inválidos');
   if (
@@ -88,6 +95,21 @@ export function calendarSuggestion(
     )
   )
     throw Error('Preencha os preços de todos os dias; valores ausentes não equivalem a zero.');
+  const profiles = new Map<string, string[]>();
+  if (minIngredients) {
+    for (const c of candidates) {
+      if (
+        !Array.isArray(c.ingredients) ||
+        !c.ingredients.length ||
+        c.ingredients.length > 500 ||
+        c.ingredients.some((n) => typeof n !== 'string' || !n.trim() || n.length > 300)
+      )
+        throw Error('Perfil de ingredientes incompleto ou inválido');
+      profiles.set(c.id, [...new Set(c.ingredients.map(normalize))]);
+    }
+  }
+  const allIngredients = new Set([...profiles.values()].flat());
+  const largestProfile = Math.max(0, ...[...profiles.values()].map((p) => p.length));
   const options = days.map((_, i) =>
     candidates
       .map((c) => ({ id: c.id, cost: c.costs[i]! }))
@@ -98,9 +120,11 @@ export function calendarSuggestion(
   let nodes = 0,
     limited = false,
     best: string[] | null = null,
-    bestCost = Infinity;
+    bestCost = Infinity,
+    bestIngredientCount: number | null = null;
   const selected: string[] = [],
-    used = new Map<string, number>();
+    used = new Map<string, number>(),
+    usedIngredients = new Map<string, number>();
   function walk(i: number, cost: number, last: string, repeat: number) {
     if (nodes >= maxNodes) {
       limited = true;
@@ -110,13 +134,16 @@ export function calendarSuggestion(
     if (
       cost + lower[i] >= bestCost - 1e-9 ||
       (budget !== undefined && cost + lower[i] > budget + 1e-9) ||
-      used.size + days.length - i < minVariety
+      used.size + days.length - i < minVariety ||
+      allIngredients.size < minIngredients ||
+      usedIngredients.size + (days.length - i) * largestProfile < minIngredients
     )
       return;
     if (i === days.length) {
-      if (used.size >= minVariety) {
+      if (used.size >= minVariety && usedIngredients.size >= minIngredients) {
         best = [...selected];
         bestCost = cost;
+        bestIngredientCount = minIngredients ? usedIngredients.size : null;
       }
       return;
     }
@@ -126,7 +153,15 @@ export function calendarSuggestion(
       if (next > maxRepeat) continue;
       selected.push(c.id);
       used.set(c.id, (used.get(c.id) ?? 0) + 1);
+      const ingredients = profiles.get(c.id) ?? [];
+      for (const ingredient of ingredients)
+        usedIngredients.set(ingredient, (usedIngredients.get(ingredient) ?? 0) + 1);
       walk(i + 1, cost + c.cost, c.id, next);
+      for (const ingredient of ingredients) {
+        const count = usedIngredients.get(ingredient)! - 1;
+        if (count) usedIngredients.set(ingredient, count);
+        else usedIngredients.delete(ingredient);
+      }
       selected.pop();
       const n = used.get(c.id)! - 1;
       if (n) used.set(c.id, n);
@@ -139,11 +174,14 @@ export function calendarSuggestion(
     ids: best as string[] | null,
     cost: best ? Math.round(bestCost * 100) / 100 : null,
     nodes,
+    ingredientCount: bestIngredientCount,
     exhaustive: !limited,
     reason: best
       ? limited
         ? 'Sugestão viável; ótimo não comprovado.'
-        : 'Menor custo encontrado com variedade de planos e limite de repetição.'
+        : minIngredients
+          ? 'Menor custo encontrado com variedade de planos, ingredientes e limite de repetição.'
+          : 'Menor custo encontrado com variedade de planos e limite de repetição.'
       : limited
         ? 'Limite de busca; não comprova inviabilidade.'
         : 'Nenhuma combinação satisfaz os critérios.',
