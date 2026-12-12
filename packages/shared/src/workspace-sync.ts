@@ -1,4 +1,4 @@
-export const replicaLimits = { records: 10000, bytes: 32_000_000, transportBytes: 34_000_000 } as const;
+export const replicaLimits = { records: 25000, bytes: 64_000_000, transportBytes: 68_000_000 } as const;
 export type ReplicaRow = Record<string, string | number | null>;
 export type Replica = Record<string, ReplicaRow[]>;
 export type RowConflict = { table: string; key: string; local: ReplicaRow | null; remote: ReplicaRow | null };
