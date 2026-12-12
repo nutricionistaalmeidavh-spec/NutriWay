@@ -46,7 +46,7 @@ function validatedManifest(raw: unknown): Manifest {
   const x = raw as Manifest;
   const out: Manifest = {};
   for (const t of tables) {
-    const list = x[t] ?? [];
+    const list = Object.hasOwn(x, t) ? x[t] : [];
     if (!Array.isArray(list)) throw Error('Manifesto inválido');
     count += list.length;
     if (count > replicaLimits.records) throw Error('Manifesto excede cota');
@@ -107,8 +107,8 @@ export function applyReplicaDelta(base: Replica, delta: Delta): Replica {
   let count = 0;
   for (const t of tables) {
     const map = new Map((base[t] ?? []).map((r) => [rowKey(t, r), r])),
-      removed = delta.absent[t] ?? [],
-      changed = delta.changed[t] ?? [],
+      removed = Object.hasOwn(delta.absent, t) ? delta.absent[t] : [],
+      changed = Object.hasOwn(delta.changed, t) ? delta.changed[t] : [],
       seen = new Set<string>();
     if (!Array.isArray(removed) || !Array.isArray(changed)) throw Error('Diferença inválida');
     for (const key of removed) {
@@ -121,7 +121,15 @@ export function applyReplicaDelta(base: Replica, delta: Delta): Replica {
         !row ||
         typeof row !== 'object' ||
         Array.isArray(row) ||
-        (replicaKeys[t] as readonly string[]).some((k) => typeof row[k] !== 'string')
+        (replicaKeys[t] as readonly string[]).some(
+          (k) => typeof row[k] !== 'string' || !String(row[k]).trim() || String(row[k]).length > 200,
+        ) ||
+        Object.values(row).some(
+          (v) =>
+            v !== null &&
+            typeof v !== 'string' &&
+            !(typeof v === 'number' && Number.isFinite(v)),
+        )
       )
         throw Error('Registro inválido');
       const key = rowKey(t, row as ReplicaRow);
