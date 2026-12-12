@@ -1343,9 +1343,7 @@ function CalendarPlanner({
               <p>
                 Total: {money(proposal.cost)} · {proposal.nodes} nós
               </p>
-              {proposal.ingredientCount !== null && (
-                <p>Ingredientes distintos: {proposal.ingredientCount}</p>
-              )}
+              {proposal.ingredientCount !== null && <p>Ingredientes distintos: {proposal.ingredientCount}</p>}
               {proposal.ids && (
                 <>
                   <div className="grid gap-1 sm:grid-cols-2">
