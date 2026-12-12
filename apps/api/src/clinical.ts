@@ -7,6 +7,7 @@ import {
   type PasswordPolicy,
 } from '../../../packages/shared/src/password.ts';
 import { calculateGrowth, type GrowthInput } from '../../../packages/shared/src/growth.ts';
+import { parseAttachment } from '../../../packages/shared/src/attachments.ts';
 import { replicaLimits } from '../../../packages/shared/src/workspace-sync.ts';
 import { deltaFromManifest, applyReplicaDelta } from '../../../packages/shared/src/replica-delta.ts';
 import { readReplica, applyReplica, readReplicaDelta, writeReplicaDelta } from './workspace-replica.ts';
@@ -234,7 +235,9 @@ export async function clinicalApi(
             req,
             options.workspaceSync && p[0] === 'w' && p[2] === 'replica'
               ? replicaLimits.transportBytes
-              : 64000,
+              : p[0] === 'w' && p[2] === 'attachments'
+                ? 1_500_000
+                : 64000,
           );
     const action = p[0];
     if (action === 'register' && method === 'POST' && p.length === 1) {
@@ -692,7 +695,60 @@ export async function clinicalApi(
       ]);
       return json({ ok: true });
     }
-    if (entity === 'patients') {
+    if (entity === 'attachments') {
+      if (!rid || p.length > 5) return err(404, 'Paciente ou anexo inexistente');
+      const patient = await db.first(s('SELECT id FROM pacientes WHERE workspace_id=? AND id=?', w, rid));
+      if (!patient) return err(404, 'Paciente inexistente');
+      if (method === 'GET' && !sub) {
+        return json({
+          items: await db.all(
+            s(
+              'SELECT id,name,mime,size,sha256,created_at FROM patient_attachments WHERE workspace_id=? AND patient_id=? ORDER BY created_at DESC,id LIMIT 500',
+              w,
+              rid,
+            ),
+          ),
+        });
+      }
+      if (method === 'GET' && sub) {
+        const row = await db.first(
+          s(
+            'SELECT id,name,mime,size,sha256,data,created_at FROM patient_attachments WHERE workspace_id=? AND patient_id=? AND id=?',
+            w,
+            rid,
+            sub,
+          ),
+        );
+        return row ? json(row) : err(404, 'Anexo inexistente');
+      }
+      if (method === 'POST' && !sub) {
+        let attachment;
+        try {
+          attachment = await parseAttachment(b);
+        } catch (e) {
+          return err(400, e instanceof Error ? e.message : 'Anexo inválido');
+        }
+        const aid = id();
+        await db.batch([
+          guarded(w, user, hash, 'create', 'patient_attachment', aid),
+          s(
+            'INSERT INTO patient_attachments(workspace_id,id,patient_id,name,mime,data,size,sha256,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+            w,
+            aid,
+            rid,
+            attachment.name,
+            attachment.mime,
+            attachment.data,
+            String(attachment.size),
+            attachment.sha256,
+            now(),
+          ),
+        ]);
+        return json({ id: aid }, 201);
+      }
+      return err(405, 'Operação inválida');
+    }
+
       if (method === 'GET' && !rid) {
         const search = (url.searchParams.get('q') ?? '').slice(0, 100);
         return json({
