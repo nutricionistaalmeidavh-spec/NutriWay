@@ -71,7 +71,8 @@ jobs:
           async function shot(name, p = page) {
             await p.evaluate(async () => {
               await document.fonts.ready;
-              await Promise.all(Array.from(document.images, img => img.decode().catch(() => {})));
+              for (const img of document.images) img.loading = 'eager';
+              await Promise.all(Array.from(document.images, img => img.decode()));
             });
             const broken = await p.locator('img').evaluateAll(imgs => imgs.filter(i => !i.complete || !i.naturalWidth).length);
             assert.equal(broken, 0, name + ': imagens quebradas');
