@@ -209,7 +209,7 @@ export function SyncSettings() {
       <p className="text-sm">
         Réplica do consultório: servidor próprio com NW_SYNC=1 e proprietários autenticados nos dois lados.
         Transfere registros clínicos por identidade, sem credenciais ou exclusões físicas. Cota por réplica:
-        10 mil registros ou 32 MB. O Worker continua compatível com os modos individuais. Confirme o vínculo
+        25 mil registros ou 64 MB. O Worker continua compatível com os modos individuais. Confirme o vínculo
         entre os consultórios antes de enviar.
       </p>
       <fieldset disabled={busy} className="flex flex-col gap-2">
