@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { api } from '@/lib/api';
 import { moveItem } from '@/lib/reorder';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
@@ -65,22 +66,6 @@ const split = (v: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 const emptyN = (): Nutrients => ({ kcal: null, protein: null, carb: null, fat: null, fiber: null });
-async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
-  if (window.nutriwayDesktop?.clinicRequest) {
-    const r = await window.nutriwayDesktop.clinicRequest(path, method, data);
-    if (r.status >= 400) throw Error((r.data as { error?: string }).error ?? 'Falha local');
-    return r.data as T;
-  }
-  const r = await fetch('/api' + path, {
-    method,
-    credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json' },
-    ...(data === undefined ? {} : { body: JSON.stringify(data) }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw Error(j.error ?? 'Falha na operação');
-  return j as T;
-}
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
