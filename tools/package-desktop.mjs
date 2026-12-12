@@ -21,11 +21,7 @@ const app =
 await mkdir(app, { recursive: true });
 await writeFile(
   join(app, 'package.json'),
-  JSON.stringify(
-    { name: 'nutriway', version, type: 'module', main: 'apps/desktop/main.mjs' },
-    null,
-    2,
-  ),
+  JSON.stringify({ name: 'nutriway', version, type: 'module', main: 'apps/desktop/main.mjs' }, null, 2),
 );
 for (const path of [
   'apps/desktop/main.mjs',
