@@ -19,7 +19,11 @@ export function createClinicalBridge(db: SqlPort) {
     if (
       payload &&
       new TextEncoder().encode(payload).length >
-        (/^\/w\/[^/]+\/replica(?:\/delta)?$/.test(path) ? replicaLimits.transportBytes : 64000)
+        (/^\/w\/[^/]+\/replica(?:\/delta)?$/.test(path)
+          ? replicaLimits.transportBytes
+          : /^\/w\/[^/]+\/attachments\/[^/]+$/.test(path)
+            ? 1_500_000
+            : 64000)
     )
       return { status: 413, data: { error: 'Corpo muito grande' } };
     const r = await clinicalApi(
