@@ -32,6 +32,7 @@ test('empacotamento portátil preserva entrada, runtime, preload, migrations e b
           ? 'runtime/electron.exe'
           : 'runtime/electron';
     const exe = file(executable, 'runtime fixture');
+    file('apps/web/package.json', JSON.stringify({ version: '0.1.1-rc.1' }));
     for (const path of [
       'apps/desktop/main.mjs',
       'apps/desktop/preload.cjs',
@@ -57,7 +58,10 @@ test('empacotamento portátil preserva entrada, runtime, preload, migrations e b
         ? join(output, 'NutriWay.app', 'Contents', 'MacOS', 'Electron')
         : join(output, process.platform === 'win32' ? 'NutriWay.exe' : 'electron');
     assert.equal(readFileSync(runtime, 'utf8'), 'runtime fixture');
-    assert.equal(JSON.parse(readFileSync(join(app, 'package.json'), 'utf8')).main, 'apps/desktop/main.mjs');
+    const manifest = JSON.parse(readFileSync(join(app, 'package.json'), 'utf8'));
+    assert.equal(manifest.main, 'apps/desktop/main.mjs');
+    assert.equal(manifest.name, 'nutriway');
+    assert.equal(manifest.version, '0.1.1-rc.1');
     for (const path of [
       'apps/desktop/preload.cjs',
       'apps/api/migrations/0007_replica.sql',
