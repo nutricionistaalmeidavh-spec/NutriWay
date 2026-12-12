@@ -36,8 +36,5 @@ test('failed requests are released and unrelated paths never share results', asy
       throw Error('offline');
     }),
   );
-  assert.deepEqual(
-    await Promise.all([reads.run('a', async () => 1), reads.run('b', async () => 2)]),
-    [1, 2],
-  );
+  assert.deepEqual(await Promise.all([reads.run('a', async () => 1), reads.run('b', async () => 2)]), [1, 2]);
 });
