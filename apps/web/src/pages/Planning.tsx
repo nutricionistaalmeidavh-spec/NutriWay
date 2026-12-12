@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useResetOnChange } from '@/lib/hooks';
 import {
   calendarDates,
+  calendarIngredients,
   calendarSuggestion,
   substitutionSuggestions,
   type CalendarMode,
@@ -1082,6 +1083,7 @@ function CalendarPlanner({
     [overrides, setOverrides] = useState<Record<string, number | null>>({}),
     [candidates, setCandidates] = useState<string[]>([]),
     [variety, setVariety] = useState<number | null>(2),
+    [ingredientVariety, setIngredientVariety] = useState<number | null>(null),
     [repeat, setRepeat] = useState<number | null>(2),
     [budget, setBudget] = useState<number | null>(null),
     [proposal, setProposal] = useState<ReturnType<typeof calendarSuggestion> | null>(null),
@@ -1099,7 +1101,9 @@ function CalendarPlanner({
     setProposal(null);
     setMsg('');
   });
-  useResetOnChange([prices, overrides, candidates, variety, repeat, budget], () => setProposal(null));
+  useResetOnChange([prices, overrides, candidates, variety, ingredientVariety, repeat, budget], () =>
+    setProposal(null),
+  );
   const changeMode = (v: CalendarMode) => {
     setMode(v);
     setStart(
@@ -1138,7 +1142,9 @@ function CalendarPlanner({
       setBusy(false);
     }
   }
-  function suggest() {
+  async function suggest() {
+    setBusy(true);
+    setProposal(null);
     try {
       setMsg('');
       const options = candidates.map((id) => ({
@@ -1147,10 +1153,27 @@ function CalendarPlanner({
           Object.hasOwn(overrides, id + '|' + day) ? overrides[id + '|' + day] : (prices[id] ?? null),
         ),
       }));
-      setProposal(calendarSuggestion(dates, options, variety ?? 0, repeat ?? 0, budget ?? undefined));
+      const minimum = ingredientVariety ?? 0;
+      if (!Number.isInteger(minimum) || minimum < 0 || minimum > 500 || options.length > 20)
+        throw Error('Informe de 0 a 500 ingredientes e até 20 planos');
+      const profiles = minimum
+        ? await Promise.all(
+            options.map(async (option) => {
+              const detail = await api<Detail>(base + '/diet-plans/' + option.id);
+              if (detail.status !== 'publicado' || !detail.snapshot)
+                throw Error('A versão selecionada deixou de estar publicada');
+              return { ...option, ingredients: calendarIngredients(detail.snapshot) };
+            }),
+          )
+        : options;
+      setProposal(
+        calendarSuggestion(dates, profiles, variety ?? 0, repeat ?? 0, budget ?? undefined, 100000, minimum),
+      );
     } catch (e) {
       setProposal(null);
       setMsg(e instanceof Error ? e.message : 'Falha');
+    } finally {
+      setBusy(false);
     }
   }
   return (
@@ -1250,69 +1273,79 @@ function CalendarPlanner({
           <CardTitle>Propostas de variedade e economia</CardTitle>
           <p className="text-sm">
             Selecione somente planos publicados considerados adequados pelo nutricionista. Variedade é o
-            número de planos distintos no período; o limite de repetição é consecutivo. Custo diário estimado
-            por plano, com substituição de preço por data. Nenhum alimento é trocado e nenhuma sugestão é
-            gravada sem confirmação.
+            número de planos distintos no período; opcionalmente, exija um mínimo de nomes de ingredientes
+            distintos (receitas desmembradas). Isso não mede adequação nutricional. O limite de repetição é
+            consecutivo. Custo diário informado por plano e data. Nenhuma sugestão é gravada sem confirmação.
           </p>
-          {published.map((p) => (
-            <div key={p.id} className="rounded-lg border p-3">
-              <label className="flex gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={candidates.includes(p.id)}
-                  onChange={(e) =>
-                    setCandidates((old) =>
-                      e.target.checked ? [...old, p.id] : old.filter((x) => x !== p.id),
-                    )
-                  }
-                />
-                {p.titulo} · v{p.versao}
-              </label>
-              {candidates.includes(p.id) && (
-                <>
-                  <N
-                    name={'Custo diário padrão ' + p.titulo}
-                    value={prices[p.id] ?? null}
-                    onChange={(v) => setPrices((old) => ({ ...old, [p.id]: v }))}
+          <fieldset disabled={busy} className="contents">
+            {published.map((p) => (
+              <div key={p.id} className="rounded-lg border p-3">
+                <label className="flex gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={candidates.includes(p.id)}
+                    onChange={(e) =>
+                      setCandidates((old) =>
+                        e.target.checked ? [...old, p.id] : old.filter((x) => x !== p.id),
+                      )
+                    }
                   />
-                  <details>
-                    <summary>Preços variáveis por data</summary>
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      {dates.map((d) => (
-                        <N
-                          key={d}
-                          name={'Custo em ' + d}
-                          value={overrides[p.id + '|' + d] ?? null}
-                          onChange={(v) =>
-                            setOverrides((old) => {
-                              const next = { ...old };
-                              if (v === null) delete next[p.id + '|' + d];
-                              else next[p.id + '|' + d] = v;
-                              return next;
-                            })
-                          }
-                        />
-                      ))}
-                    </div>
-                  </details>
-                </>
-              )}
+                  {p.titulo} · v{p.versao}
+                </label>
+                {candidates.includes(p.id) && (
+                  <>
+                    <N
+                      name={'Custo diário padrão ' + p.titulo}
+                      value={prices[p.id] ?? null}
+                      onChange={(v) => setPrices((old) => ({ ...old, [p.id]: v }))}
+                    />
+                    <details>
+                      <summary>Preços variáveis por data</summary>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        {dates.map((d) => (
+                          <N
+                            key={d}
+                            name={'Custo em ' + d}
+                            value={overrides[p.id + '|' + d] ?? null}
+                            onChange={(v) =>
+                              setOverrides((old) => {
+                                const next = { ...old };
+                                if (v === null) delete next[p.id + '|' + d];
+                                else next[p.id + '|' + d] = v;
+                                return next;
+                              })
+                            }
+                          />
+                        ))}
+                      </div>
+                    </details>
+                  </>
+                )}
+              </div>
+            ))}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <N name="Mínimo de planos distintos" value={variety} onChange={setVariety} />
+              <N
+                name="Mínimo de ingredientes distintos (opcional)"
+                value={ingredientVariety}
+                onChange={setIngredientVariety}
+              />
+              <N name="Máximo de dias consecutivos iguais" value={repeat} onChange={setRepeat} />
+              <N name="Orçamento do período (R$)" value={budget} onChange={setBudget} />
             </div>
-          ))}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <N name="Mínimo de planos distintos" value={variety} onChange={setVariety} />
-            <N name="Máximo de dias consecutivos iguais" value={repeat} onChange={setRepeat} />
-            <N name="Orçamento do período (R$)" value={budget} onChange={setBudget} />
-          </div>
-          <Button disabled={!candidates.length || busy} onClick={suggest}>
-            Calcular sugestão de cardápio
-          </Button>
+            <Button disabled={!candidates.length || busy} onClick={() => void suggest()}>
+              Calcular sugestão de cardápio
+            </Button>
+          </fieldset>
           {proposal && (
             <div className="rounded-lg border p-3">
               <p>{proposal.reason}</p>
               <p>
                 Total: {money(proposal.cost)} · {proposal.nodes} nós
               </p>
+              {proposal.ingredientCount !== null && (
+                <p>Ingredientes distintos: {proposal.ingredientCount}</p>
+              )}
               {proposal.ids && (
                 <>
                   <div className="grid gap-1 sm:grid-cols-2">
