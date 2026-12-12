@@ -14,7 +14,7 @@ Core sem API ou assinatura paga obrigatória; nuvem e serviços gerenciados opci
 
 ## Status
 
-P0–P15 implementados em nível de pré-produção: autenticação e consultórios, pacientes e consultas, avaliação (adulto e pediatria OMS), catálogo TACO e receitas, editor de dietas versionado, laboratório e qualidade proteica, planejamento, portal do paciente, desktop offline com SQLite, sincronização, apoio clínico e PDFs. Validação clínica independente, revisão LGPD e licenças de redistribuição (TACO/OMS) continuam obrigatórias antes de uso com pacientes reais. Ver [consolidação](docs/CONSOLIDACAO.md) e [roadmap P0–P16](docs/ROADMAP.md).
+P0–P16 implementados em nível de pré-produção: autenticação e consultórios, pacientes e consultas, avaliação (adulto e pediatria OMS), catálogo TACO e receitas, editor de dietas versionado, laboratório e qualidade proteica, planejamento, portal do paciente, desktop offline com SQLite, sincronização, apoio clínico e PDFs. Validação clínica independente, revisão LGPD e licenças de redistribuição (TACO/OMS) continuam obrigatórias antes de uso com pacientes reais. Ver [consolidação](docs/CONSOLIDACAO.md), [roadmap P0–P16](docs/ROADMAP.md) e [instalação e atualização P16](docs/P16.md). O pipeline gera candidatos Windows/Linux; não publica releases clínicas automaticamente.
 
 - `/` — painel do dia com dados reais do consultório
 - `/clinica`, `/dietas`, `/alimentos`, `/planejamento`, `/apoio`, `/documentos` — áreas clínicas
