@@ -16,6 +16,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - name: Show formatter corrections on failure
+        if: failure()
+        run: |
+          npm run format
+          git diff --stat
+          git diff -- apps/web/src apps/api/src apps/desktop/src packages/shared/src tests tools
+          git restore --worktree .
       - name: P15 license inventory
         run: node tools/p15-license-inventory.mjs
       - name: P15 dependency advisories (runtime)
