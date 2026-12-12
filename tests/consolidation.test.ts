@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   calendarDates,
   calendarSuggestion,
+  calendarIngredients,
   technicalSheet,
   parsePeriodization,
   substitutionSuggestions,
@@ -87,4 +88,47 @@ test('alternativas são propostas somente, restrições rígidas e preço conhec
   assert.equal(r[0].foodId, 'alt');
   assert.equal(r[0].cost, 0.5);
   assert.equal(items[0].food.id, 'rice');
+});
+
+test('variedade real considera ingredientes das receitas, não apenas versões do plano', () => {
+  const beans = { ...food, id: 'beans', name: 'Feijão QA' };
+  const recipe: Food = {
+    ...food,
+    id: 'recipe',
+    name: 'Receita QA',
+    recipe: {
+      yieldGrams: 200,
+      ingredients: [
+        { food, grams: 100 },
+        { food: beans, grams: 100 },
+      ],
+      instructions: '',
+    },
+  };
+  const ingredients = calendarIngredients({
+    meals: [
+      {
+        name: 'Almoço',
+        time: '',
+        items: [
+          { food: recipe, grams: 100 },
+          { food: { ...food, id: 'copy', source: 'QA' }, grams: 100 },
+        ],
+      },
+    ],
+  });
+  assert.deepEqual(ingredients, ['arroz qa', 'feijao qa']);
+  const days = ['2026-12-10', '2026-12-11'];
+  const candidates = [
+    { id: 'A', costs: [1, 1], ingredients: ['arroz qa'] },
+    { id: 'B', costs: [2, 2], ingredients: ['arroz qa'] },
+    { id: 'C', costs: [3, 3], ingredients: ['feijao qa'] },
+  ];
+  const result = calendarSuggestion(days, candidates, 2, 2, 4, 100000, 2);
+  assert.equal(result.status, 'feasible');
+  assert.equal(result.cost, 4);
+  assert.equal(result.ingredientCount, 2);
+  assert.ok(result.ids?.includes('C'));
+  assert.equal(calendarSuggestion(days, candidates.slice(0, 2), 2, 2, 4, 100000, 2).status, 'infeasible');
+  assert.throws(() => calendarSuggestion(days, [{ id: 'A', costs: [1, 1] }], 1, 2, 4, 100000, 1));
 });
