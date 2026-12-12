@@ -134,7 +134,9 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     [contact, setContact] = useState('');
   const [patientDialog, setPatientDialog] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
-  const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution' | 'attachments'>('overview');
+  const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution' | 'attachments'>(
+    'overview',
+  );
   const [examEdit, setExamEdit] = useState<{ index: number; value: Exam } | null>(null);
   const [agendaDate, setAgendaDate] = useState('');
   const [reschedule, setReschedule] = useState<Consult | null>(null);
@@ -549,12 +551,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         aria-pressed={profileTab === t}
                         onClick={() => setProfileTab(t)}
                       >
-                        {{
-                          overview: 'Visão geral',
-                          visits: 'Consultas',
-                          evolution: 'Evolução',
-                          attachments: 'Anexos',
-                        }[t]}
+                        {
+                          {
+                            overview: 'Visão geral',
+                            visits: 'Consultas',
+                            evolution: 'Evolução',
+                            attachments: 'Anexos',
+                          }[t]
+                        }
                       </Button>
                     ))}
                   </nav>
