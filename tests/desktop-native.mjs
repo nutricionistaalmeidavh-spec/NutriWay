@@ -1,7 +1,7 @@
 // Electron-only smoke entrypoint. Never shipped or exposed to application users.
 import { app, BrowserWindow } from 'electron';
 import assert from 'node:assert/strict';
-import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, appendFileSync, cpSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 const data = process.env.NUTRIWAY_QA_DATA,
   phase = process.env.NUTRIWAY_QA_PHASE;
@@ -12,6 +12,39 @@ const log = (s) => {
 };
 log('Native QA imported');
 app.setPath('userData', data);
+const email = 'offline@example.invalid';
+const commercial =
+  app.isPackaged &&
+  process.platform === 'win32' &&
+  existsSync(new URL('../apps/desktop/src/artisys.mjs', import.meta.url));
+if (commercial) {
+  // This entry point is injected into the test installation only.
+  const { profileDirectory } = await import('../apps/desktop/src/artisys.mjs');
+  const legacy = resolve(data, 'clinical-preview');
+  const profile = profileDirectory(data, email);
+  if (phase === 'restore' && existsSync(legacy)) {
+    // Seed a copy for schema regression. Commercial profiles never auto-import preview data.
+    assert.ok(!existsSync(profile));
+    cpSync(legacy, profile, { recursive: true });
+  }
+  globalThis.fetch = async (url, options) => {
+    const u = new URL(url);
+    assert.equal(u.origin, 'https://pdv-artisys.sistema-artisys.workers.dev');
+    if (u.pathname === '/v1/activation/verify') {
+      const request = JSON.parse(options.body);
+      assert.equal(request.email, email);
+      assert.equal(request.product, 'NUTRIWAY');
+      assert.equal(request.code, '123456');
+    } else assert.equal(u.pathname, '/v1/license/status');
+    return Response.json({
+      product: 'NUTRIWAY',
+      accountEmail: email,
+      licenseId: 'qa-only',
+      active: true,
+      expiresAt: null,
+    });
+  };
+}
 await import('../apps/desktop/main.mjs');
 log('Desktop main imported');
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -29,6 +62,19 @@ try {
   const win = await until(() => BrowserWindow.getAllWindows()[0], 'window');
   log('Window found');
   const exec = (js) => win.webContents.executeJavaScript(js, true);
+  if (commercial) {
+    const state = await until(() => exec('window.nutriwayDesktop?.license()').catch(() => false), 'license');
+    assert.equal(state.commercial, true);
+    if (!state.active) {
+      assert.notEqual(phase, 'verify');
+      await until(() => exec("document.body.innerText.includes('Ative seu consultório')"), 'activation');
+      assert.equal(
+        await exec("window.nutriwayDesktop.license('offline@example.invalid','123456').then(r=>r.active)"),
+        true,
+      );
+      win.webContents.reload();
+    }
+  }
   await until(
     () => exec("document.body?.innerText.includes('Desktop local · sem rede')").catch(() => false),
     'dashboard',
@@ -95,13 +141,15 @@ try {
         ')',
     );
   if (phase === 'save') {
-    const reg = await clinic('/register', 'POST', {
-      name: 'Profissional fictício',
-      email: 'offline@example.invalid',
-      password: 'senha fictícia longa 2026',
-    });
-    assert.equal(reg.status, 201);
-    const w = reg.data.workspaceId;
+    const reg = commercial
+      ? await clinic('/workspaces')
+      : await clinic('/register', 'POST', {
+          name: 'Profissional fictício',
+          email: 'offline@example.invalid',
+          password: 'senha fictícia longa 2026',
+        });
+    assert.equal(reg.status, commercial ? 200 : 201);
+    const w = commercial ? reg.data.items[0].id : reg.data.workspaceId;
     const patient = await clinic('/w/' + w + '/patients', 'POST', { name: 'Paciente offline', sex: 'F' });
     assert.equal(patient.status, 201);
     const visit = await clinic('/w/' + w + '/consultations', 'POST', {
@@ -220,17 +268,20 @@ try {
     assert.ok(pdf.length > 1000);
     writeFileSync(resolve('artifacts/desktop/desktop-documento.pdf'), pdf);
   } else {
-    assert.equal((await clinic('/workspaces')).status, 401);
-    assert.equal(
-      (
-        await clinic('/login', 'POST', {
-          email: 'offline@example.invalid',
-          password: 'senha fictícia longa 2026',
-        })
-      ).status,
-      200,
-    );
+    if (!commercial) {
+      assert.equal((await clinic('/workspaces')).status, 401);
+      assert.equal(
+        (
+          await clinic('/login', 'POST', {
+            email: 'offline@example.invalid',
+            password: 'senha fictícia longa 2026',
+          })
+        ).status,
+        200,
+      );
+    }
     const ws = await clinic('/workspaces');
+    assert.equal(ws.status, 200);
     assert.equal(ws.data.items.length, 1);
     const w = ws.data.items[0].id,
       patients = await clinic('/w/' + w + '/patients');
