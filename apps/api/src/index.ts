@@ -4,6 +4,7 @@ import { resetMailer, nativeResetMailer, type EmailBinding } from './mail.ts';
 interface Env {
   DB: D1PortBinding;
   CLINICAL_PREVIEW?: string;
+  NW_SYNC?: string;
   PASSWORD_PEPPER?: string;
   MAIL_RELAY_URL?: string;
   MAIL_RELAY_TOKEN?: string;
@@ -31,6 +32,8 @@ export default {
           { status: 503, headers: { 'Cache-Control': 'no-store' } },
         );
       return clinicalApi(req, d1Port(env.DB), {
+        workspaceSync: env.NW_SYNC === '1',
+        replicaBodyLimit: 4 * 1024 * 1024,
         passwordPolicy: { iterations: 100000, pepper: env.PASSWORD_PEPPER },
         sendReset:
           resetMailer(env.MAIL_RELAY_URL, env.MAIL_RELAY_TOKEN) ??

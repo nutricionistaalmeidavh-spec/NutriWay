@@ -67,23 +67,40 @@ export async function readReplica(db: SqlPort, w: string) {
     data: Replica = {};
   let count = 0,
     estimated = 0;
+  // D1 accepts at most five terms in a compound SELECT.
+  type Usage = { source: string; count: number; bytes: number };
+  const totals: Usage[] = [];
+  for (let start = 0; start < tables.length; start += 5) {
+    const group = tables.slice(start, start + 5);
+    totals.push(
+      ...(await db.all<Usage>(
+        s(
+          group
+            .map(
+              (t) =>
+                "SELECT '" +
+                t +
+                "' AS source, COUNT(*) AS count,COALESCE(SUM(length(CAST(json_array(" +
+                columns[t].split(' ').join(',') +
+                ') AS BLOB))),0) AS bytes FROM ' +
+                t +
+                ' WHERE workspace_id=?',
+            )
+            .join(' UNION ALL '),
+          ...group.map(() => w),
+        ),
+      )),
+    );
+  }
   for (const t of tables) {
     const keys = replicaKeys[t],
       cols = columns[t].split(' ');
-    const usage = await db.first<{ count: number; bytes: number }>(
-      s(
-        'SELECT COUNT(*) AS count,COALESCE(SUM(length(CAST(json_array(' +
-          cols.join(',') +
-          ') AS BLOB))),0) AS bytes FROM ' +
-          t +
-          ' WHERE workspace_id=?',
-        w,
-      ),
-    );
+    const usage = totals.find((row) => row.source === t);
+    if (!usage) return fail(503, 'Não foi possível medir a réplica');
     count += usage?.count ?? 0;
     estimated += usage?.bytes ?? 0;
     if (count > replicaLimits.records || estimated > replicaLimits.bytes)
-      fail(413, 'Réplica acima da cota self-host: ' + replicaLimits.records + ' registros ou 64 MB');
+      fail(413, 'Réplica acima da cota: ' + replicaLimits.records + ' registros ou 64 MB');
     data[t] = [];
     const total = usage?.count ?? 0;
     for (let offset = 0; offset < total; offset += 256) {

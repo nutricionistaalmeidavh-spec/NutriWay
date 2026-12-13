@@ -30,9 +30,10 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: 'false'
         run: |
-          "$RUNNER_TEMP/nutriway-worker-qa/node_modules/.bin/wrangler" dev --local --config apps/api/wrangler.toml --persist-to "$RUNNER_TEMP/nutriway-d1" --ip 127.0.0.1 --port 4174 --var CLINICAL_PREVIEW:true --var PASSWORD_PEPPER:fixture-only-abcdefghijklmnopqrstuvwxyz123456 > "$RUNNER_TEMP/nutriway-worker.log" 2>&1 &
+          "$RUNNER_TEMP/nutriway-worker-qa/node_modules/.bin/wrangler" dev --local --config apps/api/wrangler.toml --persist-to "$RUNNER_TEMP/nutriway-d1" --ip 127.0.0.1 --port 4174 --var CLINICAL_PREVIEW:true --var NW_SYNC:1 --var PASSWORD_PEPPER:fixture-only-abcdefghijklmnopqrstuvwxyz123456 > "$RUNNER_TEMP/nutriway-worker.log" 2>&1 &
           trap 'cat "$RUNNER_TEMP/nutriway-worker.log" | tail -40' EXIT
           for i in $(seq 1 40); do curl -fsS http://127.0.0.1:4174/health >/dev/null && break; sleep 1; done
+          node tests/cloudflare-preview.mjs
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/nutriway-worker-qa/node_modules/playwright/index.mjs" node tests/worker-clinical.mjs
           AXE_PATH="$RUNNER_TEMP/nutriway-worker-qa/node_modules/axe-core/axe.min.js" PLAYWRIGHT_MODULE="$RUNNER_TEMP/nutriway-worker-qa/node_modules/playwright/index.mjs" node tests/p15-browser.mjs
       - uses: actions/upload-artifact@v4
