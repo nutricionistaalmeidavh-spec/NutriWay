@@ -1,3 +1,4 @@
+import { collectPages, type Page } from '../../../packages/shared/src/pages.ts';
 import { syncDecision, type Versioned, type Cursor } from '../../../packages/shared/src/sync.ts';
 import {
   replicaLimits,
@@ -200,6 +201,29 @@ export class RemoteSync {
           r,
           JSON.stringify(local.data),
         ),
+        s(
+          'INSERT INTO desktop_sync_history(workspace_id,remote_origin,remote_workspace,local_generation,remote_generation,completed_at) VALUES(?,?,?,?,?,?)',
+          w,
+          this.origin,
+          r,
+          String(local.generation),
+          String(remote.generation),
+          new Date().toISOString(),
+        ),
+        s(
+          'DELETE FROM desktop_sync_queue WHERE workspace_id=? AND remote_origin=? AND remote_workspace=? AND generation<=?',
+          w,
+          this.origin,
+          r,
+          String(local.generation),
+        ),
+        s(
+          'INSERT INTO desktop_sync_queue SELECT workspace_id,?,?,generation FROM workspace_replica_generation WHERE workspace_id=? AND generation>CAST(? AS INTEGER) ON CONFLICT(workspace_id,remote_origin,remote_workspace) DO UPDATE SET generation=excluded.generation',
+          this.origin,
+          r,
+          w,
+          String(local.generation),
+        ),
       ]);
       return {
         status: 'aligned',
@@ -215,9 +239,43 @@ export class RemoteSync {
       this.locked = false;
     }
   }
+  async progress(input: unknown) {
+    if (!this.cookie) throw Error('Entre no servidor');
+    const x = obj(input),
+      w = id(x.localWorkspace),
+      r = id(x.remoteWorkspace);
+    const spaces = success(await this.local('/workspaces', 'GET')) as {
+      items: { id: string; papel: string }[];
+    };
+    if (!spaces.items.some((v) => v.id === w && v.papel === 'owner')) throw Error('Acesso negado');
+    const pending = await this.db.first(
+      s(
+        'SELECT generation FROM desktop_sync_queue WHERE workspace_id=? AND remote_origin=? AND remote_workspace=?',
+        w,
+        this.origin,
+        r,
+      ),
+    );
+    const history = await this.db.all<{
+      completed_at: string;
+      local_generation: number;
+      remote_generation: number;
+    }>(
+      s(
+        'SELECT completed_at,local_generation,remote_generation FROM desktop_sync_history WHERE workspace_id=? AND remote_origin=? AND remote_workspace=? ORDER BY id DESC LIMIT 5',
+        w,
+        this.origin,
+        r,
+      ),
+    );
+    return { pending: Boolean(pending), history };
+  }
   async patients(workspace: unknown) {
     if (!this.cookie) throw Error('Entre no servidor');
-    return success(await this.request('/w/' + id(workspace) + '/patients'));
+    return collectPages(
+      '/w/' + id(workspace) + '/patients',
+      async (path) => success(await this.request(path)) as Page<unknown>,
+    );
   }
   async reconcile(input: unknown) {
     if (this.locked) throw Error('Sincronização em andamento');

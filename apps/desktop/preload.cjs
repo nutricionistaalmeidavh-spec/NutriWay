@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld(
   'nutriwayDesktop',
   Object.freeze({
+    license: (email, code) => ipcRenderer.invoke('artisys:license', email, code),
     load: () => ipcRenderer.invoke('demo:load'),
     save: (draft) => ipcRenderer.invoke('demo:save', draft),
     backup: () => ipcRenderer.invoke('demo:backup'),

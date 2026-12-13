@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { preference, setDark } from '@/lib/appearance';
+import { api } from '@/lib/api';
+import { useEffect, useState } from 'react';
 import { SyncSettings } from './SyncSettings';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -9,16 +11,45 @@ export function Settings() {
     [notice, setNotice] = useState(''),
     [error, setError] = useState('');
   const desktop = window.nutriwayDesktop;
-  async function run(mode: 'backup' | 'restore') {
+  const [enabled, setEnabled] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState('');
+  useEffect(() => {
+    if (!desktop?.clinicalBackup) return;
+    let live = true;
+    const refresh = () =>
+      void desktop
+        .clinicalBackup?.('status', '')
+        .then((v) => {
+          if (live) setEnabled(v);
+        })
+        .catch(() => {});
+    refresh();
+    const timer = setInterval(refresh, 15000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [desktop]);
+  async function run(mode: 'backup' | 'restore' | 'schedule' | 'stop') {
     if (!desktop?.clinicalBackup) return;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      if (await desktop.clinicalBackup(mode, pass))
+      if (await desktop.clinicalBackup(mode, mode === 'stop' ? '' : pass)) {
+        if (mode === 'schedule' || mode === 'stop') {
+          setEnabled(mode === 'schedule');
+          setNotice(
+            mode === 'schedule'
+              ? 'Primeira cópia salva. Backup horário ativo.'
+              : 'Backup automático desativado.',
+          );
+          return;
+        }
         setNotice(
           mode === 'backup' ? 'Backup integral cifrado salvo.' : 'Backup restaurado. Entre novamente.',
         );
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Falha');
     } finally {
@@ -29,6 +60,17 @@ export function Settings() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold">Configurações</h1>
+      <Card>
+        <CardTitle>Aparência</CardTitle>
+        <label>
+          <input
+            type="checkbox"
+            defaultChecked={preference('dark')}
+            onChange={(e) => setDark(e.target.checked)}
+          />{' '}
+          Usar tema escuro neste dispositivo
+        </label>
+      </Card>
       <Card className="gap-3">
         <CardTitle>Backup clínico integral</CardTitle>
         {desktop?.clinicalBackup ? (
@@ -59,6 +101,18 @@ export function Settings() {
                 Restaurar backup clínico
               </Button>
             </div>
+            <p className="text-sm">
+              O backup automático cria uma cópia agora e outra a cada hora enquanto a sessão estiver aberta. A
+              senha fica na memória da sessão. As cópias antigas permanecem na pasta escolhida. Monitore o
+              espaço livre.
+            </p>
+            <Button
+              variant="outline"
+              disabled={busy || (!enabled && pass.length < 12)}
+              onClick={() => void run(enabled ? 'stop' : 'schedule')}
+            >
+              {enabled ? 'Desativar backup horário' : 'Ativar backup horário nesta sessão'}
+            </Button>
             {notice && <p role="status">{notice}</p>}
             {error && <p role="alert">{error}</p>}
           </>
@@ -69,6 +123,26 @@ export function Settings() {
           </p>
         )}
       </Card>
+      {!document.documentElement.hasAttribute('data-artisys') && (
+        <Card className="gap-3">
+          <CardTitle>Sessões da conta</CardTitle>
+          <p className="text-sm">
+            Encerra as outras sessões da sua conta neste banco. Esta sessão permanece aberta.
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (window.confirm('Encerrar as outras sessões desta conta?'))
+                void api('/logout-others', 'POST', {})
+                  .then(() => setSessionNotice('Outras sessões encerradas.'))
+                  .catch(() => setSessionNotice('Não foi possível encerrar as sessões. Confira seu acesso.'));
+            }}
+          >
+            Encerrar outras sessões
+          </Button>
+          <p role="status">{sessionNotice}</p>
+        </Card>
+      )}
       {desktop?.syncRequest && <SyncSettings />}
     </div>
   );

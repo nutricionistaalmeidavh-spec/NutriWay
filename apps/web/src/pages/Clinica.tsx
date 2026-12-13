@@ -1,5 +1,8 @@
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { useDirectory, useWindowedRows } from './ClinicalLists';
+import { inPeriod, type Period } from '@/lib/schedule';
 import { api } from '@/lib/api';
+import { EstimateComparison } from './EstimateComparison';
 import { PatientAttachments } from './PatientAttachments';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
@@ -154,6 +157,15 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   const active = workspaces.find((w) => w.id === workspace),
     write = active?.papel !== 'viewer',
     base = '/w/' + workspace;
+  const [period, setPeriod] = useState<Period>('day');
+  const directory = useDirectory(base, query, patients);
+  const patientPage = useWindowedRows(directory.rows, base + ':' + query);
+  const schedule = useWindowedRows(
+    consults.filter(
+      (c) => (!patientId || c.paciente_id === patientId) && inPeriod(c.data, agendaDate, period),
+    ),
+    [base, patientId, agendaDate, period].join(':'),
+  );
   async function refreshIdentity() {
     const r = await api<{ items: Workspace[] }>('/workspaces');
     setWorkspaces(r.items);
@@ -218,6 +230,8 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     setContact('');
     setTeam(false);
     setEvolution([]);
+    setQuery('');
+    setAgendaDate('');
     setPatients([]);
     setConsults([]);
   });
@@ -416,30 +430,32 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 <p className="text-xs text-muted-foreground">Consultório ativo</p>
                 <p className="font-semibold">{active.nome}</p>
               </div>
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  void run(async () => {
-                    await api('/logout', 'POST', {});
-                    setMode('login');
-                    setPassword('');
-                    setKey('');
-                    setInvite('');
-                    setWorkspaces([]);
-                    setWorkspace('');
-                    rememberWorkspace('');
-                    notifyWorkspaceMembership();
-                    setRecovery('');
-                    setSelected(null);
-                    setDraft(emptyDetails());
-                    setPatients([]);
-                    setConsults([]);
-                  })
-                }
-              >
-                Sair
-              </Button>
+              {!document.documentElement.hasAttribute('data-artisys') && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      await api('/logout', 'POST', {});
+                      setMode('login');
+                      setPassword('');
+                      setKey('');
+                      setInvite('');
+                      setWorkspaces([]);
+                      setWorkspace('');
+                      rememberWorkspace('');
+                      notifyWorkspaceMembership();
+                      setRecovery('');
+                      setSelected(null);
+                      setDraft(emptyDetails());
+                      setPatients([]);
+                      setConsults([]);
+                    })
+                  }
+                >
+                  Sair
+                </Button>
+              )}
               <Button
                 variant="outline"
                 onClick={() =>
@@ -631,72 +647,72 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 </div>
                 <Field label="Buscar paciente" value={query} onChange={setQuery} />
                 <div className="max-h-80 overflow-y-auto">
-                  {patients
-                    .filter((p) =>
-                      p.nome.toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR')),
-                    )
-                    .map((p) => (
-                      <div className="flex flex-wrap items-center gap-2 border-b py-2" key={p.id}>
-                        <button
-                          className="min-w-0 flex-1 text-left font-semibold"
-                          onClick={() =>
-                            void run(async () => {
-                              setPatientId(p.id);
-                              setSelected(null);
-                              setProfileTab('overview');
-                              setProfileOpen(true);
-                              setEvolution(
-                                (await api<{ items: AssessmentRow[] }>(base + '/evolution/' + p.id)).items,
-                              );
-                            })
-                          }
+                  {directory.failed && (
+                    <p role="status">Busca remota indisponível. Exibindo os dados carregados.</p>
+                  )}
+                  {patientPage.items.map((p) => (
+                    <div className="flex flex-wrap items-center gap-2 border-b py-2" key={p.id}>
+                      <button
+                        className="min-w-0 flex-1 text-left font-semibold"
+                        onClick={() =>
+                          void run(async () => {
+                            setPatientId(p.id);
+                            setSelected(null);
+                            setProfileTab('overview');
+                            setProfileOpen(true);
+                            setEvolution(
+                              (await api<{ items: AssessmentRow[] }>(base + '/evolution/' + p.id)).items,
+                            );
+                          })
+                        }
+                      >
+                        {p.nome}
+                        {p.arquivado ? ' · Arquivado' : ''}
+                      </button>
+                      {write && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            setPatientDialog(true);
+                            setEditingPatient(p);
+                            setPatientName(p.nome);
+                            setBirth(p.data_nascimento ?? '');
+                            setSex(p.sexo ?? '');
+                            setPhone(p.telefone ?? '');
+                            setContact(p.email ?? '');
+                          }}
                         >
-                          {p.nome}
-                          {p.arquivado ? ' · Arquivado' : ''}
-                        </button>
-                        {write && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => {
-                              setPatientDialog(true);
-                              setEditingPatient(p);
-                              setPatientName(p.nome);
-                              setBirth(p.data_nascimento ?? '');
-                              setSex(p.sexo ?? '');
-                              setPhone(p.telefone ?? '');
-                              setContact(p.email ?? '');
-                            }}
-                          >
-                            Editar
-                          </Button>
-                        )}
-                        {write && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busy}
-                            onClick={() => {
-                              if (confirm(p.arquivado ? 'Reativar paciente?' : 'Arquivar paciente?'))
-                                void run(async () => {
-                                  await api(base + '/patients/' + p.id, 'PUT', {
-                                    version: p.versao,
-                                    archived: !p.arquivado,
-                                  });
-                                  await refresh();
+                          Editar
+                        </Button>
+                      )}
+                      {write && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            if (confirm(p.arquivado ? 'Reativar paciente?' : 'Arquivar paciente?'))
+                              void run(async () => {
+                                await api(base + '/patients/' + p.id, 'PUT', {
+                                  version: p.versao,
+                                  archived: !p.arquivado,
                                 });
-                            }}
-                          >
-                            {p.arquivado ? 'Reativar' : 'Arquivar'}
-                          </Button>
-                        )}
-                      </div>
-                    ))}
-                  {!patients.length && (
-                    <p className="text-sm text-muted-foreground">Nenhum paciente cadastrado.</p>
+                                await refresh();
+                              });
+                          }}
+                        >
+                          {p.arquivado ? 'Reativar' : 'Arquivar'}
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                  {!directory.rows.length && (
+                    <p role="status">{query ? 'Nenhum resultado.' : 'Nenhum paciente cadastrado.'}</p>
                   )}
                 </div>
+                {patientPage.controls}
                 {write && patientDialog && (
                   <ClinicalDialog
                     title={editingPatient ? 'Editar paciente' : 'Novo paciente'}
@@ -845,6 +861,18 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 </ClinicalDialog>
               )}
               <div className="flex flex-wrap items-end gap-2">
+                <label className="text-sm">
+                  Período
+                  <select
+                    className={fieldClass}
+                    value={period}
+                    onChange={(e) => setPeriod(e.target.value as Period)}
+                  >
+                    <option value="day">Dia</option>
+                    <option value="week">Semana</option>
+                    <option value="month">Mês</option>
+                  </select>
+                </label>
                 <Field label="Filtrar por data" type="date" value={agendaDate} onChange={setAgendaDate} />
                 <Button
                   variant="outline"
@@ -906,57 +934,52 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 </ClinicalDialog>
               )}
               <div className="max-h-96 overflow-y-auto">
-                {consults
-                  .filter(
-                    (c) =>
-                      (!patientId || c.paciente_id === patientId) &&
-                      (!agendaDate || c.data.startsWith(agendaDate)),
-                  )
-                  .map((c) => (
-                    <div key={c.id} className="flex flex-wrap items-center gap-2 border-b p-2">
-                      <button
-                        className="min-w-0 flex-1 rounded-lg p-2 text-left hover:bg-accent"
-                        onClick={() => void run(() => openConsult(c.id))}
+                {schedule.items.map((c) => (
+                  <div key={c.id} className="flex flex-wrap items-center gap-2 border-b p-2">
+                    <button
+                      className="min-w-0 flex-1 rounded-lg p-2 text-left hover:bg-accent"
+                      onClick={() => void run(() => openConsult(c.id))}
+                    >
+                      <strong>{c.nome}</strong>
+                      <p className="text-sm">
+                        {c.data.replace('T', ' ')} · {c.estado} · {c.confirmation ?? 'pendente'}
+                      </p>
+                    </button>
+                    {write && c.estado === 'rascunho' && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => {
+                          setNewDate(c.data.slice(0, 16));
+                          setReschedule(c);
+                        }}
                       >
-                        <strong>{c.nome}</strong>
-                        <p className="text-sm">
-                          {c.data.replace('T', ' ')} · {c.estado} · {c.confirmation ?? 'pendente'}
-                        </p>
-                      </button>
-                      {write && c.estado === 'rascunho' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() => {
-                            setNewDate(c.data.slice(0, 16));
-                            setReschedule(c);
-                          }}
-                        >
-                          Reagendar consulta
-                        </Button>
-                      )}
-                      {write && c.estado === 'rascunho' && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            void run(async () => {
-                              await api(base + '/consultations/' + c.id + '/confirmation', 'POST', {
-                                status: c.confirmation === 'confirmada' ? 'pendente' : 'confirmada',
-                              });
-                              await refresh();
-                            })
-                          }
-                        >
-                          {c.confirmation === 'confirmada' ? 'Desconfirmar' : 'Confirmar'}
-                        </Button>
-                      )}
-                    </div>
-                  ))}
-                {!consults.length && <p className="text-sm text-muted-foreground">Nenhum atendimento.</p>}
+                        Reagendar consulta
+                      </Button>
+                    )}
+                    {write && c.estado === 'rascunho' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          void run(async () => {
+                            await api(base + '/consultations/' + c.id + '/confirmation', 'POST', {
+                              status: c.confirmation === 'confirmada' ? 'pendente' : 'confirmada',
+                            });
+                            await refresh();
+                          })
+                        }
+                      >
+                        {c.confirmation === 'confirmada' ? 'Desconfirmar' : 'Confirmar'}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+                {!schedule.items.length && <p role="status">Nenhum atendimento.</p>}
               </div>
+              {schedule.controls}
               {patientId && (
                 <>
                   <Button
@@ -1482,6 +1505,14 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
         Estimativas com revisão profissional obrigatória. Para crianças e adolescentes, selecione o protocolo
         pediátrico. Condições especiais exigem avaliação própria.
       </p>
+      {result && (
+        <>
+          <EstimateComparison input={input} />
+          <p className="text-xs">
+            Versão do cálculo {result.version} · {result.formula} · {result.protocol}
+          </p>
+        </>
+      )}
       <Button disabled={!result} onClick={() => void onSave(input)}>
         Registrar avaliação
       </Button>

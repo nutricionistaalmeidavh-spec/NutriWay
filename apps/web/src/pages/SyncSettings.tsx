@@ -1,3 +1,4 @@
+import { api } from '@/lib/api';
 import { useEffect, useState } from 'react';
 import { useResetOnChange } from '@/lib/hooks';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -20,6 +21,8 @@ const css = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
 const writable = (items: Space[]) => items.filter((x) => x.papel === 'owner' || x.papel === 'professional');
 function show(v: unknown) {
   if (v === null) return 'Sem registro';
+  if (typeof v === 'object' && v && 'sha256' in v && 'data' in v)
+    return JSON.stringify({ ...v, data: 'Conteúdo do anexo oculto' }, null, 2);
   if (typeof v === 'object' && v) {
     const x = v as Record<string, unknown>;
     return JSON.stringify(
@@ -31,7 +34,7 @@ function show(v: unknown) {
   return String(v);
 }
 type SyncAction =
-  'connect' | 'patients' | 'reconcile' | 'workspace' | 'disconnect' | 'autoStatus' | 'autoStop';
+  'progress' | 'connect' | 'patients' | 'reconcile' | 'workspace' | 'disconnect' | 'autoStatus' | 'autoStop';
 async function call<T>(action: SyncAction, input?: unknown): Promise<T> {
   const desktop = window.nutriwayDesktop;
   if (!desktop?.syncRequest) throw Error('Sincronização indisponível');
@@ -46,6 +49,10 @@ async function local<T>(path: string): Promise<T> {
 }
 export function SyncSettings() {
   const desktop = window.nutriwayDesktop;
+  const [progress, setProgress] = useState<{
+    pending: boolean;
+    history: { completed_at: string; local_generation: number; remote_generation: number }[];
+  } | null>(null);
   const [origin, setOrigin] = useState(''),
     [email, setEmail] = useState(''),
     [pass, setPass] = useState(''),
@@ -105,7 +112,7 @@ export function SyncSettings() {
   useEffect(() => {
     let live = true;
     if (localWorkspace)
-      local<{ items: Patient[] }>('/w/' + localWorkspace + '/patients')
+      api<{ items: Patient[] }>('/w/' + localWorkspace + '/patients')
         .then((r) => {
           if (live) setLocalPatients(r.items.filter((x) => !x.arquivado));
         })
@@ -117,6 +124,31 @@ export function SyncSettings() {
     };
   }, [localWorkspace]);
   useResetOnChange([localPatient, remotePatient, kind, remoteWorkspace], () => setConflict(null));
+  useResetOnChange([localWorkspace, remoteWorkspace, busy], () => setProgress(null));
+  useEffect(() => {
+    if (
+      !localWorkspace ||
+      !remoteWorkspace ||
+      busy ||
+      !localSpaces.some((s) => s.id === localWorkspace && s.papel === 'owner')
+    )
+      return;
+    let live = true;
+    const refresh = () =>
+      void call<NonNullable<typeof progress>>('progress', { localWorkspace, remoteWorkspace })
+        .then((r) => {
+          if (live) setProgress(r);
+        })
+        .catch(() => {
+          if (live) setProgress(null);
+        });
+    refresh();
+    const timer = setInterval(refresh, 15000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [localWorkspace, remoteWorkspace, busy, localSpaces]);
   async function connect() {
     setBusy(true);
     setError('');
@@ -207,10 +239,9 @@ export function SyncSettings() {
     <Card className="gap-3">
       <CardTitle>Sincronização opcional (homologação)</CardTitle>
       <p className="text-sm">
-        Réplica do consultório: servidor próprio com NW_SYNC=1 e proprietários autenticados nos dois lados.
-        Transfere registros clínicos por identidade, sem credenciais ou exclusões físicas. Cota por réplica:
-        25 mil registros ou 64 MB. O Worker continua compatível com os modos individuais. Confirme o vínculo
-        entre os consultórios antes de enviar.
+        Use apenas dados fictícios. A réplica exige acesso de proprietário nos dois consultórios e
+        sincronização habilitada no servidor. O Worker aceita até 4 MiB por envio. Confirme o vínculo antes de
+        enviar dados. Credenciais e exclusões físicas ficam fora da réplica.
       </p>
       <fieldset disabled={busy} className="flex flex-col gap-2">
         <label className="text-sm">
@@ -287,7 +318,7 @@ export function SyncSettings() {
                 value={kind}
                 onChange={(e) => setKind(e.target.value as 'support' | 'brand' | 'workspace')}
               >
-                <option value="workspace">Consultório completo (self-host)</option>
+                <option value="workspace">Consultório completo (Cloudflare ou servidor próprio)</option>
                 <option value="support">Acompanhamento clínico</option>
                 <option value="brand">Identidade visual</option>
               </select>
@@ -415,6 +446,30 @@ export function SyncSettings() {
             </Button>
           </div>
         </div>
+      )}
+      {progress && kind === 'workspace' && (
+        <section className="rounded-xl border p-3 text-sm">
+          <p role="status">
+            {progress.pending
+              ? 'Alterações locais aguardando sincronização'
+              : progress.history.length
+                ? 'Sem alterações locais na fila'
+                : 'Primeira sincronização pendente'}
+          </p>
+          {!!progress.history.length && (
+            <details>
+              <summary>Últimas sincronizações concluídas</summary>
+              <ul>
+                {progress.history.map((entry, i) => (
+                  <li key={i}>
+                    {new Date(entry.completed_at).toLocaleString('pt-BR')} · local {entry.local_generation} ·
+                    servidor {entry.remote_generation}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>
       )}
       {autoStatus && (
         <div className="rounded border p-2 text-sm">

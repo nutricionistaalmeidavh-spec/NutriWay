@@ -1,4 +1,6 @@
-import { app, BrowserWindow, ipcMain, protocol, session, dialog, shell } from 'electron';
+import { artisys, profileDirectory } from './src/artisys.mjs';
+import { licensedSession } from './src/licensed-session.ts';
+import { safeStorage, app, BrowserWindow, ipcMain, protocol, session, dialog, shell } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve, sep, extname } from 'node:path';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -27,6 +29,42 @@ const mime = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
 };
+let scheduled = null,
+  backupTimer;
+function stopBackups() {
+  scheduled = null;
+}
+async function requireBackupOwner() {
+  const ws = await clinicalBridge('/workspaces', 'GET');
+  if (ws.status !== 200 || !ws.data.items?.length || ws.data.items.some((x) => x.papel !== 'owner'))
+    throw Error('Operação reservada ao proprietário local');
+  const all = await clinicalStore.all({ sql: 'SELECT id FROM workspaces', params: [] });
+  if (all.some((x) => !ws.data.items.some((y) => y.id === x.id && y.papel === 'owner')))
+    throw Error('O proprietário deve ter acesso a todos os consultórios locais para operar backup integral');
+}
+async function backupTick() {
+  if ((license && !license.active()) || !scheduled || maintenance || inflight || Date.now() < scheduled.next)
+    return;
+  maintenance = true;
+  try {
+    await requireBackupOwner();
+    const { folder, password } = scheduled;
+    await makeClinicalBackup(
+      clinicalDirectory(),
+      resolve(folder, 'nutriway-' + Date.now() + '.nwb'),
+      password,
+    );
+    scheduled.next = Date.now() + 3600000;
+  } catch {
+    stopBackups();
+    dialog.showErrorBox(
+      'NutriWay',
+      'Backup automático interrompido. Confira o acesso e o espaço disponível e reative em Configurações.',
+    );
+  } finally {
+    maintenance = false;
+  }
+}
 let win,
   store,
   clinicalStore,
@@ -77,7 +115,67 @@ async function autoTick() {
     syncing = false;
   }
 }
-function trusted(event) {
+let license,
+  licenseBusy = false,
+  licenseTimer,
+  opening;
+function clinicalDirectory() {
+  return license
+    ? profileDirectory(app.getPath('userData'), license.email())
+    : resolve(app.getPath('userData'), 'clinical-preview');
+}
+async function openBridge() {
+  if (clinicalBridge) return;
+  if (!opening)
+    opening = (async () => {
+      clinicalStore ??= openClinicalStore(clinicalDirectory());
+      if (!license) {
+        clinicalBridge = createClinicalBridge(clinicalStore);
+        return;
+      }
+      let current = await licensedSession(clinicalStore, license.email());
+      let renewed = Date.now(),
+        renewing;
+      clinicalBridge = async (path, method, data) => {
+        if (!license.active()) return { status: 403, data: { error: 'Licença inativa' } };
+        if (Date.now() - renewed > 7 * 3600000) {
+          renewing ??= licensedSession(clinicalStore, license.email())
+            .then((b) => {
+              current = b;
+              renewed = Date.now();
+            })
+            .finally(() => {
+              renewing = null;
+            });
+          await renewing;
+        }
+        return current(path, method, data);
+      };
+    })().finally(() => {
+      opening = null;
+    });
+  await opening;
+}
+async function refreshLicense() {
+  if (!license || licenseBusy || maintenance) return;
+  licenseBusy = true;
+  try {
+    const previous = license.active();
+    await license.refresh();
+    if (previous !== license.active() || (!license.active() && clinicalBridge)) {
+      stopAuto();
+      stopBackups();
+      await remoteSync?.disconnect();
+      remoteSync = undefined;
+      clinicalBridge = undefined;
+      win?.webContents.reload();
+    }
+  } finally {
+    licenseBusy = false;
+  }
+}
+function trusted(event, activation = false) {
+  if (!activation && license && !license.active()) throw Error('Ative o NutriWay para continuar');
   const f = event.senderFrame;
   if (!win || event.sender !== win.webContents || !f || f.parent !== null || !f.url.startsWith(origin + '/'))
     throw new Error('IPC não autorizado');
@@ -93,7 +191,32 @@ else {
   app
     .whenReady()
     .then(async () => {
+      if (app.isPackaged && process.platform === 'win32') {
+        license = await artisys(app.getPath('userData'), safeStorage);
+        await license.refresh();
+        licenseTimer = setInterval(() => void refreshLicense().catch(() => {}), 900000);
+      }
+      ipcMain.handle('artisys:license', async (event, email, code) => {
+        trusted(event, true);
+        if (!license) return { commercial: false, active: true };
+        if (email !== undefined && !license.active() && !licenseBusy) {
+          licenseBusy = true;
+          try {
+            await license.activate(email, code);
+          } catch (e) {
+            return {
+              commercial: true,
+              active: false,
+              error: e instanceof Error ? e.message : 'Não foi possível ativar.',
+            };
+          } finally {
+            licenseBusy = false;
+          }
+        }
+        return { commercial: true, active: license.active() };
+      });
       store = openDemoStore(resolve(app.getPath('userData'), 'demo'));
+      backupTimer = setInterval(() => void backupTick(), 61000);
       autoTimer = setInterval(() => void autoTick(), 60000);
       protocol.handle('nutriway', async (req) => {
         try {
@@ -142,11 +265,14 @@ else {
           return { status: 503, data: { error: 'Manutenção local' } };
         inflight++;
         try {
-          if (!clinicalBridge) {
-            clinicalStore = openClinicalStore(resolve(app.getPath('userData'), 'clinical-preview'));
-            clinicalBridge = createClinicalBridge(clinicalStore);
-          }
+          if (
+            license &&
+            !(typeof path === 'string' && /^\/(workspaces|w|accept-invite|mail-config)(\/|\?|$)/.test(path))
+          )
+            return { status: 403, data: { error: 'Conta gerenciada pela ArtiSys' } };
+          await openBridge();
           if (path === '/logout' || path === '/login' || path === '/register') {
+            stopBackups();
             stopAuto();
             await remoteSync?.disconnect();
             remoteSync = undefined;
@@ -175,6 +301,7 @@ else {
             stopAuto();
             return await remoteSync.connect(input?.origin, input?.email, input?.password);
           }
+          if (action === 'progress') return await remoteSync.progress(input);
           if (action === 'patients') return await remoteSync.patients(input?.workspace);
           if (action === 'reconcile') return await remoteSync.reconcile(input);
           if (action === 'workspace') {
@@ -228,8 +355,13 @@ else {
       });
       ipcMain.handle('clinical:backup', async (event, mode, password) => {
         trusted(event);
+        if (mode === 'status') return Boolean(scheduled);
+        if (mode === 'stop' && !maintenance) {
+          stopBackups();
+          return true;
+        }
         if (
-          !['backup', 'restore'].includes(mode) ||
+          !['backup', 'restore', 'schedule'].includes(mode) ||
           typeof password !== 'string' ||
           password.length < 12 ||
           password.length > 512 ||
@@ -240,15 +372,20 @@ else {
         if (!clinicalBridge) throw Error('Entre no consultório local');
         maintenance = true;
         try {
-          const ws = await clinicalBridge('/workspaces', 'GET');
-          if (ws.status !== 200 || !ws.data.items?.length || ws.data.items.some((x) => x.papel !== 'owner'))
-            throw Error('Operação reservada ao proprietário local');
-          const all = await clinicalStore.all({ sql: 'SELECT id FROM workspaces', params: [] });
-          if (all.some((x) => !ws.data.items.some((y) => y.id === x.id && y.papel === 'owner')))
-            throw Error(
-              'O proprietário deve ter acesso a todos os consultórios locais para operar backup integral',
-            );
-          const dir = resolve(app.getPath('userData'), 'clinical-preview');
+          await requireBackupOwner();
+          const dir = clinicalDirectory();
+          if (mode === 'schedule') {
+            const selection = await dialog.showOpenDialog(win, {
+              title: 'Pasta de backups cifrados desta sessão',
+              properties: ['openDirectory', 'createDirectory'],
+            });
+            const folder = selection.filePaths[0];
+            if (selection.canceled || !folder) return false;
+            await requireBackupOwner();
+            await makeClinicalBackup(dir, resolve(folder, 'nutriway-' + Date.now() + '.nwb'), password);
+            scheduled = { folder, password, next: Date.now() + 3600000 };
+            return true;
+          }
           if (mode === 'backup') {
             const file = await dialog.showSaveDialog(win, {
               title: 'Backup integral cifrado (todos os dados desta instalação)',
@@ -274,13 +411,14 @@ else {
               'Substituir o banco clínico local completo? Uma cópia anterior permanecerá no computador. Será necessário entrar novamente.',
           });
           if (confirm.response !== 1) return false;
+          stopBackups();
           stopAuto();
           await remoteSync?.disconnect();
           remoteSync = undefined;
           clinicalStore.close();
           clinicalStore = undefined;
           clinicalBridge = undefined;
-          await restoreClinicalBackup(dir, file.filePaths[0], password);
+          await restoreClinicalBackup(dir, file.filePaths[0], password, license?.email());
           win.webContents.reload();
           return true;
         } finally {
@@ -380,6 +518,9 @@ else {
     });
   app.on('window-all-closed', () => app.quit());
   app.on('before-quit', () => {
+    clearInterval(licenseTimer);
+    clearInterval(backupTimer);
+    stopBackups();
     clearInterval(autoTimer);
     stopAuto();
     store?.close();

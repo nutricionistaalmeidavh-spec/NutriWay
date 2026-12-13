@@ -29,6 +29,41 @@
   --warning: #a3480c;
 }
 
+@media screen {
+  :root.nw-dark {
+    color-scheme: dark;
+    --background: #101a15;
+    --foreground: #eef7f1;
+    --card: #19261f;
+    --card-foreground: #f4faf5;
+    --popover: #1c2c23;
+    --popover-foreground: #f4faf5;
+    --primary: #8bdfac;
+    --primary-foreground: #0d2919;
+    --secondary: #264433;
+    --secondary-foreground: #c3f5d5;
+    --muted: #203228;
+    --muted-foreground: #bfd2c6;
+    --accent: #2e4738;
+    --accent-foreground: #f0fff7;
+    --destructive: #ff976d;
+    --border: #495f51;
+    --input: #638672;
+    --ring: #92e1af;
+    --sidebar: #16251e;
+    --sidebar-border: #354c3f;
+    --warning: #ffc585;
+  }
+  .nw-dark :focus-visible {
+    outline-color: var(--ring);
+  }
+  .nw-dark .bg-salvia {
+    color: #15241b;
+  }
+  .nw-dark .bg-white {
+    color: #15241b;
+  }
+}
 @theme inline {
   --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 6px);

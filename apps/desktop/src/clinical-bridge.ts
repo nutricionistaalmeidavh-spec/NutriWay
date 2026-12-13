@@ -3,8 +3,8 @@ import { resetMailer } from '../../api/src/mail.ts';
 import { clinicalApi } from '../../api/src/clinical.ts';
 import type { SqlPort } from '../../../packages/shared/src/contracts.ts';
 /** Session credential stays in main process; renderer gets response JSON only. */
-export function createClinicalBridge(db: SqlPort) {
-  let session = '';
+export function createClinicalBridge(db: SqlPort, initialSession = '') {
+  let session = initialSession;
   return async (path: unknown, method: unknown, data?: unknown) => {
     if (
       typeof path !== 'string' ||

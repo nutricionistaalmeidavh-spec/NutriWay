@@ -162,15 +162,20 @@ test('dois SQLite independentes: push, pull, conflito e resolução explícita',
       ).status,
       200,
     );
+    assert.equal((await client.progress(wm)).pending, true);
     loseReply = true;
     await assert.rejects(client.reconcileWorkspace(wm));
     assert.equal(loseReply, false);
+    assert.equal((await client.progress(wm)).pending, true);
     assert.equal((await client.reconcileWorkspace(wm)).status, 'aligned');
     assert.equal(
       ((await remote('/w/' + rw + '/patients', 'GET')).data as any).items.find((p: any) => p.id === l).nome,
       'Alteração após queda',
     );
     assert.equal(((await remote('/w/' + rw + '/patients', 'GET')).data as any).items.length, 2);
+    const progress = await client.progress(wm);
+    assert.equal(progress.pending, false);
+    assert.ok(progress.history.length);
     await b.batch([
       { sql: 'UPDATE sessoes SET revogada_em=CURRENT_TIMESTAMP WHERE revogada_em IS NULL', params: [] },
     ]);

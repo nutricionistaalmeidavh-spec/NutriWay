@@ -15,7 +15,7 @@ function check(path: string) {
   try {
     const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
     if (
-      ![7, 8].includes(version) ||
+      ![7, 8, 9].includes(version) ||
       db.prepare('PRAGMA integrity_check').get()?.integrity_check !== 'ok' ||
       db.prepare('PRAGMA foreign_key_check').all().length
     )
@@ -23,7 +23,7 @@ function check(path: string) {
     db.prepare('SELECT id FROM workspaces LIMIT 1').get();
     db.prepare('SELECT token_hash FROM sessoes LIMIT 1').get();
     db.prepare('SELECT revision FROM clinical_support LIMIT 1').get();
-    if (version === 8) db.prepare('SELECT id FROM patient_attachments LIMIT 1').get();
+    if (version >= 8) db.prepare('SELECT id FROM patient_attachments LIMIT 1').get();
   } finally {
     db.close();
   }
@@ -58,7 +58,12 @@ export async function makeClinicalBackup(dir: string, target: string, password: 
   }
 }
 /** Caller must close ALL connections and prevent concurrent operations before restore. */
-export async function restoreClinicalBackup(dir: string, source: string, password: string) {
+export async function restoreClinicalBackup(
+  dir: string,
+  source: string,
+  password: string,
+  ownerEmail?: string,
+) {
   if (resolve(source) === resolve(database(dir))) throw Error('Arquivo inválido');
   if ((await stat(source)).size > limit + 52) throw Error('Backup excede limite');
   const raw = await readFile(source);
@@ -80,6 +85,11 @@ export async function restoreClinicalBackup(dir: string, source: string, passwor
     check(path);
     const db = new DatabaseSync(path);
     try {
+      if (ownerEmail) {
+        const users = db.prepare('SELECT email FROM nutricionistas LIMIT 2').all();
+        if (users.length !== 1 || users[0].email !== ownerEmail)
+          throw Error('Backup incompatível com o e-mail da licença');
+      }
       db.exec('UPDATE sessoes SET revogada_em=CURRENT_TIMESTAMP WHERE revogada_em IS NULL;');
     } finally {
       db.close();

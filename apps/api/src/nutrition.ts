@@ -1,3 +1,4 @@
+import { page, pageOffset } from '../../../packages/shared/src/pages.ts';
 import { statement as s, type SqlPort, type SqlStatement } from '../../../packages/shared/src/contracts.ts';
 import { parsePeriodization, technicalSheet } from '../../../packages/shared/src/consolidation.ts';
 import { tacoFoods } from '../../../packages/shared/src/taco.ts';
@@ -306,8 +307,8 @@ export async function nutritionApi(c: Ctx): Promise<Response> {
     if (method === 'GET') {
       const q = normalize((url.searchParams.get('q') ?? '').slice(0, 100)),
         source = url.searchParams.get('source') ?? '',
-        offset = Math.max(0, Math.min(10000, Math.floor(Number(url.searchParams.get('offset') ?? 0)) || 0));
-      const own = (await db.all<FoodRow>(s(selectFood + ' ORDER BY a.nome LIMIT 2000', w))).map(parseFood);
+        offset = pageOffset(url);
+      const own = (await db.all<FoodRow>(s(selectFood + ' ORDER BY a.nome,a.id', w))).map(parseFood);
       const items = [...tacoFoods, ...own]
         .filter(
           (f) =>
@@ -424,16 +425,23 @@ export async function nutritionApi(c: Ctx): Promise<Response> {
   if (entity === 'diet-plans') {
     if (method === 'GET' && !rid) {
       const patientId = (url.searchParams.get('patientId') ?? '').slice(0, 80);
-      return response({
-        items: await db.all(
-          s(
-            "SELECT p.id,p.paciente_id,p.familia_id,p.titulo,p.estado,p.versao,p.criado_em,d.revision,a.nome AS paciente FROM planos_alimentares p JOIN plan_drafts d ON d.workspace_id=p.workspace_id AND d.plan_id=p.id JOIN pacientes a ON a.workspace_id=p.workspace_id AND a.id=p.paciente_id WHERE p.workspace_id=? AND (?='' OR p.paciente_id=?) ORDER BY p.criado_em DESC,p.versao DESC LIMIT 200",
-            w,
-            patientId,
-            patientId,
+      const offset = pageOffset(url);
+      return response(
+        page(
+          await db.all(
+            s(
+              `SELECT p.id,p.paciente_id,p.familia_id,p.titulo,p.estado,p.versao,p.criado_em,d.revision,a.nome AS paciente FROM planos_alimentares p JOIN plan_drafts d ON d.workspace_id=p.workspace_id AND d.plan_id=p.id JOIN pacientes a ON a.workspace_id=p.workspace_id AND a.id=p.paciente_id WHERE p.workspace_id=? AND (?='' OR p.paciente_id=?) ORDER BY p.criado_em DESC,p.versao DESC,p.id LIMIT ? OFFSET ?`,
+              w,
+              patientId,
+              patientId,
+              '201',
+              String(offset),
+            ),
           ),
+          offset,
+          200,
         ),
-      });
+      );
     }
     if (method === 'POST' && !rid) {
       const patientId = str(b.patientId, 80, true),

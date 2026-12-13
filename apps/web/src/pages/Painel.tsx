@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { preference, remember } from '@/lib/appearance';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
 import { motion } from 'motion/react';
@@ -51,6 +52,12 @@ function statusDa(c: ConsultationRow, agora: string) {
 }
 
 export function Painel() {
+  const [compact, setCompact] = useState(() => preference('compact'));
+  const [day, setDay] = useState(hojeISO);
+  useEffect(() => {
+    const timer = setInterval(() => setDay(hojeISO()), 30000);
+    return () => clearInterval(timer);
+  }, []);
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
@@ -65,7 +72,7 @@ export function Painel() {
         }
         const base = '/w/' + workspace.id;
         const [c, p] = await Promise.all([
-          api<{ items: ConsultationRow[] }>(base + '/consultations'),
+          api<{ items: ConsultationRow[] }>(base + '/consultations?day=' + day),
           api<{ items: DietPlanRow[] }>(base + '/diet-plans'),
         ]);
         if (live) setState({ kind: 'ready', workspace, consultations: c.items, plans: p.items });
@@ -78,7 +85,7 @@ export function Painel() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [day]);
 
   if (state.kind === 'loading')
     return (
@@ -146,21 +153,34 @@ export function Painel() {
         </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[
-          ['Consultas hoje', doDia.length],
-          [
-            'Pendentes',
-            doDia.filter((c) => c.estado === 'rascunho' && c.confirmation !== 'cancelada').length,
-          ],
-          ['Planos em rascunho', rascunhos.length],
-        ].map(([label, value]) => (
-          <Card key={label} tone="metric">
-            <p className="text-sm text-muted-foreground">{label}</p>
-            <strong className="text-3xl tabular-nums">{value}</strong>
-          </Card>
-        ))}
-      </div>
+      <label className="text-sm">
+        <input
+          type="checkbox"
+          checked={compact}
+          onChange={(e) => {
+            setCompact(e.target.checked);
+            remember('compact', e.target.checked);
+          }}
+        />{' '}
+        Painel compacto · ocultar cartões de indicadores
+      </label>
+      {!compact && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            ['Consultas hoje', doDia.length],
+            [
+              'Pendentes',
+              doDia.filter((c) => c.estado === 'rascunho' && c.confirmation !== 'cancelada').length,
+            ],
+            ['Planos em rascunho', rascunhos.length],
+          ].map(([label, value]) => (
+            <Card key={label} tone="metric">
+              <p className="text-sm text-muted-foreground">{label}</p>
+              <strong className="text-3xl tabular-nums">{value}</strong>
+            </Card>
+          ))}
+        </div>
+      )}
       <div className="flex flex-wrap items-start gap-[22px]">
         <Card className="min-w-0 flex-[3_1_480px] gap-3">
           <CardHeader>

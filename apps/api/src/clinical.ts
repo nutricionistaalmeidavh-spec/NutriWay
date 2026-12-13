@@ -1,3 +1,4 @@
+import { page, pageOffset } from '../../../packages/shared/src/pages.ts';
 import { statement as s, type SqlPort, type Role } from '../../../packages/shared/src/contracts.ts';
 import { calculateAssessment, type AssessmentInput } from '../../../packages/shared/src/assessment.ts';
 import {
@@ -13,6 +14,7 @@ import { deltaFromManifest, applyReplicaDelta } from '../../../packages/shared/s
 import { readReplica, applyReplica, readReplicaDelta, writeReplicaDelta } from './workspace-replica.ts';
 export type ClinicalOptions = {
   workspaceSync?: boolean;
+  replicaBodyLimit?: number;
   passwordPolicy?: PasswordPolicy;
   sendReset?: (recipient: string, code: string) => Promise<void>;
 };
@@ -234,7 +236,7 @@ export async function clinicalApi(
         : await body(
             req,
             options.workspaceSync && p[0] === 'w' && p[2] === 'replica'
-              ? replicaLimits.transportBytes
+              ? (options.replicaBodyLimit ?? replicaLimits.transportBytes)
               : p[0] === 'w' && p[2] === 'attachments'
                 ? 1_500_000
                 : 64000,
@@ -401,6 +403,17 @@ export async function clinicalApi(
     }
     if (action === 'patient') return await portalApi(req, db, p, b);
     const { user, hash } = await auth(db, req);
+    if (action === 'logout-others' && method === 'POST' && p.length === 1) {
+      await db.batch([
+        s(
+          'UPDATE sessoes SET revogada_em=? WHERE nutricionista_id=? AND token_hash<>? AND revogada_em IS NULL',
+          now(),
+          user,
+          hash,
+        ),
+      ]);
+      return json({ ok: true });
+    }
     if (action === 'logout' && method === 'POST') {
       await db.batch([s('UPDATE sessoes SET revogada_em=? WHERE token_hash=?', now(), hash)]);
       return json({ ok: true }, 200, cookie('', 0));
@@ -700,15 +713,22 @@ export async function clinicalApi(
       const patient = await db.first(s('SELECT id FROM pacientes WHERE workspace_id=? AND id=?', w, rid));
       if (!patient) return err(404, 'Paciente inexistente');
       if (method === 'GET' && !sub) {
-        return json({
-          items: await db.all(
-            s(
-              'SELECT id,name,mime,size,sha256,created_at FROM patient_attachments WHERE workspace_id=? AND patient_id=? ORDER BY created_at DESC,id LIMIT 500',
-              w,
-              rid,
+        const offset = pageOffset(url);
+        return json(
+          page(
+            await db.all(
+              s(
+                `SELECT id,name,mime,size,sha256,created_at FROM patient_attachments WHERE workspace_id=? AND patient_id=? ORDER BY created_at DESC,id LIMIT ? OFFSET ?`,
+                w,
+                rid,
+                '501',
+                String(offset),
+              ),
             ),
+            offset,
+            500,
           ),
-        });
+        );
       }
       if (method === 'GET' && sub) {
         const row = await db.first(
@@ -751,15 +771,22 @@ export async function clinicalApi(
     if (entity === 'patients') {
       if (method === 'GET' && !rid) {
         const search = (url.searchParams.get('q') ?? '').slice(0, 100);
-        return json({
-          items: await db.all(
-            s(
-              'SELECT id,nome,data_nascimento,sexo,telefone,email,arquivado,versao FROM pacientes WHERE workspace_id=? AND instr(lower(nome),lower(?))>0 ORDER BY arquivado,nome LIMIT 200',
-              w,
-              search,
+        const offset = pageOffset(url);
+        return json(
+          page(
+            await db.all(
+              s(
+                `SELECT id,nome,data_nascimento,sexo,telefone,email,arquivado,versao FROM pacientes WHERE workspace_id=? AND instr(lower(nome),lower(?))>0 ORDER BY arquivado,nome,id LIMIT ? OFFSET ?`,
+                w,
+                search,
+                '201',
+                String(offset),
+              ),
             ),
+            offset,
+            200,
           ),
-        });
+        );
       }
       if (method === 'POST' && !rid) {
         const patientId = id(),
@@ -871,17 +898,28 @@ export async function clinicalApi(
       }
     }
     if (entity === 'consultations') {
-      if (method === 'GET' && !rid)
-        return json({
-          items: await db.all(
-            s(
-              "SELECT c.id,c.paciente_id,c.data,c.estado,c.versao,p.nome,COALESCE(a.status,'pendente') AS confirmation FROM consultas c JOIN pacientes p ON p.workspace_id=c.workspace_id AND p.id=c.paciente_id LEFT JOIN agenda_confirmations a ON a.workspace_id=c.workspace_id AND a.consulta_id=c.id WHERE c.workspace_id=? AND (?='' OR c.paciente_id=?) ORDER BY c.data DESC LIMIT 200",
-              w,
-              url.searchParams.get('patientId') ?? '',
-              url.searchParams.get('patientId') ?? '',
+      if (method === 'GET' && !rid) {
+        const day = url.searchParams.get('day');
+        if (day !== null && !/^\d{4}-\d{2}-\d{2}$/.test(day)) return err(400, 'Data inválida');
+        const offset = pageOffset(url);
+        return json(
+          page(
+            await db.all(
+              s(
+                `SELECT c.id,c.paciente_id,c.data,c.estado,c.versao,p.nome,COALESCE(a.status,'pendente') AS confirmation FROM consultas c JOIN pacientes p ON p.workspace_id=c.workspace_id AND p.id=c.paciente_id LEFT JOIN agenda_confirmations a ON a.workspace_id=c.workspace_id AND a.consulta_id=c.id WHERE c.workspace_id=? AND (?='' OR c.paciente_id=?)${day ? ' AND c.data>=? AND c.data<?' : ''} ORDER BY c.data DESC,c.id LIMIT ? OFFSET ?`,
+                w,
+                url.searchParams.get('patientId') ?? '',
+                url.searchParams.get('patientId') ?? '',
+                ...(day ? [day, day + '~'] : []),
+                '201',
+                String(offset),
+              ),
             ),
+            offset,
+            200,
           ),
-        });
+        );
+      }
       if (method === 'POST' && !rid) {
         const patientId = text(b.patientId, 64, true),
           when = date(b.date),

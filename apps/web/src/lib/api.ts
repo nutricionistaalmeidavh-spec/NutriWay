@@ -4,6 +4,7 @@
  */
 import { createInFlightReads } from '../../../../packages/shared/src/inflight-reads';
 
+import { collectPages, type Page } from '../../../../packages/shared/src/pages';
 const workspaceReads = createInFlightReads();
 
 export class ApiError extends Error {
@@ -18,6 +19,12 @@ export class ApiError extends Error {
 export async function api<T>(path: string, method = 'GET', data?: unknown): Promise<T> {
   if (method === 'GET' && path === '/workspaces')
     return workspaceReads.run(path, () => request<T>(path, method, data));
+  if (
+    method === 'GET' &&
+    /^\/w\/[^/]+\/(patients|consultations|diet-plans|attachments\/[^/?]+)(\?|$)/.test(path) &&
+    !/[?&]offset=/.test(path)
+  )
+    return collectPages(path, (u) => request<Page<unknown>>(u, method)) as Promise<T>;
   if (method === 'GET') return request<T>(path, method, data);
   workspaceReads.invalidate();
   try {
@@ -36,6 +43,7 @@ async function request<T>(path: string, method: string, data?: unknown): Promise
   }
   const r = await fetch('/api' + path, {
     method,
+    cache: 'no-store',
     credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     ...(data === undefined ? {} : { body: JSON.stringify(data) }),
