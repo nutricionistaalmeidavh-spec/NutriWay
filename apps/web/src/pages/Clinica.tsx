@@ -428,8 +428,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     });
     setSelected({ ...selected, versao: r.version, details: draft });
     setRetry(false);
-    setLastSaved(new Date().toLocaleTimeString('pt-BR'));
-    if (!automatic) setNotice('Rascunho salvo.');
+    setLastSaved(automatic ? 'Salvo às ' + new Date().toLocaleTimeString('pt-BR') : 'Rascunho salvo.');
     setConsults((rows) => rows.map((c) => (c.id === selected.id ? { ...c, versao: r.version } : c)));
   }
   async function saveAssessment(input: AssessmentInput | GrowthInput) {
@@ -1258,8 +1257,8 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 >
                   Fechar
                 </Button>
-                <div className="flex flex-wrap items-center gap-3 text-sm">
-                  <span role="status">
+                <div className="flex w-full items-center justify-between gap-3 text-sm max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
+                  <span role="status" className="min-w-0 max-sm:min-h-10">
                     {autosaving
                       ? 'Salvando rascunho…'
                       : busy
@@ -1267,16 +1266,16 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         : retry
                           ? 'Falha ao salvar. Tente salvar novamente.'
                           : dirty
-                            ? 'Alterações não salvas · salvamento automático em breve'
+                            ? 'Aguardando salvamento automático'
                             : lastSaved
-                              ? 'Salvo às ' + lastSaved
+                              ? lastSaved
                               : selected.estado === 'concluida'
                                 ? 'Registro concluído'
                                 : 'Sem alterações pendentes'}
                     {assessmentDirty ? ' · Avaliação ainda não registrada' : ''}
                     {examEdit ? ' · Exame em edição' : ''}
                   </span>
-                  {editable && (
+                  {write && selected.estado === 'rascunho' && (
                     <Button disabled={busy} size="sm" onClick={() => void run(saveDraft)}>
                       Salvar rascunho
                     </Button>

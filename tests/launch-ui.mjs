@@ -136,8 +136,26 @@ try {
   await page.getByText('Rascunho salvo.', { exact: true }).waitFor();
   const complaint = page.getByRole('textbox', { name: 'Queixa e objetivos' });
   await complaint.fill('Acompanhamento em andamento');
+  const beforeSave = await complaint.boundingBox();
   await page.getByText(/^Salvo às /).waitFor();
+  const afterSave = await complaint.boundingBox();
+  assert.ok(
+    beforeSave && afterSave && Math.abs(beforeSave.y - afterSave.y) <= 1,
+    'A edição mudou de posição durante o salvamento automático',
+  );
   assert.equal(await complaint.evaluate((el) => el === document.activeElement), true);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await complaint.fill('Retorno no celular');
+  const mobileStart = await complaint.boundingBox();
+  await page.getByText(/^Salvo às /).waitFor();
+  const mobileEnd = await complaint.boundingBox();
+  assert.ok(
+    mobileStart && mobileEnd && Math.abs(mobileStart.y - mobileEnd.y) <= 1,
+    'O salvamento deslocou o campo no celular',
+  );
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await complaint.fill('Acompanhamento em andamento');
+  await page.getByText(/^Salvo às /).waitFor();
   const original = await complaint.elementHandle();
   await measure('abrir prontuário', async () => {
     await btn('Ver prontuário').focus();
