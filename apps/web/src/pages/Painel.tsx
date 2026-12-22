@@ -18,14 +18,7 @@ type State =
   | { kind: 'no-workspace' }
   | { kind: 'ready'; workspace: Workspace; consultations: ConsultationRow[]; plans: DietPlanRow[] };
 
-const avatares = [
-  'bg-[#DCEBFF] text-[#1E4E8C]',
-  'bg-[#FDE7C8] text-[#9A5B0B]',
-  'bg-[#F6DDE8] text-[#8C2453]',
-  'bg-[#E4F2E8] text-[#1F5C38]',
-  'bg-[#E9E3FA] text-[#4B3191]',
-  'bg-[#DDF1F3] text-[#165A62]',
-];
+const avatares = ['nw-info', 'nw-warning', 'nw-berry', 'nw-mint', 'nw-lilac', 'nw-aqua'];
 const iniciais = (nome = '?') =>
   nome
     .split(' ')
@@ -143,9 +136,9 @@ export function Painel() {
     <>
       <section className="flex md:min-h-[150px] flex-wrap overflow-hidden rounded-[20px] bg-salvia">
         <div className="flex flex-col justify-center gap-1 px-4 py-4 md:px-7 md:py-5">
-          <p className="text-[13px] text-[#2E4A36] first-letter:uppercase">{dataLonga()}</p>
+          <p className="text-[13px]  first-letter:uppercase">{dataLonga()}</p>
           <h1 className="text-[21px] md:text-[26px] font-extrabold tracking-tight">{state.workspace.nome}</h1>
-          <p className="text-[15px] text-[#22382A]">
+          <p className="text-[15px] ">
             {doDia.length === 1 ? '1 consulta hoje' : `${doDia.length} consultas hoje`} e{' '}
             {rascunhos.length === 1 ? '1 plano em rascunho' : `${rascunhos.length} planos em rascunho`}.
           </p>
@@ -289,9 +282,7 @@ export function Painel() {
               <>
                 <div className="flex items-center gap-3.5">
                   <Avatar className="size-[52px] rounded-2xl">
-                    <AvatarFallback className="bg-[#FDE7C8] text-lg text-[#9A5B0B]">
-                      {iniciais(proxima.nome)}
-                    </AvatarFallback>
+                    <AvatarFallback className="nw-warning text-lg">{iniciais(proxima.nome)}</AvatarFallback>
                   </Avatar>
                   <div>
                     <p className="text-lg font-bold">{proxima.nome ?? 'Paciente'}</p>
@@ -360,7 +351,7 @@ export function Painel() {
               <Link
                 to="/dietas"
                 state={{ workspace, action: 'create' }}
-                className="flex flex-col gap-2.5 rounded-[18px] bg-[#FFF1DC] p-[18px] text-[15px] font-bold text-[#8A4B06] transition-transform hover:-translate-y-0.5"
+                className="flex flex-col gap-2.5 rounded-[18px] nw-warning p-[18px] text-[15px] font-bold  transition-transform hover:-translate-y-0.5"
               >
                 <Utensils className="size-6" aria-hidden="true" />
                 Novo plano

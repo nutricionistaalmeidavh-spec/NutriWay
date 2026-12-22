@@ -345,6 +345,14 @@ export function PatientPortal() {
             className={usable && home ? 'order-last gap-3' : 'gap-3'}
           >
             <CardTitle>{online ? 'Conectado' : 'Sem conexão'}</CardTitle>
+            <details className="nw-help text-sm">
+              <summary>Como acessar e usar sem internet?</summary>
+              <p>
+                Use o código recebido do profissional. Para consultar sem rede, ative o cofre e prepare o
+                aplicativo enquanto estiver conectado. Ao reconectar, confira se os registros aparecem como
+                enviados.
+              </p>
+            </details>
             <Field name="Código de acesso">
               <Input
                 type="password"
@@ -525,7 +533,19 @@ export function PatientPortal() {
                 <>
                   <Button onClick={() => setRecordOpen(true)}>Novo registro</Button>
                   {recordOpen && (
-                    <ClinicalDialog title="Novo registro" busy={busy} onClose={() => setRecordOpen(false)}>
+                    <ClinicalDialog
+                      protect
+                      title="Novo registro"
+                      busy={busy}
+                      onClose={() => {
+                        setValue('');
+                        setPlanned('');
+                        setCompleted('');
+                        setComplete(false);
+                        setImage('');
+                        setRecordOpen(false);
+                      }}
+                    >
                       {msg && <p role="status">{msg}</p>}
                       <Card className="gap-3">
                         <Field name="Data">

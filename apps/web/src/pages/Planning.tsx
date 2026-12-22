@@ -1,4 +1,12 @@
-import { useDestination, mayLeave, useDraftGuard, displayDate } from '@/lib/journey';
+import {
+  currentPatient,
+  rememberPatient,
+  useTrail,
+  useDestination,
+  mayLeave,
+  useDraftGuard,
+  displayDate,
+} from '@/lib/journey';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
@@ -170,12 +178,18 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
     [patient, setPatient] = useState(''),
     [tab, setTab] = useState<'lab' | 'solver' | 'week' | 'calendar' | 'portal'>('lab'),
     [error, setError] = useState('');
+  useTrail(patients.find((p) => p.id === patient)?.nome ?? '');
+  useEffect(() => {
+    if (patient) rememberPatient(w, patient);
+  }, [patient, w]);
   useEffect(() => {
     let active = true;
     Promise.all([api<{ items: Patient[] }>(base + '/patients'), api<{ items: Plan[] }>(base + '/diet-plans')])
       .then(([p, q]) => {
         if (active) {
           setPatients(p.items);
+          const last = currentPatient(w);
+          if (!target?.patient && p.items.some((x) => x.id === last && !x.arquivado)) setPatient(last);
           if (target?.patient && p.items.some((x) => x.id === target.patient && !x.arquivado)) {
             setPatient(target.patient);
             if (target.action === 'portal') setTab('portal');
@@ -189,7 +203,7 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
     return () => {
       active = false;
     };
-  }, [base, target]);
+  }, [base, target, w]);
   const rows = plans.filter((p) => p.paciente_id === patient);
   return (
     <div className="flex flex-col gap-4">
@@ -200,7 +214,10 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
           className={css}
           value={patient}
           onChange={(e) => {
-            if (mayLeave()) setPatient(e.target.value);
+            if (mayLeave()) {
+              setPatient(e.target.value);
+              rememberPatient(w, e.target.value);
+            }
           }}
         >
           <option value="">Selecionar paciente</option>
@@ -304,6 +321,25 @@ function useDetail(base: string, id: string) {
   }, [base, id]);
   return { detail, error };
 }
+function signedDifference(value: number, unit: string) {
+  return (
+    new Intl.NumberFormat('pt-BR', { signDisplay: 'exceptZero', maximumFractionDigits: 2 }).format(value) +
+    ' ' +
+    unit
+  );
+}
+function CostChange({ before, after }: { before: number | null; after: number | null }) {
+  if (before === null || after === null) return <p>Informe todos os preços para comparar custos.</p>;
+  const delta = after - before;
+  if (Math.round(delta * 100) === 0) return <p>Mesmo custo diário.</p>;
+  return (
+    <p className="nw-feedback" data-tone="info">
+      {delta < 0 ? 'Economia' : 'Acréscimo'} de {money(Math.abs(delta))} por dia ·{' '}
+      {money(Math.abs(delta) * 30)} em 30 dias
+      {before > 0 ? ' (' + fmt((Math.abs(delta) * 100) / before, 1) + '%)' : ''}
+    </p>
+  );
+}
 function Lab({ base, plans }: { base: string; plans: Plan[] }) {
   const [a, setA] = useState(''),
     [b, setB] = useState(''),
@@ -323,8 +359,16 @@ function Lab({ base, plans }: { base: string; plans: Plan[] }) {
     <div className="flex flex-col gap-4">
       <Card className="gap-3">
         <CardTitle>Laboratório nutricional</CardTitle>
+        <ClinicalHelp text="Escolha um plano de referência e uma versão para comparar. A diferença usa a segunda coluna de totais menos a primeira. Um valor positivo indica quantidade maior, sem julgamento clínico. Dados incompletos impedem o cálculo." />
         <div className="grid gap-3 sm:grid-cols-2">
-          <PlanSelect plans={plans} value={a} onChange={setA} />
+          <PlanSelect
+            plans={plans}
+            value={a}
+            onChange={(id) => {
+              setA(id);
+              if (id === b) setB('');
+            }}
+          />
           <PlanSelect name="Comparar com" plans={plans.filter((p) => p.id !== a)} value={b} onChange={setB} />
         </div>
         {x.error || y.error || reportError ? <p role="alert">{x.error || y.error || reportError}</p> : null}
@@ -343,7 +387,7 @@ function Lab({ base, plans }: { base: string; plans: Plan[] }) {
                     'Cobertura',
                     'Meta informada',
                     'Adequação',
-                    ...(other ? ['Comparação'] : []),
+                    ...(other ? ['Comparação', 'Diferença (comparação − plano)'] : []),
                   ].map((k) => (
                     <th scope="col" className="p-2" key={k}>
                       {k}
@@ -387,9 +431,14 @@ function Lab({ base, plans }: { base: string; plans: Plan[] }) {
                       {n.adequacy === null ? '—' : <Coverage value={n.adequacy} target={100} />}
                     </td>
                     {other && (
-                      <td className="p-2">
-                        {other.nutrients[k]?.value == null ? '—' : fmt(other.nutrients[k].value)}
-                      </td>
+                      <>
+                        <td className="p-2">{fmt(other.nutrients[k]?.value)}</td>
+                        <td className="p-2 font-semibold tabular-nums">
+                          {n.value == null || other.nutrients[k]?.value == null
+                            ? 'Dados incompletos'
+                            : signedDifference(other.nutrients[k].value - n.value, n.unit)}
+                        </td>
+                      </>
                     )}
                   </tr>
                 ))}
@@ -523,6 +572,7 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
         não substitui alimentos nem relaxa limites. Preços por kg informados por você. Custo mensal:
         estimativa de 30 dias iguais.
       </p>
+      <ClinicalHelp text="Informe os preços por quilo e os limites nutricionais. Compare a proposta com o custo atual. Criar uma cópia mantém a prescrição original e exige nova revisão." />
       {items.map((i, j) => (
         <div key={j} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-3">
           <div>
@@ -649,12 +699,13 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
           <div className="mt-3">
             {suggestions.length ? (
               suggestions.map((x, j) => (
-                <p key={j} className="border-t py-2 text-sm">
+                <div key={j} className="border-t py-2 text-sm">
                   <strong>
                     {items[x.index].food.name} → {x.foodName} · {fmt(x.grams)} g
                   </strong>{' '}
                   — total do dia {money(x.cost)}. {x.reason}
-                </p>
+                  <CostChange before={total} after={x.cost} />
+                </div>
               ))
             ) : (
               <p>Sem alternativas viáveis com preços e critérios informados.</p>
@@ -702,6 +753,7 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
             {result.nodes} nós · custo {money(result.cost)} / dia ·{' '}
             {money(result.cost === null ? null : result.cost * 30)} / 30 dias
           </p>
+          {result.cost !== null && <CostChange before={total} after={result.cost} />}
           {result.grams && (
             <>
               {result.grams.map((g, j) => (

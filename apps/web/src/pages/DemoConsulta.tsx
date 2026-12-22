@@ -128,12 +128,12 @@ export function DemoConsulta() {
               aria-current={ativa ? 'step' : undefined}
               className={cn(
                 'flex min-h-[52px] flex-[1_1_150px] items-center gap-2.5 rounded-xl border border-transparent px-3 py-2 text-left transition-colors hover:bg-accent',
-                ativa && 'border-[#9CCBA8] bg-secondary hover:bg-secondary',
+                ativa && 'border-input bg-secondary hover:bg-secondary',
               )}
             >
               <span
                 className={cn(
-                  'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#EEF1EE] text-[13px] font-bold text-[#3F5146]',
+                  'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#EEF1EE] text-[13px] font-bold text-muted-foreground',
                   e.completa && 'bg-primary text-primary-foreground',
                   ativa && 'bg-card text-primary',
                 )}
@@ -146,7 +146,7 @@ export function DemoConsulta() {
                   className={cn(
                     'text-xs text-muted-foreground',
                     ativa && 'text-secondary-foreground',
-                    !ativa && e.pendente && 'text-[#B45309]',
+                    !ativa && e.pendente && 'text-warning',
                   )}
                 >
                   {rotulo}
@@ -201,7 +201,7 @@ export function DemoConsulta() {
               ))}
             </div>
           </motion.div>
-          <CardFooter className="justify-between border-t border-[#EEF3EE] pt-4">
+          <CardFooter className="justify-between border-t border-border pt-4">
             <Button variant="outline" disabled={atual === 0} onClick={() => setAtual(atual - 1)}>
               Etapa anterior
             </Button>
@@ -228,9 +228,9 @@ export function DemoConsulta() {
               ))}
             </div>
           </Card>
-          <Card className="gap-2 bg-[#FFF8EB]">
-            <CardTitle className="text-base text-[#7A4A06]">Pendências</CardTitle>
-            <p className="text-sm leading-relaxed text-[#6B4A12]">
+          <Card className="gap-2 nw-warning">
+            <CardTitle className="text-base ">Pendências</CardTitle>
+            <p className="text-sm leading-relaxed ">
               Este é um fluxo demonstrativo. As alterações permanecem ao trocar de etapa. No desktop, o botão
               de salvar grava somente o rascunho fictício local, não um prontuário. Exames são opcionais.
             </p>

@@ -1,5 +1,9 @@
 import {
   useDestination,
+  useTrail,
+  currentPatient,
+  rememberPatient,
+  discardChanges,
   useDraftGuard,
   mayLeave,
   useFilters,
@@ -150,7 +154,21 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     [phone, setPhone] = useState(''),
     [contact, setContact] = useState('');
   const [patientDialog, setPatientDialog] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileId, setProfileId] = useState('');
+  const [attachment, setAttachment] = useState<'clean' | 'pending' | 'busy'>('clean');
+  function openProfile(id: string) {
+    setProfileId(id);
+    setProfileTab('overview');
+    if (!selected) {
+      setPatientId(id);
+      setEvolution([]);
+      rememberPatient(workspace, id);
+    }
+  }
+  function closeProfile() {
+    setProfileId('');
+    setAttachment('clean');
+  }
   const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution' | 'attachments'>(
     'overview',
   );
@@ -173,6 +191,8 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     base = '/w/' + workspace;
   const [period, setPeriod] = useState<Period>('day');
   const target = useDestination(workspace);
+  const patientLabel = patients.find((p) => p.id === (selected?.paciente_id || patientId))?.nome;
+  useTrail(selected ? 'Consulta · ' + (patientLabel ?? 'Atendimento') : (patientLabel ?? ''));
   const [pendingOnly, setPendingOnly] = useState(false);
   const [assessmentOpen, setAssessmentOpen] = useState(false);
   const [assessmentDirty, setAssessmentDirty] = useState(false);
@@ -254,7 +274,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     setPatientDialog(false);
     setAppointmentDialog(false);
     setReschedule(null);
-    setProfileOpen(false);
+    closeProfile();
     setSelected(null);
     setPatientId('');
     setEditingPatient(null);
@@ -294,7 +314,11 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
           if (live) {
             setPatients(p.items);
             setConsults(c.items);
-            if (!target) return;
+            if (!target) {
+              const last = currentPatient(workspace);
+              if (p.items.some((x) => x.id === last && !x.arquivado)) setPatientId(last);
+              return;
+            }
             const patient = p.items.find((x) => x.id === target.patient);
             if (target.patient && !patient) {
               setError('Paciente indisponível neste consultório.');
@@ -310,10 +334,12 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               if (!live || record.paciente_id !== patient?.id) return;
               setSelected(record);
               setPatientId(record.paciente_id);
+              rememberPatient(workspace, record.paciente_id);
               setDraft(record.details ?? emptyDetails());
             } else if (target.action === 'profile' && patient) {
               setPatientId(patient.id);
-              setProfileOpen(true);
+              setProfileId(patient.id);
+              rememberPatient(workspace, patient.id);
             } else if (write && target.action === 'book') {
               setPatientId(patient?.id ?? '');
               setAppointmentDialog(true);
@@ -380,17 +406,18 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     });
   };
   async function openConsult(id: string) {
+    const c = await api<Consult>(base + '/consultations/' + id);
     setAssessmentDirty(false);
     setAssessmentOpen(false);
     setRetry(false);
     setLastSaved('');
     setExamEdit(null);
     setEvolution([]);
-    const c = await api<Consult>(base + '/consultations/' + id);
     setSelected(c);
     setDraft(c.details ?? emptyDetails());
     setStep(0);
     setPatientId(c.paciente_id);
+    rememberPatient(workspace, c.paciente_id);
     setAssessmentKind('adult');
   }
   async function saveDraft(automatic = false) {
@@ -465,7 +492,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
         </p>
       )}
       {notice && (
-        <p role="status" className="rounded-xl border bg-card p-3 text-sm">
+        <p role="status" data-tone="success" className="rounded-xl border bg-card p-3 text-sm">
           {notice}
         </p>
       )}
@@ -513,6 +540,11 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 ? 'Informe o código enviado ao seu e-mail.'
                 : 'Use o código de emergência guardado ao criar sua conta.'}{' '}
               A nova senha exige pelo menos 12 caracteres.
+              {mode === 'recover' &&
+                (mailEnabled
+                  ? ' Sem o código de emergência? Preencha o e-mail e escolha “Enviar código por e-mail”.'
+                  : ' O envio de e-mail está desativado neste servidor. Se perdeu o código, procure o responsável pelo consultório.')}
+              {mode === 'email-reset' && ' Verifique o spam e use o código da mensagem mais recente.'}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -618,7 +650,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         variant="outline"
                         disabled={busy}
                         onClick={() => {
-                          if (confirm('Revogar acesso?'))
+                          if (confirm(`Revogar o acesso de ${m.nome} a este consultório?`))
                             void run(async () => {
                               await api(base + '/members/' + m.id, 'PUT', {});
                               setMembers((await api<{ items: typeof members }>(base + '/members')).items);
@@ -689,13 +721,18 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               ))}
             </div>
           )}
-          {profileOpen &&
-            patientId &&
+          {profileId &&
             (() => {
-              const patient = patients.find((p) => p.id === patientId);
+              const patient = patients.find((p) => p.id === profileId);
               if (!patient) return null;
               return (
-                <ClinicalDialog title={patient.nome} variant="drawer" onClose={() => setProfileOpen(false)}>
+                <ClinicalDialog
+                  title={patient.nome}
+                  variant="drawer"
+                  busy={attachment === 'busy'}
+                  dirty={attachment === 'pending'}
+                  onClose={closeProfile}
+                >
                   <nav aria-label="Prontuário do paciente" className="nw-steps flex flex-wrap gap-2">
                     {(['overview', 'visits', 'evolution', 'attachments'] as const).map((t) => (
                       <Button
@@ -703,7 +740,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         size="sm"
                         variant={profileTab === t ? 'default' : 'outline'}
                         aria-pressed={profileTab === t}
-                        onClick={() => setProfileTab(t)}
+                        disabled={attachment === 'busy'}
+                        onClick={() => {
+                          if (t === profileTab) return;
+                          if (attachment === 'pending' && !discardChanges('O anexo ainda não foi salvo.'))
+                            return;
+                          setAttachment('clean');
+                          setProfileTab(t);
+                        }}
                       >
                         {
                           {
@@ -727,7 +771,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         {patient.email ?? 'Sem e-mail'} · {patient.telefone ?? 'Sem telefone'}
                       </p>
                       <p>
-                        Consultas registradas · {consults.filter((c) => c.paciente_id === patientId).length}
+                        Consultas registradas · {consults.filter((c) => c.paciente_id === profileId).length}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <Button asChild variant="outline">
@@ -754,13 +798,18 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   )}
                   {profileTab === 'visits' &&
                     consults
-                      .filter((c) => c.paciente_id === patientId)
+                      .filter((c) => c.paciente_id === profileId)
                       .map((c) => (
                         <Button
                           key={c.id}
                           variant="outline"
                           onClick={() => {
-                            setProfileOpen(false);
+                            if (selected?.id === c.id) {
+                              closeProfile();
+                              return;
+                            }
+                            if (!mayLeave()) return;
+                            closeProfile();
                             void run(() => openConsult(c.id));
                           }}
                         >
@@ -779,8 +828,9 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   )}
                   {profileTab === 'attachments' && (
                     <PatientAttachments
-                      key={base + patientId}
-                      path={base + '/attachments/' + patientId}
+                      onState={setAttachment}
+                      key={base + profileId}
+                      path={base + '/attachments/' + profileId}
                       write={write}
                     />
                   )}
@@ -818,22 +868,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       <button
                         disabled={busy}
                         className="min-w-0 flex-[1_1_12rem] text-left font-semibold text-primary hover:underline"
-                        onClick={() =>
-                          void run(async () => {
-                            if (
-                              (dirty || assessmentDirty || examEdit) &&
-                              !confirm('Descartar alterações e abrir o prontuário?')
-                            )
-                              return;
-                            setEvolution([]);
-                            setAssessmentDirty(false);
-                            setExamEdit(null);
-                            setPatientId(p.id);
-                            setSelected(null);
-                            setProfileTab('overview');
-                            setProfileOpen(true);
-                          })
-                        }
+                        onClick={() => openProfile(p.id)}
                       >
                         {p.nome}
                         {p.arquivado ? ' · Arquivado' : ''}
@@ -862,7 +897,13 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                           variant="outline"
                           disabled={busy}
                           onClick={() => {
-                            if (confirm(p.arquivado ? 'Reativar paciente?' : 'Arquivar paciente?'))
+                            if (
+                              confirm(
+                                p.arquivado
+                                  ? `Reativar o cadastro de ${p.nome}?`
+                                  : `Arquivar o cadastro de ${p.nome}? Você poderá reativá-lo depois.`,
+                              )
+                            )
                               void run(async () => {
                                 await api(base + '/patients/' + p.id, 'PUT', {
                                   version: p.versao,
@@ -884,6 +925,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 {patientPage.controls}
                 {write && patientDialog && (
                   <ClinicalDialog
+                    protect
                     title={editingPatient ? 'Editar paciente' : 'Novo paciente'}
                     onClose={() => setPatientDialog(false)}
                     busy={busy}
@@ -943,22 +985,6 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       <Button disabled={busy}>
                         {editingPatient ? 'Salvar paciente' : 'Cadastrar paciente'}
                       </Button>
-                      {editingPatient && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingPatient(null);
-                            setPatientName('');
-                            setBirth('');
-                            setSex('');
-                            setPhone('');
-                            setContact('');
-                          }}
-                        >
-                          Cancelar edição
-                        </Button>
-                      )}
                     </form>
                   </ClinicalDialog>
                 )}
@@ -985,6 +1011,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               </div>
               {write && appointmentDialog && (
                 <ClinicalDialog
+                  protect
                   title="Agendar atendimento"
                   onClose={() => setAppointmentDialog(false)}
                   busy={busy}
@@ -1088,7 +1115,12 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 <p role="status">Somente consultas em aberto · use Limpar filtros para mostrar todas.</p>
               )}
               {reschedule && (
-                <ClinicalDialog title="Reagendar consulta" busy={busy} onClose={() => setReschedule(null)}>
+                <ClinicalDialog
+                  protect
+                  title="Reagendar consulta"
+                  busy={busy}
+                  onClose={() => setReschedule(null)}
+                >
                   <p>
                     <strong>{reschedule.nome}</strong> · atual: {displayDateTime(reschedule.data)}
                   </p>
@@ -1211,6 +1243,9 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   Atendimento · {patients.find((p) => p.id === selected.paciente_id)?.nome} ·{' '}
                   {selected.estado}
                 </CardTitle>
+                <Button variant="outline" onClick={() => openProfile(selected.paciente_id)}>
+                  Ver prontuário
+                </Button>
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -1263,7 +1298,11 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   </Button>
                 ))}
               </nav>
-              <fieldset disabled={!editable} className="min-w-0 flex flex-col gap-3">
+              <fieldset
+                data-step={step}
+                disabled={!editable}
+                className="nw-step-content min-w-0 flex flex-col gap-3"
+              >
                 {step === 0 && (
                   <>
                     <label className="text-sm font-semibold">
@@ -1468,6 +1507,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                     </Button>
                     {examEdit && (
                       <ClinicalDialog
+                        protect
                         title={examEdit.index < 0 ? 'Adicionar exame' : 'Editar exame'}
                         onClose={() => setExamEdit(null)}
                       >

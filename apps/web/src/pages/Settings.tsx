@@ -154,7 +154,11 @@ export function Settings() {
             >
               {enabled ? 'Desativar backup horário' : 'Ativar backup horário nesta sessão'}
             </Button>
-            {notice && <p role="status">{notice}</p>}
+            {notice && (
+              <p role="status" data-tone="success">
+                {notice}
+              </p>
+            )}
             {error && <p role="alert">{error}</p>}
           </>
         ) : (

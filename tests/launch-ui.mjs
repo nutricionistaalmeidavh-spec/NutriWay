@@ -30,6 +30,27 @@ async function widths(screen) {
 }
 const origin = 'http://127.0.0.1:4174';
 const errors = [];
+const interactions = [];
+async function measure(label, action) {
+  const t = await page.evaluate(() => performance.now());
+  await action();
+  const elapsed = await page.evaluate(
+    () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now())))),
+  );
+  interactions.push({ label, durationMs: Math.round(elapsed - t) });
+  assert.ok(elapsed - t < pageTimeout, label + ' demorou demais');
+}
+const pageTimeout = 12000;
+async function answer(accept, action) {
+  const dialog = page.waitForEvent('dialog');
+  const task = action();
+  const d = await dialog;
+  const message = d.message();
+  if (accept) await d.accept();
+  else await d.dismiss();
+  await task;
+  assert.match(message, /Descartar alterações/);
+}
 page.on('pageerror', (err) => errors.push(err.message));
 const btn = (name) => page.getByRole('button', { name, exact: true });
 const link = (name) => page.getByRole('link', { name, exact: true });
@@ -40,6 +61,7 @@ const snap = async (name) => {
 };
 const diagnostics = [];
 async function audit(name) {
+  await page.waitForTimeout(250);
   if (!process.env.AXE_PATH) return;
   const issues = await page.evaluate(async () =>
     (
@@ -96,8 +118,16 @@ try {
   await btn('Guia').click();
   for (let i = 0; i < 3; i++) await btn('Avançar').click();
   await btn('Concluir guia').click();
-  await link('Abrir consulta').click();
-  await page.getByRole('textbox', { name: 'Queixa e objetivos' }).waitFor();
+  await page.evaluate(() => {
+    window.qaShifts = [];
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) if (!e.hadRecentInput) window.qaShifts.push(e.value);
+    }).observe({ type: 'layout-shift' });
+  });
+  await measure('abrir consulta', async () => {
+    await link('Abrir consulta').click();
+    await page.getByRole('textbox', { name: 'Queixa e objetivos' }).waitFor();
+  });
   await page.getByRole('textbox', { name: 'Queixa e objetivos' }).fill('Retorno de acompanhamento');
   await snap('02-consulta');
   await link('Documentos').click();
@@ -108,6 +138,49 @@ try {
   await complaint.fill('Acompanhamento em andamento');
   await page.getByText(/^Salvo às /).waitFor();
   assert.equal(await complaint.evaluate((el) => el === document.activeElement), true);
+  const original = await complaint.elementHandle();
+  await measure('abrir prontuário', async () => {
+    await btn('Ver prontuário').focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('heading', { name: 'Linha do tempo' }).waitFor();
+  });
+  await page.keyboard.press('Tab');
+  assert.ok(await page.evaluate(() => !!document.activeElement.closest('dialog[open]')));
+  await page.keyboard.press('Escape');
+  await page.locator('dialog[open]').waitFor({ state: 'hidden' });
+  assert.equal(await original.evaluate((e) => e.isConnected), true);
+  assert.equal(await complaint.inputValue(), 'Acompanhamento em andamento');
+  await btn('Mariana Costa').click();
+  await page.getByRole('heading', { name: 'Linha do tempo' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('dialog[open]').waitFor({ state: 'hidden' });
+  assert.equal(await original.evaluate((e) => e.isConnected), true);
+  await btn('Novo paciente').click();
+  const draftName = field('Nome do paciente');
+  await draftName.fill('Paciente temporário');
+  await answer(false, () => page.keyboard.press('Escape'));
+  assert.equal(await draftName.inputValue(), 'Paciente temporário');
+  await answer(true, () => page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click());
+  await draftName.waitFor({ state: 'hidden' });
+  await btn('Novo paciente').click();
+  assert.equal(await draftName.inputValue(), '');
+  await page.keyboard.press('Escape');
+  await draftName.waitFor({ state: 'hidden' });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await btn('4. Exames').click();
+  await btn('Adicionar exame').click();
+  await field('Marcador').fill('Exame de exemplo');
+  await answer(false, () => page.keyboard.press('Escape'));
+  assert.equal(await field('Marcador').inputValue(), 'Exame de exemplo');
+  assert.equal(
+    await page.evaluate(
+      () => document.getAnimations().filter((a) => a.effect.getTiming().duration > 1).length,
+    ),
+    0,
+  );
+  await answer(true, () => page.keyboard.press('Escape'));
+  await btn('1. Anamnese').click();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await audit('consulta');
   await widths('consulta');
   await link('Hoje').click();
@@ -120,6 +193,20 @@ try {
   await snap('03-plano');
   await widths('plano');
   await audit('plano');
+  for (const width of [320, 390, 768, 1024, 1366]) {
+    await page.setViewportSize({ width, height: 768 });
+    const bounds = await page.getByRole('region', { name: 'Metas e macronutrientes' }).evaluate((el) => {
+      window.scrollTo(0, document.body.scrollHeight);
+      const rect = el.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, height: rect.height };
+    });
+    assert.ok(
+      bounds.top >= -1 && bounds.bottom <= 768 && bounds.height < 300,
+      JSON.stringify({ width, bounds }),
+    );
+    if (width === 390) await snap('07-metas-mobile');
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
   await field('Título').fill('Plano de acompanhamento mensal');
   await link('Agenda').click();
   assert.equal(await field('Título').inputValue(), 'Plano de acompanhamento mensal');
@@ -136,6 +223,31 @@ try {
   await snap('05-historico');
   await widths('historico');
   await page.keyboard.press('Escape');
+  await page
+    .getByRole('navigation', { name: 'Menu principal' })
+    .getByRole('link', { name: 'Alimentos e receitas' })
+    .click();
+  const query = page.getByLabel('Buscar por nome, código ou grupo');
+  await query.fill('aveia');
+  await field('Fonte').selectOption('TACO');
+  await link('Planejamento').click();
+  await page.getByRole('heading', { name: 'Laboratório nutricional' }).waitFor();
+  assert.equal(await field('Paciente').inputValue(), id);
+  await page
+    .getByRole('navigation', { name: 'Menu principal' })
+    .getByRole('link', { name: 'Alimentos e receitas' })
+    .click();
+  assert.equal(await query.inputValue(), 'aveia');
+  assert.equal(await field('Fonte').inputValue(), 'TACO');
+  await btn('Novo alimento').click();
+  await page.getByLabel('Nome do alimento').fill('Exemplo');
+  await answer(false, () => page.keyboard.press('Escape'));
+  await answer(true, () => page.keyboard.press('Escape'));
+  await page.locator('dialog[open]').waitFor({ state: 'hidden' });
+  await btn('Ajuda').click();
+  await page.getByRole('heading', { name: 'Ajuda · Alimentos e receitas' }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('dialog[open]').waitFor({ state: 'hidden' });
   await link('Configurações').click();
   await page.getByLabel(/Usar tema escuro/).check();
   await link('Hoje').click();
@@ -167,6 +279,12 @@ try {
   await link('Agenda').click();
   await field('Filtrar por data').waitFor();
   assert.equal(await field('Filtrar por data').inputValue(), date);
+  const shifts = await page.evaluate(() => window.qaShifts);
+  await writeFile(
+    out + '/interactions.json',
+    JSON.stringify({ interactions, layoutShifts: shifts }, null, 2),
+  );
+  assert.ok(shifts.every((n) => Number.isFinite(n) && n >= 0));
   assert.deepEqual(errors, []);
 } finally {
   await writeFile(out + '/axe.json', JSON.stringify(diagnostics, null, 2));

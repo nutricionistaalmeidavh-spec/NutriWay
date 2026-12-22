@@ -274,6 +274,18 @@ try {
   await page.getByRole('dialog', { name: 'Revisar publicação' }).waitFor();
   await page.getByRole('button', { name: 'Confirmar publicação' }).click();
   await page.getByText('Versão preservada. Para alterar, crie nova versão.').waitFor();
+  await page.goto(origin + '/#/documentos');
+  await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente revisado UI' });
+  await page.getByLabel('Versão publicada', { exact: true }).selectOption({ label: 'Plano QA · v1' });
+  await page.getByLabel('Identificação profissional e CRN').fill('Nutricionista fictício CRN 000');
+  await page.getByRole('button', { name: 'Gerar prévia' }).click();
+  await page
+    .locator('#nw-print-document')
+    .getByText(/Alimento QA 100/)
+    .first()
+    .waitFor();
+  await page.getByLabel(/Conferi paciente, versão/).check();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
   await page.goto(origin + '/#/planejamento');
   await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente revisado UI' });
   await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano QA · v1 · publicado' });
@@ -333,6 +345,7 @@ try {
   await page.getByLabel('Máximo Energia').fill('150');
   await page.getByRole('button', { name: 'Calcular proposta' }).click();
   await page.getByText('Proposta viável', { exact: true }).waitFor();
+  await page.getByText('Mesmo custo diário.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Cardápio semanal' }).click();
   const weekRoute = /\/api\/w\/[^/]+\/weekly\/[^?]+\?start=/;
   let releaseWeek;
@@ -435,6 +448,15 @@ try {
   await page.getByRole('button', { name: 'Nova versão' }).click();
   await page.getByText(/Versão 2 · revisão 1 · rascunho/).waitFor();
   assert.equal(await page.getByLabel('Gramas de Alimento QA 100').inputValue(), '150');
+  await page.goto(origin + '/#/planejamento');
+  await page.getByLabel('Paciente', { exact: true }).selectOption({ label: 'Paciente revisado UI' });
+  await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano QA · v1 · publicado' });
+  await page.getByLabel('Comparar com', { exact: true }).selectOption({ label: 'Plano QA · v2 · rascunho' });
+  await page.getByRole('columnheader', { name: /Diferença/ }).waitFor();
+  await page.getByRole('cell', { name: '0 kcal', exact: true }).first().waitFor();
+  await page.getByLabel('Plano', { exact: true }).selectOption({ label: 'Plano QA · v2 · rascunho' });
+  assert.equal(await page.getByLabel('Comparar com', { exact: true }).inputValue(), '');
+  await page.getByRole('columnheader', { name: /Diferença/ }).waitFor({ state: 'hidden' });
   await page.goto(origin + '/#/clinica');
   const homeClinic = await page.getByLabel('Consultório global', { exact: true }).inputValue();
   const second = await call('/w/' + b.data.workspaceId + '/invites', 'POST', { role: 'viewer' }, b.cookie);

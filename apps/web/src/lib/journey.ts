@@ -1,5 +1,5 @@
-import { useLayoutEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLayoutEffect, useState } from 'react';
+import { useLocation, useOutletContext } from 'react-router-dom';
 export type Destination = {
   workspace: string;
   patient?: string;
@@ -15,6 +15,7 @@ export function useDestination(workspace: string) {
 const filters = new Map<string, { query: string; date: string; period: 'day' | 'week' | 'month' }>();
 export function forgetFilters() {
   filters.clear();
+  memory.clear();
 }
 export function useFilters(key: string, query: string, date: string, period: 'day' | 'week' | 'month') {
   useLayoutEffect(() => {
@@ -23,6 +24,30 @@ export function useFilters(key: string, query: string, date: string, period: 'da
 }
 export function readFilters(key: string) {
   return filters.get(key);
+}
+const memory = new Map<string, string | number | boolean>();
+export function useRemembered<T extends string | number | boolean>(key: string, initial: T) {
+  const [value, setValue] = useState<T>(() => (key && memory.has(key) ? (memory.get(key) as T) : initial));
+  useLayoutEffect(() => {
+    if (key) memory.set(key, value);
+  }, [key, value]);
+  return [value, setValue] as const;
+}
+export function currentPatient(workspace: string) {
+  return String(memory.get(workspace + ':patient') ?? '');
+}
+export function rememberPatient(workspace: string, id: string) {
+  if (workspace) memory.set(workspace + ':patient', id);
+}
+export function useTrail(label: string) {
+  const setTrail = useOutletContext<(name: string) => void>();
+  useLayoutEffect(() => {
+    setTrail(label);
+    return () => setTrail('');
+  }, [label, setTrail]);
+}
+export function discardChanges(subject: string) {
+  return window.confirm(subject + '\nDescartar alterações? Cancele para continuar editando.');
 }
 const drafts = new Map<symbol, { message: string; busy: boolean }>();
 export function useDraftGuard(dirty: boolean, message: string, busy = false) {
@@ -48,12 +73,7 @@ export function mayLeave(confirmation?: string) {
     return false;
   }
   if (confirmation) return window.confirm(confirmation);
-  return (
-    active.length === 0 ||
-    window.confirm(
-      active.map((x) => x.message).join('\n') + '\nDescartar e sair? Cancele para continuar editando.',
-    )
-  );
+  return active.length === 0 || discardChanges(active.map((x) => x.message).join('\n'));
 }
 export function displayDate(value: string) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);

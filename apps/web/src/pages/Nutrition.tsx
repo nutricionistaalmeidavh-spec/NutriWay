@@ -1,4 +1,13 @@
-import { useDestination, useDraftGuard, mayLeave, displayDateTime } from '@/lib/journey';
+import {
+  useTrail,
+  currentPatient,
+  rememberPatient,
+  useRemembered,
+  useDestination,
+  useDraftGuard,
+  mayLeave,
+  displayDateTime,
+} from '@/lib/journey';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { moveItem } from '@/lib/reorder';
@@ -203,10 +212,11 @@ export function Foods() {
     </NutritionShell>
   );
 }
-function useCatalog(w: string) {
-  const [q, setQ] = useState(''),
-    [source, setSource] = useState(''),
-    [offset, setOffset] = useState(0),
+function useCatalog(w: string, catalog = false) {
+  const key = catalog ? w + ':catalog:' : '';
+  const [q, setQ] = useRemembered<string>(key && key + 'q', ''),
+    [source, setSource] = useRemembered<string>(key && key + 'source', ''),
+    [offset, setOffset] = useRemembered<number>(key && key + 'offset', 0),
     [items, setItems] = useState<Food[]>([]),
     [total, setTotal] = useState(0),
     [loading, setLoading] = useState(false),
@@ -310,10 +320,10 @@ function FoodSearch({ w, onPick }: { w: string; onPick: (f: Food) => void }) {
   );
 }
 function Catalog({ w, write }: { w: string; write: boolean }) {
-  const c = useCatalog(w);
+  const c = useCatalog(w, true);
   const [tab, setTab] = useState<'list' | 'food' | 'recipe' | 'import'>('list'),
     [selected, setSelected] = useState<Food | null>(null),
-    [gallery, setGallery] = useState(false),
+    [gallery, setGallery] = useRemembered<boolean>(w + ':catalog:gallery', false),
     [message, setMessage] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
@@ -331,6 +341,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
       setBusy(false);
     }
   }
+  useTrail({ list: '', food: 'Novo alimento', recipe: 'Ficha técnica', import: 'Importação' }[tab]);
   const done = (message: string) => {
     setMessage(message);
     setTab('list');
@@ -567,7 +578,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
         </div>
       )}
       {tab === 'food' && (
-        <ClinicalDialog title="Novo alimento" onClose={() => setTab('list')} busy={busy}>
+        <ClinicalDialog protect title="Novo alimento" onClose={() => setTab('list')} busy={busy}>
           {error && (
             <p role="alert" className="text-destructive">
               {error}
@@ -826,6 +837,7 @@ function ImportUSDA({
     [raw, setRaw] = useState(''),
     [confirmed, setConfirmed] = useState(false),
     [error, setError] = useState('');
+  useDraftGuard(!!(edition || raw || confirmed), 'Há dados de importação ainda não processados.', busy);
   return (
     <Card className="gap-3">
       <CardTitle>Importar dados USDA FoodData Central</CardTitle>
@@ -903,7 +915,9 @@ function Plans({ w, write }: { w: string; write: boolean }) {
   const base = '/w/' + w;
   const target = useDestination(w);
   const [filter, setFilter] = useState('');
-  const [onlyDrafts, setOnlyDrafts] = useState(target?.action === 'drafts');
+  const [draftFilter, setOnlyDrafts] = useRemembered<boolean>(w + ':drafts', false);
+  const [override, setOverride] = useState<boolean | null>(target ? target.action === 'drafts' : null);
+  const onlyDrafts = override ?? draftFilter;
   const [newPlan, setNewPlan] = useState(false);
   const [patients, setPatients] = useState<Patient[]>([]),
     [consults, setConsults] = useState<Consultation[]>([]),
@@ -915,6 +929,11 @@ function Plans({ w, write }: { w: string; write: boolean }) {
     [detail, setDetail] = useState<Detail | null>(null),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
+  const visiblePatient = detail?.patientId || filter;
+  useTrail((detail ? 'Editor · ' : '') + (patients.find((p) => p.id === visiblePatient)?.nome ?? ''));
+  useEffect(() => {
+    if (visiblePatient) rememberPatient(w, visiblePatient);
+  }, [w, visiblePatient]);
   async function load() {
     const [p, c, r] = await fetchPlanContext(base);
     setPatients(p.items);
@@ -929,7 +948,11 @@ function Plans({ w, write }: { w: string; write: boolean }) {
         setPatients(p.items);
         setConsults(c.items);
         setRows(r.items);
-        if (!target) return;
+        if (!target) {
+          const last = currentPatient(w);
+          if (p.items.some((p) => p.id === last && !p.arquivado)) setFilter(last);
+          return;
+        }
         const owner = p.items.find((x) => x.id === target.patient);
         if (target.patient && !owner) {
           setError('Paciente indisponível neste consultório.');
@@ -961,7 +984,7 @@ function Plans({ w, write }: { w: string; write: boolean }) {
     return () => {
       live = false;
     };
-  }, [base, target, write]);
+  }, [base, target, write, w]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -1017,7 +1040,7 @@ function Plans({ w, write }: { w: string; write: boolean }) {
             </div>
           )}
           {write && newPlan && (
-            <ClinicalDialog title="Novo plano" onClose={() => setNewPlan(false)} busy={busy}>
+            <ClinicalDialog protect title="Novo plano" onClose={() => setNewPlan(false)} busy={busy}>
               {error && (
                 <p role="alert" className="text-destructive">
                   {error}
@@ -1108,7 +1131,14 @@ function Plans({ w, write }: { w: string; write: boolean }) {
             <div className="flex flex-wrap items-center gap-3">
               <label className="min-w-0 grow text-sm">
                 Filtrar prescrições por paciente
-                <select className={css} value={filter} onChange={(e) => setFilter(e.target.value)}>
+                <select
+                  className={css}
+                  value={filter}
+                  onChange={(e) => {
+                    setFilter(e.target.value);
+                    rememberPatient(w, e.target.value);
+                  }}
+                >
                   <option value="">Todos os pacientes</option>
                   {patients.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -1121,7 +1151,10 @@ function Plans({ w, write }: { w: string; write: boolean }) {
                 <input
                   type="checkbox"
                   checked={onlyDrafts}
-                  onChange={(e) => setOnlyDrafts(e.target.checked)}
+                  onChange={(e) => {
+                    setOverride(null);
+                    setOnlyDrafts(e.target.checked);
+                  }}
                 />{' '}
                 Somente rascunhos
               </label>
@@ -1289,95 +1322,105 @@ function PlanEditor({
   }
   return (
     <div className="flex flex-col gap-4">
-      <header className="nw-editor-header flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-semibold text-primary">{patientName}</p>
-          <h2 className="text-xl font-semibold">{draft.title}</h2>
-          <p className="text-sm text-muted-foreground">
-            Versão {detail.version} · revisão {revision} · {detail.status}
-            {dirty ? ' · alterações não salvas' : ''}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={() => {
-              if (mayLeave()) onClose();
-            }}
-          >
-            Voltar
-          </Button>
-          {editable && (
-            <Button
-              disabled={busy || !current}
-              onClick={() =>
-                void run(async () => {
-                  await save();
-                })
-              }
-            >
-              Salvar rascunho
-            </Button>
-          )}
-          {!editable && (
-            <Button asChild>
-              <Link to="/documentos" state={{ workspace: w, patient: detail.patientId, plan: detail.id }}>
-                Preparar documento
-              </Link>
-            </Button>
-          )}
-          {editable && (
+      <div className="nw-plan-tools">
+        <header
+          id="nw-plan-actions"
+          className="nw-editor-header flex flex-wrap items-center justify-between gap-3"
+        >
+          <div>
+            <p className="font-semibold text-primary">{patientName}</p>
+            <h2 className="text-xl font-semibold">{draft.title}</h2>
+            <p className="text-sm text-muted-foreground">
+              Versão {detail.version} · revisão {revision} · {detail.status}
+              {dirty ? ' · alterações não salvas' : ''}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
-              disabled={!history.length || busy}
               onClick={() => {
-                setDraft(history[history.length - 1]);
-                setHistory((h) => h.slice(0, -1));
-                setDirty(true);
-                setIncomplete(false);
-                setTargets(false);
+                if (mayLeave()) onClose();
               }}
             >
-              <Undo2 size={16} />
-              Desfazer
+              Voltar
             </Button>
-          )}
-          {write && (
-            <Button
-              variant="outline"
-              disabled={busy || dirty}
-              onClick={() =>
-                void run(async () => {
-                  const r = await api<{ id: string }>(path + '/duplicate', 'POST', {});
-                  await onRefresh(r.id);
-                })
-              }
-            >
-              Duplicar
-            </Button>
-          )}
-          {write && !editable && (
-            <Button
-              onClick={() =>
-                void run(async () => {
-                  const r = await api<{ id: string }>(path + '/revise', 'POST', {});
-                  await onRefresh(r.id);
-                })
-              }
-            >
-              Nova versão
-            </Button>
-          )}
-        </div>
+            {editable && (
+              <Button
+                disabled={busy || !current}
+                onClick={() =>
+                  void run(async () => {
+                    await save();
+                  })
+                }
+              >
+                Salvar rascunho
+              </Button>
+            )}
+            {!editable && (
+              <Button asChild>
+                <Link to="/documentos" state={{ workspace: w, patient: detail.patientId, plan: detail.id }}>
+                  Preparar documento
+                </Link>
+              </Button>
+            )}
+            {editable && (
+              <Button
+                variant="outline"
+                disabled={!history.length || busy}
+                onClick={() => {
+                  setDraft(history[history.length - 1]);
+                  setHistory((h) => h.slice(0, -1));
+                  setDirty(true);
+                  setIncomplete(false);
+                  setTargets(false);
+                }}
+              >
+                <Undo2 size={16} />
+                Desfazer
+              </Button>
+            )}
+            {write && (
+              <Button
+                variant="outline"
+                disabled={busy || dirty}
+                onClick={() =>
+                  void run(async () => {
+                    const r = await api<{ id: string }>(path + '/duplicate', 'POST', {});
+                    await onRefresh(r.id);
+                  })
+                }
+              >
+                Duplicar
+              </Button>
+            )}
+            {write && !editable && (
+              <Button
+                onClick={() =>
+                  void run(async () => {
+                    const r = await api<{ id: string }>(path + '/revise', 'POST', {});
+                    await onRefresh(r.id);
+                  })
+                }
+              >
+                Nova versão
+              </Button>
+            )}
+          </div>
+        </header>
         {summary && (
-          <div className="nw-summary">
+          <div className="nw-summary" role="region" aria-label="Metas e macronutrientes">
             <strong>
               <TotalValue total={summary.totals.kcal} /> kcal
             </strong>
             <span>Meta {draft.targetKcal == null ? 'não definida' : fmt(draft.targetKcal) + ' kcal'}</span>
             {(['protein', 'carb', 'fat'] as const).map((k) => (
               <span key={k}>
-                {labels[k]} <TotalValue total={summary.totals[k]} />
+                <span className="nw-macro-full">{labels[k]}</span>
+                <abbr className="nw-macro-short" title={labels[k]}>
+                  {{ protein: 'Prot.', carb: 'Carb.', fat: 'Lip.' }[k]}
+                </abbr>{' '}
+                <TotalValue total={summary.totals[k]} />
+                <span className="nw-macro-short"> g</span>
               </span>
             ))}
             <Button
@@ -1387,11 +1430,19 @@ function PlanEditor({
             >
               Revisar {summary.restrictions.length ? '· bloqueio' : ''}
             </Button>
+            <Button
+              className="nw-return"
+              size="sm"
+              variant="outline"
+              onClick={() => document.getElementById('nw-plan-actions')?.scrollIntoView()}
+            >
+              Ações
+            </Button>
           </div>
         )}
-      </header>
+      </div>
       {notice && (
-        <p role="status" className="rounded-lg border p-3">
+        <p role="status" data-tone="success" className="rounded-lg border p-3">
           {notice}
         </p>
       )}
@@ -1806,7 +1857,7 @@ function PlanEditor({
                     variant="ghost"
                     disabled={draft.meals.length <= 1 || draft.unmapped.some((r) => r.meal === m.name)}
                     onClick={() => {
-                      if (confirm('Remover refeição?'))
+                      if (confirm(`Remover “${m.name}” e todos os alimentos dessa refeição do plano?`))
                         update((d) => ({ ...d, reviewed: false, meals: d.meals.filter((_, j) => mi !== j) }));
                     }}
                   >
@@ -1866,7 +1917,9 @@ function PlanEditor({
                 </div>
               ))
             ) : (
-              <p role="status">Revise as quantidades e os alimentos selecionados.</p>
+              <p role="status" data-tone="warning">
+                Revise as quantidades e os alimentos selecionados.
+              </p>
             )}
             <p className="text-xs text-muted-foreground">
               Substituições não entram no total principal. Valores parciais não representam o total completo.

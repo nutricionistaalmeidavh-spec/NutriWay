@@ -41,10 +41,43 @@ const itens: { to: string; label: string; icon: LucideIcon }[] = [
   { to: '/demo', label: 'Demonstração', icon: PlayCircle },
 ];
 
+const guidance: Record<string, string> = {
+  '/': 'Abra o próximo atendimento ou escolha um horário na agenda. Os indicadores levam às listas filtradas. Use Ctrl K para localizar pacientes.',
+  '/clinica':
+    'Cadastre ou escolha um paciente. Durante uma consulta, use Ver prontuário para ler o histórico. Registre as medidas antes de concluir.',
+  '/agenda':
+    'Escolha o período e a data. Abra o nome do paciente para atender ou use Reagendar consulta para trocar o horário.',
+  '/dietas':
+    'Confira o paciente antes de montar o plano. Use as setas para reordenar itens, salve o rascunho e revise as restrições antes de publicar.',
+  '/alimentos':
+    'Pesquise por nome ou grupo. Confira a origem e a unidade do alimento. Para receitas, indique o rendimento após o preparo.',
+  '/planejamento':
+    'Escolha o paciente, compare versões no laboratório e revise as propostas de custo. No portal, libere apenas a versão publicada.',
+  '/apoio':
+    'Confira as informações do paciente, registre os objetivos e salve o acompanhamento antes de trocar de paciente.',
+  '/documentos':
+    'Selecione o paciente e o tipo de documento, informe sua identificação e confira a prévia antes de exportar.',
+  '/config':
+    'Confira o modo de acesso, a origem dos dados e o backup. Antes de restaurar uma cópia, preserve os registros mais recentes.',
+};
+function Loading({ list }: { list: boolean }) {
+  return (
+    <div className="nw-placeholder" role="status">
+      <span className="sr-only">Carregando…</span>
+      <div aria-hidden="true" className={list ? 'nw-list-loading' : 'nw-form-loading'}>
+        {[1, 2, 3, 4].map((i) => (
+          <span key={i} />
+        ))}
+      </div>
+    </div>
+  );
+}
 export function Layout() {
   const [collapsed, setCollapsed] = useState(() => preference('collapsed'));
+  const [trail, setTrail] = useState('');
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
+  const [tips, setTips] = useState(false);
   const [help, setHelp] = useState(false);
   useBlocker(() => !mayLeave());
   useEffect(() => {
@@ -227,9 +260,26 @@ export function Layout() {
       </nav>
       <main className="flex min-w-0 flex-1 flex-col gap-[22px] p-4 md:px-8 md:py-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-xs font-semibold text-muted-foreground" aria-label="Área atual">
-            NutriWay / {itens.find((item) => item.to === location.pathname)?.label ?? 'Consultório'}
-          </p>
+          <nav aria-label="Caminho de navegação" className="nw-breadcrumb">
+            <Link to="/" aria-label="NutriWay · Voltar ao painel">
+              NutriWay
+            </Link>
+            <span aria-hidden="true">/</span>
+            {trail ? (
+              <>
+                <Link
+                  to={location.pathname}
+                  aria-label={itens.find((i) => i.to === location.pathname)?.label + ' · Voltar à lista'}
+                >
+                  {itens.find((i) => i.to === location.pathname)?.label}
+                </Link>
+                <span aria-hidden="true">/</span>
+              </>
+            ) : null}
+            <span aria-current="page">
+              {trail || itens.find((i) => i.to === location.pathname)?.label || 'Demonstração'}
+            </span>
+          </nav>
           <div className="flex items-center gap-1">
             <Button
               variant="outline"
@@ -239,10 +289,36 @@ export function Layout() {
             >
               <Search size={16} /> Buscar <kbd className="hidden lg:inline">Ctrl K</kbd>
             </Button>
+            <Button size="sm" variant="ghost" onClick={() => setTips(true)}>
+              Ajuda
+            </Button>
             <Button size="sm" variant="ghost" onClick={() => setHelp(true)}>
               <CircleHelp size={17} /> Guia
             </Button>
           </div>
+          {tips && (
+            <ClinicalDialog
+              title={'Ajuda · ' + (itens.find((i) => i.to === location.pathname)?.label ?? 'Demonstração')}
+              onClose={() => setTips(false)}
+            >
+              <p>
+                {guidance[location.pathname] ??
+                  'Explore o fluxo com dados fictícios. Volte a Hoje para usar o consultório ativo.'}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                Use Tab e Shift + Tab para navegar, Enter para abrir e Esc para fechar uma janela.
+              </p>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setTips(false);
+                  setHelp(true);
+                }}
+              >
+                Ver primeiros passos
+              </Button>
+            </ClinicalDialog>
+          )}
           {search && <QuickFind key={active} workspace={active} close={() => setSearch(false)} />}
           {help && <Tour close={() => setHelp(false)} workspace={active} />}
           {spaces.length > 0 && (
@@ -295,12 +371,10 @@ export function Layout() {
         </div>
         <Suspense
           fallback={
-            <p role="status" className="nw-loading">
-              Carregando…
-            </p>
+            <Loading list={['/agenda', '/clinica', '/dietas', '/alimentos'].includes(location.pathname)} />
           }
         >
-          <Outlet key={switchRevision + location.key} />
+          <Outlet context={setTrail} key={switchRevision + location.key} />
         </Suspense>
       </main>
     </div>

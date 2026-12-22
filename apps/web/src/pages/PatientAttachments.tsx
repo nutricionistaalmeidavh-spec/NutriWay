@@ -13,10 +13,21 @@ type Attachment = {
   sha256: string;
   created_at: string;
 };
-export function PatientAttachments({ path, write }: { path: string; write: boolean }) {
+export function PatientAttachments({
+  path,
+  write,
+  onState,
+}: {
+  path: string;
+  write: boolean;
+  onState: (value: 'clean' | 'pending' | 'busy') => void;
+}) {
   const [items, setItems] = useState<Attachment[]>([]);
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    onState(busy ? 'busy' : file ? 'pending' : 'clean');
+  }, [busy, file, onState]);
   const [message, setMessage] = useState('');
   const [revision, setRevision] = useState(0);
   useEffect(() => {

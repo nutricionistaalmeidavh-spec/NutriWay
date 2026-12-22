@@ -19,14 +19,7 @@ const status: Record<
   pendente: { label: 'A confirmar', variant: 'warning' },
 };
 
-const avatares = [
-  'bg-[#DCEBFF] text-[#1E4E8C]',
-  'bg-[#FDE7C8] text-[#764104]',
-  'bg-[#F6DDE8] text-[#8C2453]',
-  'bg-[#E4F2E8] text-[#1F5C38]',
-  'bg-[#E9E3FA] text-[#4B3191]',
-  'bg-[#DDF1F3] text-[#165A62]',
-];
+const avatares = ['nw-info', 'nw-warning', 'nw-berry', 'nw-mint', 'nw-lilac', 'nw-aqua'];
 const iniciais = (nome: string) =>
   nome
     .split(' ')
@@ -65,9 +58,9 @@ export function DemoPainel() {
     <>
       <section className="flex min-h-[140px] flex-wrap overflow-hidden rounded-[20px] bg-salvia">
         <div className="flex flex-col justify-center gap-1 px-7 py-5">
-          <p className="text-[13px] text-[#2E4A36]">Agenda ilustrativa</p>
+          <p className="text-[13px] ">Agenda ilustrativa</p>
           <h1 className="text-[26px] font-extrabold tracking-tight">Seu consultório, hoje</h1>
-          <p className="text-[15px] text-[#22382A]">
+          <p className="text-[15px] ">
             {agendaHoje.length} consultas hoje e {hoje} planos para entregar.
           </p>
         </div>
@@ -126,7 +119,7 @@ export function DemoPainel() {
             </p>
             <div className="flex items-center gap-3.5">
               <Avatar className="size-[52px] rounded-2xl">
-                <AvatarFallback className="bg-[#FDE7C8] text-lg text-[#764104]">CM</AvatarFallback>
+                <AvatarFallback className="nw-warning text-lg">CM</AvatarFallback>
               </Avatar>
               <div>
                 <p className="text-lg font-bold">Carlos Mendes</p>
@@ -134,7 +127,7 @@ export function DemoPainel() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="muted" className="bg-[#F2F6F1] text-[13px] font-semibold text-[#3F5146]">
+              <Badge variant="muted" className="bg-muted text-[13px] font-semibold text-muted-foreground">
                 <CalendarDays aria-hidden="true" />
                 09:30 · Presencial
               </Badge>
@@ -156,7 +149,7 @@ export function DemoPainel() {
           <Card className="gap-3">
             <CardHeader>
               <CardTitle>Planos a entregar</CardTitle>
-              <Badge variant="warning" className="bg-[#FFE9D6] text-[#A3480C]">
+              <Badge variant="warning" className="nw-warning ">
                 {hoje} hoje
               </Badge>
             </CardHeader>
@@ -199,7 +192,7 @@ export function DemoPainel() {
             </Link>
             <Link
               to="/demo/plano"
-              className="flex flex-col gap-2.5 rounded-[18px] bg-[#FFF1DC] p-[18px] text-[15px] font-bold text-[#8A4B06] transition-transform hover:-translate-y-0.5"
+              className="flex flex-col gap-2.5 rounded-[18px] nw-warning p-[18px] text-[15px] font-bold  transition-transform hover:-translate-y-0.5"
             >
               <Utensils className="size-6" aria-hidden="true" />
               Plano de exemplo
