@@ -50,24 +50,30 @@ async function audit(name) {
 }
 try {
   const uid = Date.now();
-  const response = await context.request.post(origin + '/api/register', {
-    headers: { Origin: origin },
-    data: {
-      name: 'Clínica Horizonte',
-      email: 'lancamento-' + uid + '@example.invalid',
-      password: 'Amostra fictícia de ' + uid,
-    },
-  });
-  assert.equal(response.status(), 201);
-  const w = (await response.json()).workspaceId;
-  async function post(path, data) {
-    const r = await context.request.post(origin + '/api/w/' + w + path, {
-      headers: { Origin: origin },
-      data,
-    });
-    assert.ok(r.ok(), await r.text());
-    return (await r.json()).id;
+  // Exercise the same browser cookie handling as the clinical UI, including Secure on loopback.
+  await page.goto(origin + '/#/clinica');
+  async function create(path, data) {
+    return page.evaluate(
+      async ({ path, data }) => {
+        const response = await fetch('/api' + path, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(path + ' · ' + response.status + ' · ' + result.error);
+        return path === '/register' ? result.workspaceId : result.id;
+      },
+      { path, data },
+    );
   }
+  const w = await create('/register', {
+    name: 'Clínica Horizonte',
+    email: 'lancamento-' + uid + '@example.invalid',
+    password: 'Amostra fictícia de ' + uid,
+  });
+  const post = (path, data) => create('/w/' + w + path, data);
   const id = await post('/patients', { name: 'Mariana Costa' });
   const second = await post('/patients', { name: 'Paulo Duarte' });
   const date = await page.evaluate(() => {
@@ -82,7 +88,7 @@ try {
     mode: 'blank',
     consultationId: '',
   });
-  await page.goto(origin + '/#/');
+  await page.goto(origin + '/?qa=launch#/');
   await link('Abrir consulta').waitFor();
   await snap('01-hoje');
   await audit('hoje');
