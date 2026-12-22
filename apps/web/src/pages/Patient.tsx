@@ -323,7 +323,9 @@ export function PatientPortal() {
               <span>
                 {online ? 'Rede disponível' : 'Sem conexão'} ·{' '}
                 {pending.length
-                  ? pending.length + ' registros a enviar'
+                  ? pending.length === 1
+                    ? '1 registro a enviar'
+                    : pending.length + ' registros a enviar'
                   : key
                     ? 'Sem pendências locais'
                     : 'Acesso ao plano'}

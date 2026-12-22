@@ -415,10 +415,11 @@ try {
     await patient.screenshot({ path: 'artifacts/clinical/portal-offline.png', fullPage: true });
     const raw = await patient.evaluate(() => localStorage.getItem('nutriway.patient.vault.v1'));
     assert.ok(raw && !raw.includes('Plano QA') && !raw.includes(code));
+    assert.equal(await patient.getByRole('button', { name: 'Enviar pendências (1)' }).isDisabled(), true);
     await portal.setOffline(false);
     await patient.getByLabel('Código de acesso').fill(code);
     await patient.getByRole('button', { name: 'Entrar / atualizar plano' }).click();
-    await patient.getByRole('button', { name: 'Enviar pendências (1)' }).click();
+    // Reconnecting sends the queued entry automatically. Wait for delivery before manual refresh.
     await patient.getByText('Registros enviados e plano atualizado.', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Atualizar registros' }).click();
     await page.getByText('ml: 250', { exact: true }).waitFor();
