@@ -1,3 +1,4 @@
+import { useDestination, useDraftGuard, mayLeave } from '@/lib/journey';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { moveItem } from '@/lib/reorder';
@@ -345,6 +346,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
               key={t}
               variant={tab === t ? 'default' : 'outline'}
               onClick={() => {
+                if (tab !== t && !mayLeave()) return;
                 setTab(t);
                 setSelected(null);
               }}
@@ -386,7 +388,20 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                 </select>
               </Field>
             </div>
-            <p className="text-sm text-muted-foreground">
+            {(c.q || c.source) && (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  c.setQ('');
+                  c.setSource('');
+                  c.setOffset(0);
+                }}
+              >
+                Limpar busca e filtros
+              </Button>
+            )}
+            <p role="status" className="text-sm text-muted-foreground">
               {c.total} resultados · {c.loading ? 'carregando' : 'por 100 g'}
             </p>
             {c.error && <p role="alert">{c.error}</p>}
@@ -680,6 +695,11 @@ function Recipe({ w, busy, onSave }: { w: string; busy: boolean; onSave: (data: 
     [yieldGrams, setYield] = useState<number | null>(null),
     [instructions, setInstructions] = useState(''),
     [ingredients, setIngredients] = useState<SheetIngredient[]>([]);
+  useDraftGuard(
+    !!(name || category || minutes || servings !== 1 || yieldGrams || instructions || ingredients.length),
+    'A ficha técnica ainda não foi salva.',
+    busy,
+  );
   let values: Nutrients | null = null,
     sheet: ReturnType<typeof technicalSheet> | null = null;
   try {
@@ -696,6 +716,12 @@ function Recipe({ w, busy, onSave }: { w: string; busy: boolean; onSave: (data: 
   return (
     <Card className="gap-4">
       <CardTitle>Ficha técnica de preparação</CardTitle>
+      <p className="text-sm text-muted-foreground">
+        {ingredients.length} ingredientes · {servings ?? '—'} porções ·{' '}
+        {yieldGrams && servings
+          ? fmt(yieldGrams / servings) + ' g por porção'
+          : 'Informe o rendimento e as porções'}
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
         <TextField label="Nome da receita" value={name} onChange={setName} />
         <TextField label="Categoria" value={category} onChange={setCategory} />
@@ -875,6 +901,9 @@ export function DietPlans() {
 }
 function Plans({ w, write }: { w: string; write: boolean }) {
   const base = '/w/' + w;
+  const target = useDestination(w);
+  const [filter, setFilter] = useState('');
+  const [onlyDrafts, setOnlyDrafts] = useState(target?.action === 'drafts');
   const [newPlan, setNewPlan] = useState(false);
   const [patients, setPatients] = useState<Patient[]>([]),
     [consults, setConsults] = useState<Consultation[]>([]),
@@ -895,11 +924,36 @@ function Plans({ w, write }: { w: string; write: boolean }) {
   useEffect(() => {
     let live = true;
     fetchPlanContext(base)
-      .then(([p, c, r]) => {
+      .then(async ([p, c, r]) => {
         if (!live) return;
         setPatients(p.items);
         setConsults(c.items);
         setRows(r.items);
+        if (!target) return;
+        const owner = p.items.find((x) => x.id === target.patient);
+        if (target.patient && !owner) {
+          setError('Paciente indisponível neste consultório.');
+          return;
+        }
+        if (owner) {
+          setFilter(owner.id);
+          if (!owner.arquivado) setPatient(owner.id);
+        }
+        if (target.plan) {
+          const row = r.items.find((x) => x.id === target.plan && x.paciente_id === target.patient);
+          if (!row) {
+            setError('Plano indisponível para este paciente.');
+            return;
+          }
+          const record = await api<Detail>(base + '/diet-plans/' + row.id);
+          if (live && record.patientId === target.patient) setDetail(record);
+        } else if (target.action === 'create' && write && !owner?.arquivado) {
+          if (target.visit && c.items.some((x) => x.id === target.visit && x.paciente_id === owner?.id)) {
+            setConsult(target.visit);
+            setMode('recall');
+          }
+          setNewPlan(true);
+        }
       })
       .catch((e) => {
         if (live) setError(e.message);
@@ -907,7 +961,7 @@ function Plans({ w, write }: { w: string; write: boolean }) {
     return () => {
       live = false;
     };
-  }, [base]);
+  }, [base, target, write]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -920,6 +974,9 @@ function Plans({ w, write }: { w: string; write: boolean }) {
       setBusy(false);
     }
   }
+  const visible = rows.filter(
+    (r) => (!filter || r.paciente_id === filter) && (!onlyDrafts || r.estado === 'rascunho'),
+  );
   async function open(id: string) {
     setDetail(await api<Detail>(base + '/diet-plans/' + id));
   }
@@ -935,6 +992,7 @@ function Plans({ w, write }: { w: string; write: boolean }) {
           key={detail.id + '-' + detail.status}
           w={w}
           detail={detail}
+          patientName={patients.find((p) => p.id === detail.patientId)?.nome ?? 'Paciente indisponível'}
           write={write}
           onClose={() => {
             setDetail(null);
@@ -946,7 +1004,16 @@ function Plans({ w, write }: { w: string; write: boolean }) {
         <>
           {write && (
             <div className="flex justify-end">
-              <Button onClick={() => setNewPlan(true)}>Novo plano</Button>
+              <Button
+                onClick={() => {
+                  setPatient(patients.find((p) => p.id === filter && !p.arquivado)?.id ?? '');
+                  setConsult('');
+                  setMode('blank');
+                  setNewPlan(true);
+                }}
+              >
+                Novo plano
+              </Button>
             </div>
           )}
           {write && newPlan && (
@@ -1038,8 +1105,29 @@ function Plans({ w, write }: { w: string; write: boolean }) {
           )}
           <Card className="gap-3">
             <CardTitle>Prescrições e rascunhos</CardTitle>
-            {rows.length ? (
-              rows.map((r) => (
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="min-w-0 grow text-sm">
+                Filtrar prescrições por paciente
+                <select className={css} value={filter} onChange={(e) => setFilter(e.target.value)}>
+                  <option value="">Todos os pacientes</option>
+                  {patients.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nome}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-sm">
+                <input
+                  type="checkbox"
+                  checked={onlyDrafts}
+                  onChange={(e) => setOnlyDrafts(e.target.checked)}
+                />{' '}
+                Somente rascunhos
+              </label>
+            </div>
+            {visible.length ? (
+              visible.map((r) => (
                 <button
                   type="button"
                   key={r.id}
@@ -1056,7 +1144,9 @@ function Plans({ w, write }: { w: string; write: boolean }) {
                 </button>
               ))
             ) : (
-              <p className="text-sm text-muted-foreground">Nenhum plano cadastrado.</p>
+              <p className="text-sm text-muted-foreground">
+                {filter || onlyDrafts ? 'Nenhum plano com estes filtros.' : 'Nenhum plano cadastrado.'}
+              </p>
             )}
           </Card>
         </>
@@ -1065,6 +1155,7 @@ function Plans({ w, write }: { w: string; write: boolean }) {
   );
 }
 function PlanEditor({
+  patientName,
   w,
   detail,
   write,
@@ -1073,6 +1164,7 @@ function PlanEditor({
 }: {
   w: string;
   detail: Detail;
+  patientName: string;
   write: boolean;
   onClose: () => void;
   onRefresh: (id: string) => Promise<void>;
@@ -1105,6 +1197,8 @@ function PlanEditor({
   const [collapsedMeals, setCollapsedMeals] = useState<number[]>([]);
   const [dragMeal, setDragMeal] = useState<number | null>(null);
   const editable = write && detail.status === 'rascunho';
+  useDraftGuard(dirty, 'Há alterações não salvas no plano de ' + patientName + '.', busy);
+  const [dragFood, setDragFood] = useState<{ meal: number; item: number } | null>(null);
   const remember = (f: Food) => setFoods((old) => new Map(old).set(f.id, f));
   const update = (fn: (d: Draft) => Draft) => {
     if (!editable) return;
@@ -1197,6 +1291,7 @@ function PlanEditor({
     <div className="flex flex-col gap-4">
       <header className="nw-editor-header flex flex-wrap items-center justify-between gap-3">
         <div>
+          <p className="font-semibold text-primary">{patientName}</p>
           <h2 className="text-xl font-semibold">{draft.title}</h2>
           <p className="text-sm text-muted-foreground">
             Versão {detail.version} · revisão {revision} · {detail.status}
@@ -1207,11 +1302,30 @@ function PlanEditor({
           <Button
             variant="outline"
             onClick={() => {
-              if (!dirty || confirm('Descartar alterações não salvas?')) onClose();
+              if (mayLeave()) onClose();
             }}
           >
             Voltar
           </Button>
+          {editable && (
+            <Button
+              disabled={busy || !current}
+              onClick={() =>
+                void run(async () => {
+                  await save();
+                })
+              }
+            >
+              Salvar rascunho
+            </Button>
+          )}
+          {!editable && (
+            <Button asChild>
+              <Link to="/documentos" state={{ workspace: w, patient: detail.patientId, plan: detail.id }}>
+                Preparar documento
+              </Link>
+            </Button>
+          )}
           {editable && (
             <Button
               variant="outline"
@@ -1255,6 +1369,26 @@ function PlanEditor({
             </Button>
           )}
         </div>
+        {summary && (
+          <div className="nw-summary">
+            <strong>
+              <TotalValue total={summary.totals.kcal} /> kcal
+            </strong>
+            <span>Meta {draft.targetKcal == null ? 'não definida' : fmt(draft.targetKcal) + ' kcal'}</span>
+            {(['protein', 'carb', 'fat'] as const).map((k) => (
+              <span key={k}>
+                {labels[k]} <TotalValue total={summary.totals[k]} />
+              </span>
+            ))}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => document.getElementById('nw-review')?.scrollIntoView({ block: 'start' })}
+            >
+              Revisar {summary.restrictions.length ? '· bloqueio' : ''}
+            </Button>
+          </div>
+        )}
       </header>
       {notice && (
         <p role="status" className="rounded-lg border p-3">
@@ -1454,7 +1588,7 @@ function PlanEditor({
               }}
               onDrop={(e) => {
                 e.preventDefault();
-                if (editable && dragMeal !== null) {
+                if (editable && !busy && dragMeal !== null) {
                   update((d) => ({ ...d, reviewed: false, meals: moveItem(d.meals, dragMeal, mi) }));
                   setCollapsedMeals([]);
                 }
@@ -1525,7 +1659,33 @@ function PlanEditor({
                 {m.items.map((i, ii) => {
                   const f = foods.get(i.foodId);
                   return (
-                    <div key={ii} className="flex flex-col gap-2 rounded-xl border p-3">
+                    <div
+                      key={ii}
+                      className="nw-food-row flex flex-col gap-2 rounded-xl border p-3"
+                      onDragOver={(event) => {
+                        if (dragFood?.meal === mi) event.preventDefault();
+                      }}
+                      onDrop={(event) => {
+                        if (!editable || busy || dragFood?.meal !== mi) return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        patchMeal(mi, (x) => ({ ...x, items: moveItem(x.items, dragFood.item, ii) }));
+                        setDragFood(null);
+                      }}
+                    >
+                      {editable && (
+                        <span
+                          className="cursor-grab text-xs text-muted-foreground"
+                          draggable
+                          onDragStart={(e) => {
+                            e.dataTransfer.setData('text/plain', String(ii));
+                            setDragFood({ meal: mi, item: ii });
+                          }}
+                          onDragEnd={() => setDragFood(null)}
+                        >
+                          Arrastar na refeição
+                        </span>
+                      )}
                       <div className="flex flex-wrap justify-between gap-2">
                         <div>
                           <strong>{f?.name ?? i.foodId}</strong>
@@ -1692,7 +1852,7 @@ function PlanEditor({
             </ClinicalDialog>
           )}
         </fieldset>
-        <div className="flex flex-col gap-4 xl:sticky xl:top-4 self-start">
+        <div id="nw-review" className="flex min-w-0 flex-col gap-4 self-start">
           <Card tone="feature" className="gap-3">
             <CardTitle>Total do dia</CardTitle>
             <ClinicalHelp text="Os totais usam alimentos principais. Substituições e dados ausentes não entram como valores presumidos. As metas são definidas pelo profissional." />
@@ -1781,21 +1941,23 @@ function PlanEditor({
                   Revisei diferenças das metas.
                 </label>
               )}
-              <Button
-                disabled={busy || !current}
-                onClick={() =>
-                  void run(async () => {
-                    await save();
-                  })
-                }
-              >
-                Salvar rascunho
-              </Button>
+              {!current ||
+              !draft.reviewed ||
+              draft.unmapped.length > 0 ||
+              summary?.restrictions.length ||
+              ((summary?.incomplete || summary?.unknownAllergens.length) && !incomplete) ||
+              (summary?.targetWarnings.length && !targets) ? (
+                <p className="text-sm text-muted-foreground">
+                  Para publicar, resolva as pendências e marque as confirmações de revisão.
+                </p>
+              ) : null}
               <Button
                 disabled={
                   busy ||
                   !current ||
                   !draft.reviewed ||
+                  Boolean((summary?.incomplete || summary?.unknownAllergens.length) && !incomplete) ||
+                  Boolean(summary?.targetWarnings.length && !targets) ||
                   draft.unmapped.length > 0 ||
                   Boolean(summary?.restrictions.length)
                 }
@@ -1807,9 +1969,12 @@ function PlanEditor({
               {publishOpen && (
                 <ClinicalDialog title="Revisar publicação" busy={busy} onClose={() => setPublishOpen(false)}>
                   <p>
-                    Plano: <strong>{draft.title}</strong> · versão {detail.version}
+                    Paciente: <strong>{patientName}</strong> · Plano: <strong>{draft.title}</strong> · versão{' '}
+                    {detail.version}
                   </p>
-                  <p>A publicação preserva um snapshot imutável. Confirme somente após revisão clínica.</p>
+                  <p>
+                    A versão publicada ficará bloqueada para edição. Confirme somente após revisão clínica.
+                  </p>
                   {error && <p role="alert">{error}</p>}
                   <Button
                     disabled={busy}

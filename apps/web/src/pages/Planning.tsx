@@ -1,3 +1,4 @@
+import { useDestination, mayLeave, useDraftGuard, displayDate } from '@/lib/journey';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
@@ -162,6 +163,7 @@ export function Planning() {
   );
 }
 function Workspace({ w, write }: { w: string; write: boolean }) {
+  const target = useDestination(w);
   const base = '/w/' + w;
   const [patients, setPatients] = useState<Patient[]>([]),
     [plans, setPlans] = useState<Plan[]>([]),
@@ -174,6 +176,10 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
       .then(([p, q]) => {
         if (active) {
           setPatients(p.items);
+          if (target?.patient && p.items.some((x) => x.id === target.patient && !x.arquivado)) {
+            setPatient(target.patient);
+            if (target.action === 'portal') setTab('portal');
+          }
           setPlans(q.items);
         }
       })
@@ -183,7 +189,7 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
     return () => {
       active = false;
     };
-  }, [base]);
+  }, [base, target]);
   const rows = plans.filter((p) => p.paciente_id === patient);
   return (
     <div className="flex flex-col gap-4">
@@ -193,7 +199,9 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
           aria-label="Paciente"
           className={css}
           value={patient}
-          onChange={(e) => setPatient(e.target.value)}
+          onChange={(e) => {
+            if (mayLeave()) setPatient(e.target.value);
+          }}
         >
           <option value="">Selecionar paciente</option>
           {patients
@@ -211,7 +219,9 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
             key={t}
             variant={tab === t ? 'default' : 'outline'}
             aria-pressed={tab === t}
-            onClick={() => setTab(t)}
+            onClick={() => {
+              if (tab !== t && mayLeave()) setTab(t);
+            }}
           >
             {
               {
@@ -779,6 +789,8 @@ function Weekly({
       setBusy(false);
     }
   }
+  const changed = !!data && days.some((id, i) => id !== data.days[i]?.planId);
+  useDraftGuard(changed, 'A semana contém mudanças não salvas.', busy);
   useResetOnChange([start], () => {
     setData(null);
     setDays(Array(7).fill(null));
@@ -787,10 +799,27 @@ function Weekly({
   return (
     <Card className="gap-4">
       <CardTitle>Cardápio semanal</CardTitle>
+      {data && (
+        <p role="status">
+          {days.filter(Boolean).length} de 7 dias planejados{changed ? ' · Alterações não salvas' : ''}
+        </p>
+      )}
       <Field name="Segunda-feira da semana">
-        <Input type="date" value={start} disabled={busy} onChange={(e) => setStart(e.target.value)} />
+        <Input
+          type="date"
+          value={start}
+          disabled={busy}
+          onChange={(e) => {
+            if (mayLeave()) setStart(e.target.value);
+          }}
+        />
       </Field>
-      <Button disabled={!dates.length || busy} onClick={() => void load()}>
+      <Button
+        disabled={!dates.length || busy}
+        onClick={() => {
+          if (mayLeave()) void load();
+        }}
+      >
         Carregar semana
       </Button>
       {data && (
@@ -798,7 +827,13 @@ function Weekly({
           <p className="text-sm">Revisão {data.revision} · utilize somente versões publicadas.</p>
           {dates.map((d, i) => (
             <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2" key={d}>
-              <Field name={d}>
+              <Field
+                name={
+                  new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }) +
+                  ' · ' +
+                  displayDate(d)
+                }
+              >
                 <select
                   aria-label={'Plano ' + d}
                   className={css}
@@ -942,7 +977,7 @@ function AccessPanel({
       <p className="text-sm text-muted-foreground">
         O código é exibido uma única vez, expira em 30 dias e pode ser revogado. O paciente só recebe o plano
         publicado e a semana atribuída ao seu cadastro. Não envie dados reais nesta homologação. No desktop, a
-        base local não é compartilhada com a web sem sincronização (P12).
+        base local não é compartilhada com a web sem sincronização.
       </p>
       {write && (
         <>
@@ -1080,6 +1115,8 @@ function CalendarPlanner({
   try {
     dates = calendarDates(start, mode);
   } catch {}
+  const changed = !!data && ids.some((id, i) => id !== data.days[i]?.planId);
+  useDraftGuard(changed, 'O calendário contém mudanças não salvas.', busy);
   useResetOnChange([mode, start], () => {
     setData(null);
     setIds([]);
@@ -1165,6 +1202,12 @@ function CalendarPlanner({
     <div className="flex flex-col gap-4">
       <Card className="gap-3">
         <CardTitle>Cardápios por período</CardTitle>
+        {data && (
+          <p role="status">
+            {ids.filter(Boolean).length} de {dates.length} dias planejados
+            {changed ? ' · Alterações não salvas' : ''}
+          </p>
+        )}
         <ClinicalHelp text="Atribua apenas versões publicadas. O calendário mantém as alterações como rascunho até salvar. As propostas de economia não substituem planos automaticamente." />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field name="Visualização">
@@ -1173,7 +1216,9 @@ function CalendarPlanner({
               className={css}
               value={mode}
               disabled={busy}
-              onChange={(e) => changeMode(e.target.value as CalendarMode)}
+              onChange={(e) => {
+                if (mayLeave()) changeMode(e.target.value as CalendarMode);
+              }}
             >
               <option value="day">Diário</option>
               <option value="week">Semanal</option>
@@ -1181,10 +1226,22 @@ function CalendarPlanner({
             </select>
           </Field>
           <Field name="Início do período">
-            <Input type="date" value={start} disabled={busy} onChange={(e) => setStart(e.target.value)} />
+            <Input
+              type="date"
+              value={start}
+              disabled={busy}
+              onChange={(e) => {
+                if (mayLeave()) setStart(e.target.value);
+              }}
+            />
           </Field>
         </div>
-        <Button disabled={!dates.length || busy} onClick={() => void load()}>
+        <Button
+          disabled={!dates.length || busy}
+          onClick={() => {
+            if (mayLeave()) void load();
+          }}
+        >
           Carregar calendário
         </Button>
         {data && (
@@ -1205,7 +1262,13 @@ function CalendarPlanner({
                       : 'rounded-xl border bg-muted p-3'
                   }
                 >
-                  <Field name={d}>
+                  <Field
+                    name={
+                      new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }) +
+                      ' · ' +
+                      displayDate(d)
+                    }
+                  >
                     <select
                       aria-label={'Plano de ' + d}
                       className={css}

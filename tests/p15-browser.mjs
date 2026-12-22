@@ -11,6 +11,7 @@ try {
     acceptDownloads: true,
     reducedMotion: 'reduce',
   });
+  if (process.env.AXE_PATH) await context.addInitScript({ path: process.env.AXE_PATH });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -95,8 +96,6 @@ try {
   for (const width of [1440, 1366, 1024, 390]) {
     await page.setViewportSize({ width, height: 900 });
     if (process.env.AXE_PATH) {
-      if (!(await page.evaluate(() => Boolean(window.axe))))
-        await page.addScriptTag({ path: process.env.AXE_PATH });
       const report = await page.evaluate(() =>
         window.axe.run({ runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] } }),
       );

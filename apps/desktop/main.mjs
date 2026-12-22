@@ -92,11 +92,13 @@ async function autoTick() {
       autoPair = null;
       autoStatus = {
         state: 'conflict',
+        workspace: pair.localWorkspace,
         message: 'Conflito encontrado. Abra as configurações e compare manualmente.',
       };
     } else
       autoStatus = {
         state: 'active',
+        workspace: pair.localWorkspace,
         message: 'Consultório sincronizado',
         lastSync: new Date().toISOString(),
       };
@@ -108,6 +110,7 @@ async function autoTick() {
     } else
       autoStatus = {
         state: 'pending',
+        workspace: pair.localWorkspace,
         message: 'Servidor indisponível ou dados alterados; nova tentativa automática em até 60 segundos.',
       };
   } finally {
@@ -310,6 +313,7 @@ else {
               autoPair = { localWorkspace: input.localWorkspace, remoteWorkspace: input.remoteWorkspace };
               autoStatus = {
                 state: 'active',
+                workspace: input.localWorkspace,
                 message: 'Consultório sincronizado',
                 lastSync: new Date().toISOString(),
               };
@@ -439,6 +443,17 @@ else {
           webSecurity: true,
           webviewTag: false,
         },
+      });
+      win.webContents.on('will-prevent-unload', (event) => {
+        const choice = dialog.showMessageBoxSync(win, {
+          type: 'warning',
+          buttons: ['Continuar editando', 'Descartar e sair'],
+          defaultId: 0,
+          cancelId: 0,
+          message: 'Há alterações não salvas ou uma operação em andamento.',
+          detail: 'Aguarde a gravação ou salve o rascunho antes de fechar.',
+        });
+        if (choice === 1) event.preventDefault();
       });
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       win.webContents.on('will-navigate', (event, url) => {

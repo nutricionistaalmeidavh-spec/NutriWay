@@ -60,6 +60,47 @@ export function Settings() {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-2xl font-bold">Configurações</h1>
+      <Card tone="feature" className="gap-3">
+        <CardTitle>Status do consultório</CardTitle>
+        <dl className="nw-status-list">
+          <div>
+            <dt>Acesso</dt>
+            <dd>
+              {document.documentElement.hasAttribute('data-artisys')
+                ? 'Licença ArtiSys ativa'
+                : desktop
+                  ? 'Desktop local'
+                  : 'Servidor web'}
+            </dd>
+          </div>
+          <div>
+            <dt>Backup</dt>
+            <dd>
+              {desktop?.clinicalBackup
+                ? enabled
+                  ? 'Horário nesta sessão'
+                  : 'Manual'
+                : 'Gerenciado pelo servidor'}
+            </dd>
+          </div>
+          <div>
+            <dt>Sincronização</dt>
+            <dd>
+              {desktop?.syncRequest ? (
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('nw-sync')?.scrollIntoView()}
+                  className="underline"
+                >
+                  Ver conexão e pendências
+                </button>
+              ) : (
+                'Acesso direto ao servidor'
+              )}
+            </dd>
+          </div>
+        </dl>
+      </Card>
       <Card>
         <CardTitle>Aparência</CardTitle>
         <label>
@@ -118,8 +159,8 @@ export function Settings() {
           </>
         ) : (
           <p>
-            Backup do servidor é administrado pelo responsável pela implantação. Este botão está disponível
-            apenas no desktop local.
+            Backup do servidor é administrado pelo responsável pela implantação. A criação de cópias pela
+            interface está disponível apenas no desktop local.
           </p>
         )}
       </Card>
@@ -143,7 +184,11 @@ export function Settings() {
           <p role="status">{sessionNotice}</p>
         </Card>
       )}
-      {desktop?.syncRequest && <SyncSettings />}
+      {desktop?.syncRequest && (
+        <div id="nw-sync">
+          <SyncSettings />
+        </div>
+      )}
     </div>
   );
 }

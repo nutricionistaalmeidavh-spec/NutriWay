@@ -1,3 +1,4 @@
+import { useDestination, useDraftGuard, mayLeave } from '@/lib/journey';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
@@ -116,6 +117,7 @@ export function SupportDocuments({ mode }: { mode: 'support' | 'documents' }) {
   );
 }
 function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
+  const destination = useDestination(w);
   const base = '/w/' + w;
   const [patients, setPatients] = useState<Patient[]>([]),
     [plans, setPlans] = useState<Plan[]>([]),
@@ -132,6 +134,8 @@ function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
       .then(([p, d, c]) => {
         if (live) {
           setPatients(p.items);
+          if (destination?.patient && p.items.some((x) => x.id === destination.patient && !x.arquivado))
+            setPatient(destination.patient);
           setPlans(d.items);
           setConsults(c.items);
         }
@@ -142,7 +146,7 @@ function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
     return () => {
       live = false;
     };
-  }, [base]);
+  }, [base, destination]);
   const selected = patients.find((p) => p.id === patient && !p.arquivado);
   const rows = plans.filter((p) => p.paciente_id === patient && p.estado === 'publicado');
   const visits = consults.filter((c) => c.paciente_id === patient);
@@ -154,7 +158,9 @@ function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
           aria-label="Paciente"
           className={css}
           value={patient}
-          onChange={(e) => setPatient(e.target.value)}
+          onChange={(e) => {
+            if (mayLeave()) setPatient(e.target.value);
+          }}
         >
           <option value="">Selecionar paciente</option>
           {patients
@@ -171,7 +177,17 @@ function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
           {mode === 'support' ? (
             <Support base={base} patient={selected} visits={visits} />
           ) : (
-            <Documents base={base} patient={selected} plans={rows} visits={visits} />
+            <Documents
+              initialPlan={
+                destination?.patient === patient && rows.some((p) => p.id === destination.plan)
+                  ? destination.plan
+                  : undefined
+              }
+              base={base}
+              patient={selected}
+              plans={rows}
+              visits={visits}
+            />
           )}
         </div>
       )}
@@ -234,6 +250,8 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
   const [savedRevision, setSavedRevision] = useState<number | null>(null),
     [saveBusy, setSaveBusy] = useState(false),
     [notice, setNotice] = useState('');
+  const [modified, setModified] = useState(false);
+  useDraftGuard(modified, 'Há alterações não salvas no acompanhamento.', saveBusy);
   const supportPath = base + '/support/' + patient.id;
   useEffect(() => {
     let live = true;
@@ -276,6 +294,7 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
         },
       });
       setSavedRevision(r.revision);
+      setModified(false);
       setNotice('Acompanhamento salvo.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Falha');
@@ -300,7 +319,11 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
     comparison = compareTraining(number(training), number(rest));
   } catch {}
   return (
-    <div className="flex flex-col gap-4">
+    <fieldset
+      disabled={saveBusy || savedRevision === null}
+      onChangeCapture={() => setModified(true)}
+      className="flex min-w-0 flex-col gap-4"
+    >
       <Card className="gap-3">
         <CardTitle>Acompanhamento</CardTitle>
         {error && <p role="alert">{error}</p>}
@@ -426,10 +449,11 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
         Salvar acompanhamento
       </Button>
       {notice && <p role="status">{notice}</p>}
-    </div>
+    </fieldset>
   );
 }
 function Documents({
+  initialPlan,
   base,
   patient,
   plans,
@@ -439,9 +463,10 @@ function Documents({
   patient: Patient;
   plans: Plan[];
   visits: Consult[];
+  initialPlan?: string;
 }) {
   const [kind, setKind] = useState('plan'),
-    [plan, setPlan] = useState(''),
+    [plan, setPlan] = useState(initialPlan ?? ''),
     [visit, setVisit] = useState(''),
     [start, setStart] = useState(''),
     [professional, setProfessional] = useState(''),
@@ -454,6 +479,7 @@ function Documents({
     [brandRevision, setBrandRevision] = useState<number | null>(null),
     [brandNotice, setBrandNotice] = useState('');
   const [brandOpen, setBrandOpen] = useState(false);
+  useDraftGuard(!!notes && !review, 'Há orientações ainda não conferidas no documento.', busy);
   const brandPath = base + '/document-brand';
   useEffect(() => {
     let live = true;
