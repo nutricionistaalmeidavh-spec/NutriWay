@@ -6,6 +6,7 @@ import {
   readFilters,
   forgetFilters,
   displayDate,
+  displayDateTime,
 } from '@/lib/journey';
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useDirectory, useWindowedRows } from './ClinicalLists';
@@ -763,7 +764,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                             void run(() => openConsult(c.id));
                           }}
                         >
-                          {c.data.replace('T', ' ')} · {c.estado}
+                          {displayDateTime(c.data)} · {c.estado}
                         </Button>
                       ))}
                   {profileTab === 'evolution' && (
@@ -816,7 +817,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                     <div className="flex flex-wrap items-center gap-2 border-b py-2" key={p.id}>
                       <button
                         disabled={busy}
-                        className="min-w-0 flex-1 text-left font-semibold text-primary hover:underline"
+                        className="min-w-0 flex-[1_1_12rem] text-left font-semibold text-primary hover:underline"
                         onClick={() =>
                           void run(async () => {
                             if (
@@ -1089,7 +1090,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               {reschedule && (
                 <ClinicalDialog title="Reagendar consulta" busy={busy} onClose={() => setReschedule(null)}>
                   <p>
-                    <strong>{reschedule.nome}</strong> · atual: {reschedule.data.replace('T', ' ')}
+                    <strong>{reschedule.nome}</strong> · atual: {displayDateTime(reschedule.data)}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     O prontuário e as avaliações serão preservados. A confirmação retorna para pendente ao
@@ -1139,14 +1140,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 {schedule.items.map((c) => (
                   <div key={c.id} className="flex flex-wrap items-center gap-2 border-b p-2">
                     <button
-                      className="min-w-0 flex-1 rounded-lg p-2 text-left hover:bg-accent"
+                      className="min-w-0 flex-[1_1_16rem] rounded-lg p-2 text-left hover:bg-accent"
                       onClick={() => {
                         if (mayLeave()) void run(() => openConsult(c.id));
                       }}
                     >
                       <strong>{c.nome}</strong>
                       <p className="text-sm">
-                        {c.data.replace('T', ' ')} · {c.estado} · {c.confirmation ?? 'pendente'}
+                        {displayDateTime(c.data)} · {c.estado} · {c.confirmation ?? 'pendente'}
                       </p>
                     </button>
                     {write && c.estado === 'rascunho' && (

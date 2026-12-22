@@ -1,4 +1,4 @@
-import { useDestination, useDraftGuard, mayLeave } from '@/lib/journey';
+import { useDestination, useDraftGuard, mayLeave, displayDateTime } from '@/lib/journey';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { moveItem } from '@/lib/reorder';
@@ -1072,7 +1072,7 @@ function Plans({ w, write }: { w: string; write: boolean }) {
                             .filter((c) => c.paciente_id === patient)
                             .map((c) => (
                               <option key={c.id} value={c.id}>
-                                {c.data.replace('T', ' ')}
+                                {displayDateTime(c.data)}
                               </option>
                             ))}
                         </select>

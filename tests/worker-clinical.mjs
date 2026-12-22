@@ -117,7 +117,7 @@ try {
   await page.screenshot({ path: 'artifacts/clinical/reagendamento.png' });
   await page.getByRole('button', { name: 'Confirmar reagendamento' }).click();
   await page.getByText('Consulta reagendada.', { exact: true }).waitFor();
-  await page.getByText('2026-12-10 14:30 · rascunho · pendente', { exact: true }).waitFor();
+  await page.getByText('10/12/2026 às 14:30 · rascunho · pendente', { exact: true }).waitFor();
   page.once('dialog', (d) => d.accept());
   await page.getByLabel('Modelo de anamnese').selectOption('pediatrica');
   assert.match(await page.getByLabel('Queixa e objetivos').inputValue(), /responsável/);

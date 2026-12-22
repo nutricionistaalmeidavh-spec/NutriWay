@@ -5,6 +5,7 @@ const out = 'artifacts/clinical/launch';
 await mkdir(out, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
+  locale: 'pt-BR',
   viewport: { width: 1366, height: 768 },
   recordVideo: process.env.NW_VIDEO ? { dir: out, size: { width: 1366, height: 768 } } : undefined,
 });
@@ -141,6 +142,16 @@ try {
   await link('Agenda').click();
   await field('Filtrar por data').waitFor();
   await field('Filtrar por data').fill(date);
+  const appointment = page.getByRole('button', { name: /Mariana Costa.*23:59/ });
+  await appointment.waitFor();
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(
+      await appointment.evaluate((el) => el.clientWidth >= 200),
+      'Espaço para ler o atendimento em ' + width + ' px',
+    );
+  }
+  await field('Filtrar por data').blur();
   await audit('agenda');
   await snap('06-agenda');
   await btn('Menu').click();
