@@ -35,6 +35,7 @@ import {
   type OptimizeItem,
 } from '../../../../packages/shared/src/planning';
 import { nutrientKeys, type Draft, type NutrientKey } from '../../../../packages/shared/src/nutrition';
+import { twoDecimals } from '@/lib/number';
 const css = 'w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm';
 const fmt = (x: number | null | undefined, d = 2) =>
   x == null ? '—' : x.toLocaleString('pt-BR', { maximumFractionDigits: d });
@@ -480,7 +481,7 @@ function Amino({ protein }: { protein: number | null }) {
         apropriada em mg/g de proteína; não há valores presumidos. Para PDCAAS/DIAAS, utilize o painel de
         evidências por alimento acima.
       </p>
-      <N name="Proteína total do perfil (g)" value={p ?? protein} onChange={setP} />
+      <N name="Proteína total do perfil (g)" value={p ?? twoDecimals(protein)} onChange={setP} />
       <Field name="Fonte e população da referência">
         <Input
           value={source}
