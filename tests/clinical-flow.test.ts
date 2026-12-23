@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { ageAt } from '../apps/web/src/lib/age.ts';
 import { restrictionTerms } from '../apps/web/src/lib/anamnesis.ts';
 import { localInstant } from '../apps/web/src/lib/instant.ts';
+import { mealMoment, personTone } from '../apps/web/src/lib/tones.ts';
 import { portalMessage, whatsappLink, whatsappNumber } from '../apps/web/src/lib/whatsapp.ts';
 
 test('idade usa a data da consulta e só conta o aniversário já feito', () => {
@@ -71,4 +72,18 @@ test('registro feito à noite no Brasil fica no dia certo', () => {
     if (zone === undefined) delete process.env.TZ;
     else process.env.TZ = zone;
   }
+});
+
+test('cor acompanha a pessoa e o horário da refeição', () => {
+  assert.equal(personTone('Mariana Costa'), personTone('Mariana Costa'));
+  assert.deepEqual(['07:00', '10:00', '12:30', '16:00', '19:30', '23:00', '02:00', ''].map(mealMoment), [
+    'breakfast',
+    'snack',
+    'lunch',
+    'afternoon',
+    'dinner',
+    'dinner',
+    'dinner',
+    'unknown',
+  ]);
 });

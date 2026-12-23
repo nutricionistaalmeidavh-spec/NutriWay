@@ -22,8 +22,10 @@ import { EstimateComparison } from './EstimateComparison';
 import { PatientAttachments } from './PatientAttachments';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Check, LogOut, Users, X } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Check, CircleCheck, Clock3, LogOut, Users, X } from 'lucide-react';
 import { preferredWorkspace, rememberWorkspace, notifyWorkspaceMembership } from '@/lib/workspace-preference';
+import { PageTitle, ToneIcon } from '@/components/ui/tone-icon';
+import { personTone, tones } from '@/lib/tones';
 import { AnatomyMap } from '@/components/ui/anatomy-map';
 import { measurementScope } from '@/lib/anatomy';
 import { Button } from '@/components/ui/button';
@@ -576,13 +578,13 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
           }
         >
           <div className="min-w-0">
-            <h1 className="nw-page-title">
-              {!active && !loading
-                ? 'Consultório NutriWay'
-                : agendaOnly
-                  ? 'Agenda de atendimentos'
-                  : 'Pacientes e consultas'}
-            </h1>
+            {!active && !loading ? (
+              <h1 className="nw-page-title">Consultório NutriWay</h1>
+            ) : (
+              <PageTitle area={agendaOnly ? '/agenda' : '/clinica'}>
+                {agendaOnly ? 'Agenda de atendimentos' : 'Pacientes e consultas'}
+              </PageTitle>
+            )}
             <p className="text-sm text-muted-foreground">
               {!active && !loading
                 ? 'Agenda, prontuário e planos alimentares num só lugar.'
@@ -595,10 +597,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
             <div className="flex flex-wrap gap-1">
               {!agendaOnly && (
                 <>
-                  <Button asChild size="sm" variant="ghost" className="max-md:hidden">
+                  <Button asChild size="sm" variant="green" className="max-md:hidden">
                     <Link to="/alimentos">Alimentos e receitas</Link>
                   </Button>
-                  <Button asChild size="sm" variant="ghost" className="max-md:hidden">
+                  <Button asChild size="sm" variant="amber" className="max-md:hidden">
                     <Link to="/dietas">Editor de planos</Link>
                   </Button>
                 </>
@@ -740,7 +742,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   {active.papel === 'owner' && m.papel !== 'owner' && Boolean(m.ativo) && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="danger"
                       disabled={busy}
                       onClick={() => {
                         if (confirm(`Revogar o acesso de ${m.nome} a este consultório?`))
@@ -801,14 +803,29 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
           )}
           {!agendaOnly && !selected && (
             <div className="hidden gap-4 md:grid md:grid-cols-3">
-              {[
-                ['Pacientes ativos', patients.filter((p) => !p.arquivado).length],
-                ['Consultas em aberto', consults.filter((c) => c.estado === 'rascunho').length],
-                ['Consultas concluídas', consults.filter((c) => c.estado === 'concluida').length],
-              ].map(([k, v]) => (
-                <Card key={k} tone="metric">
-                  <p className="text-sm text-muted-foreground">{k}</p>
-                  <p className="text-2xl font-bold">{v}</p>
+              {(
+                [
+                  ['Pacientes ativos', patients.filter((p) => !p.arquivado).length, Users, 'lilac'],
+                  [
+                    'Consultas em aberto',
+                    consults.filter((c) => c.estado === 'rascunho').length,
+                    Clock3,
+                    'amber',
+                  ],
+                  [
+                    'Consultas concluídas',
+                    consults.filter((c) => c.estado === 'concluida').length,
+                    CircleCheck,
+                    'green',
+                  ],
+                ] as const
+              ).map(([k, v, icon, tone]) => (
+                <Card key={k} tone="metric" className="flex-row items-center justify-between">
+                  <div>
+                    <p className="text-sm text-muted-foreground">{k}</p>
+                    <p className="text-2xl font-bold">{v}</p>
+                  </div>
+                  <ToneIcon icon={icon} tone={tone} size="lg" solid />
                 </Card>
               ))}
             </div>
@@ -866,12 +883,12 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         Consultas registradas · {consults.filter((c) => c.paciente_id === profileId).length}
                       </p>
                       <div className="flex flex-wrap gap-2">
-                        <Button asChild variant="outline">
+                        <Button asChild variant="amber">
                           <Link to="/dietas" state={{ workspace, patient: patient.id }}>
                             Planos
                           </Link>
                         </Button>
-                        <Button asChild variant="outline">
+                        <Button asChild variant="blue">
                           <Link to="/documentos" state={{ workspace, patient: patient.id }}>
                             Documentos
                           </Link>
@@ -988,7 +1005,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               {!agendaOnly && (
                 <Card className="gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle>Pacientes</CardTitle>
+                    <div className="flex items-center gap-2.5">
+                      <ToneIcon icon={Users} tone="lilac" />
+                      <CardTitle>Pacientes</CardTitle>
+                    </div>
                     {write && (
                       <Button
                         onClick={() => {
@@ -1014,9 +1034,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       <div className="nw-row" key={p.id}>
                         <span
                           aria-hidden="true"
-                          className={
-                            'nw-initials ' + (p.arquivado ? 'bg-muted text-muted-foreground' : 'nw-mint')
-                          }
+                          className={'nw-initials ' + tones[p.arquivado ? 'neutral' : personTone(p.nome)]}
                         >
                           {p.nome
                             .replace(/\(.*?\)/g, '')
@@ -1130,7 +1148,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       </form>
                       {editingPatient && (
                         <Button
-                          variant="ghost"
+                          variant="danger"
                           size="sm"
                           className="self-start"
                           disabled={busy}
@@ -1163,7 +1181,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               )}
               <Card className="gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle>Agenda e prontuário</CardTitle>
+                  <div className="flex items-center gap-2.5">
+                    <ToneIcon icon={CalendarDays} tone="blue" />
+                    <CardTitle>Agenda e prontuário</CardTitle>
+                  </div>
                   {write && (
                     <Button
                       onClick={() => {
@@ -1306,7 +1327,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         <span className="flex shrink-0 flex-wrap gap-1.5">
                           <Button
                             size="sm"
-                            variant="outline"
+                            variant="blue"
                             disabled={busy}
                             onClick={() => {
                               setNewDate(c.data.slice(0, 16));
@@ -1316,7 +1337,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                             Reagendar consulta
                           </Button>
                           <Button
-                            variant="outline"
+                            variant={c.confirmation === 'confirmada' ? 'ghost' : 'green'}
                             size="sm"
                             disabled={busy}
                             onClick={() => toggleConfirmation(c)}
@@ -1372,25 +1393,27 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    <Button size="sm" variant="outline" onClick={() => openProfile(selected.paciente_id)}>
+                    <Button size="sm" variant="lilac" onClick={() => openProfile(selected.paciente_id)}>
                       Ver prontuário
                     </Button>
                     {write && visitRow && selected.estado === 'rascunho' && (
                       <>
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="blue"
                           disabled={busy}
                           onClick={() => {
                             setNewDate(visitRow.data.slice(0, 16));
                             setReschedule(visitRow);
                           }}
                         >
-                          Reagendar <span className="max-md:hidden">consulta</span>
+                          <span>
+                            Reagendar <span className="max-md:hidden">consulta</span>
+                          </span>
                         </Button>
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant={visitRow.confirmation === 'confirmada' ? 'ghost' : 'green'}
                           disabled={busy}
                           onClick={() => toggleConfirmation(visitRow)}
                         >
@@ -1651,7 +1674,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                               Editar exame
                             </Button>
                             <Button
-                              variant="ghost"
+                              variant="danger"
                               onClick={() =>
                                 setDraft((d) => ({ ...d, exams: d.exams.filter((_, j) => i !== j) }))
                               }
@@ -1734,7 +1757,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 {(step === 2 || step === 4) && <Evolution rows={selected.assessments ?? []} />}
                 {step === 5 && (
                   <div className="flex flex-wrap gap-2">
-                    <Button variant="outline" asChild>
+                    <Button variant="amber" asChild>
                       <Link
                         to="/dietas"
                         state={{
@@ -1747,7 +1770,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         Preparar plano
                       </Link>
                     </Button>
-                    <Button variant="outline" asChild>
+                    <Button variant="blue" asChild>
                       <Link to="/documentos" state={{ workspace, patient: selected.paciente_id }}>
                         Preparar documento
                       </Link>
@@ -2142,7 +2165,7 @@ function PatientHistory({
       )}
       <h3 className="font-bold">Linha do tempo</h3>
       {!events.length && <p>Nenhum registro até o momento.</p>}
-      <Button asChild variant="outline">
+      <Button asChild variant="aqua">
         <Link to="/planejamento" state={{ workspace, patient: id, action: 'portal' }}>
           Acesso do paciente
         </Link>

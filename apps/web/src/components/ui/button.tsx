@@ -13,6 +13,14 @@ const buttonVariants = cva(
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         outline: 'border bg-card hover:bg-accent',
         ghost: 'hover:bg-accent',
+        // Tons por destino da ação (lib/tones.ts); o verde cheio continua só na ação principal.
+        blue: 'nw-info nw-tint',
+        lilac: 'nw-lilac nw-tint',
+        amber: 'nw-warning nw-tint',
+        berry: 'nw-berry nw-tint',
+        aqua: 'nw-aqua nw-tint',
+        green: 'nw-mint nw-tint',
+        danger: 'nw-danger',
         link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {

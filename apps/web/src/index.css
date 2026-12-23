@@ -1329,8 +1329,6 @@ main :is(th, td).nw-num {
   width: 36px;
   height: 36px;
   border-radius: 12px;
-  background: var(--secondary);
-  color: var(--secondary-foreground);
 }
 @media (max-width: 767px) {
   .nw-metric-icon {
@@ -1419,8 +1417,8 @@ main :is(th, td) {
 }
 .nw-meal-head {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
-  grid-template-areas: 'toggle name name actions' 'time time target total';
+  grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr) auto;
+  grid-template-areas: 'toggle icon name name actions' 'time time time target total';
   align-items: center;
   gap: 8px;
 }
@@ -1532,8 +1530,8 @@ main :is(th, td) {
 }
 @container meal (min-width: 600px) {
   .nw-meal-head {
-    grid-template-columns: auto minmax(0, 1fr) 8.25rem 7rem 7rem auto;
-    grid-template-areas: 'toggle name time target total actions';
+    grid-template-columns: auto auto minmax(0, 1fr) 8.25rem 7rem 7rem auto;
+    grid-template-areas: 'toggle icon name time target total actions';
   }
   .nw-food-row {
     grid-template-columns: minmax(0, 1fr) auto 10rem auto;
@@ -1862,12 +1860,8 @@ header:has(+ div .nw-plan-tools) {
   font-size: 0.8125rem;
   font-weight: 600;
 }
-.nw-terms button {
-  border: 1px solid var(--input);
-  background: var(--card);
-}
 .nw-terms button:hover {
-  border-color: var(--primary);
+  outline: 1.5px solid currentColor;
 }
 .nw-terms span {
   background: var(--secondary);
@@ -1890,5 +1884,71 @@ input[type='file']::file-selector-button {
 @media (max-width: 767px) {
   .nw-terms :is(button, span) {
     min-height: 44px;
+  }
+}
+
+/* Cor com função: tons suaves nas ações secundárias e nos ícones de área */
+@media screen {
+  .nw-tint:hover:not(:disabled) {
+    background-color: color-mix(in srgb, currentColor 12%, var(--card));
+  }
+  .nw-danger {
+    color: var(--nw-error-fg);
+  }
+  .nw-danger:hover:not(:disabled) {
+    background-color: var(--nw-error-bg);
+  }
+}
+.nw-nav a[aria-current='page'] .nw-nav-icon,
+[data-slot='button'][aria-pressed='true'] .nw-tab-icon {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+  color: inherit;
+}
+.nw-meal-icon {
+  grid-area: icon;
+  display: inline-flex;
+}
+.nw-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+}
+/* Cor cheia: só nos destaques (título da área, indicadores, refeições, macros) */
+.nw-solid,
+.nw-swatch {
+  color: #fff;
+}
+:is(.nw-solid, .nw-swatch).nw-mint {
+  background: #2f7d4f;
+}
+:is(.nw-solid, .nw-swatch).nw-info {
+  background: #2f6db5;
+}
+:is(.nw-solid, .nw-swatch).nw-lilac {
+  background: #6a5bb0;
+}
+:is(.nw-solid, .nw-swatch).nw-warning {
+  background: #c8730f;
+}
+:is(.nw-solid, .nw-swatch).nw-berry {
+  background: #b14a72;
+}
+:is(.nw-solid, .nw-swatch).nw-aqua {
+  background: #1f828d;
+}
+.nw-macro {
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .nw-steps .nw-tab-icon {
+    display: none;
+  }
+}
+@media (max-width: 550px) {
+  .nw-macro {
+    padding: 3px 6px;
+    text-align: center;
   }
 }

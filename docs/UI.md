@@ -51,3 +51,23 @@ Tokens ficam num único bloco claro e num único bloco escuro no topo de `apps/w
 - **Custos:** um preço por alimento, válido em todas as refeições e alternativas.
 - **Código do portal:** WhatsApp, copiar mensagem ou copiar código. O profissional confere e envia.
 - **Datas de registro** passam por `localInstant`: o banco grava em UTC.
+
+## Cor com função (dez/2026)
+
+A cor diz para onde a ação leva. Mapa em `lib/tones.ts` e `components/ui/tone-icon.tsx`.
+
+| Tom | Área e ações |
+|---|---|
+| Verde | marca, ação principal, confirmar, alimentos |
+| Azul | agenda, reagendar, documentos |
+| Lilás | pacientes e prontuário |
+| Âmbar | planos e rascunhos |
+| Turquesa | planejamento |
+| Vinho | apoio clínico e portal do paciente |
+| Vermelho | bloquear, remover, arquivar e revogar |
+
+- **Verde cheio** continua só na ação principal. As outras usam tom suave (`variant="blue"`, `amber`…).
+- **Cor cheia** (`nw-solid`) fica nos destaques: título da área, indicadores, refeições e macros.
+- **Refeições** têm ícone e cor pelo horário; **macros** têm cor fixa (proteína vinho, carboidrato âmbar, lipídeo azul, fibra turquesa).
+- **Paciente** tem sempre a mesma cor em todas as listas.
+- A cor nunca vai sozinha: há sempre texto ou ícone junto.

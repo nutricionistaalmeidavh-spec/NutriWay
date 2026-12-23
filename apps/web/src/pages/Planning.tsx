@@ -22,7 +22,8 @@ import {
 // Bases de qualidade proteica (~730 KB) só carregam quando o detalhe é aberto.
 const ProteinQuality = lazy(() => import('./ProteinQuality').then((m) => ({ default: m.ProteinQuality })));
 import { Link } from 'react-router-dom';
-import { MessageCircle } from 'lucide-react';
+import { CalendarDays, CalendarRange, Coins, FlaskConical, MessageCircle, Smartphone } from 'lucide-react';
+import { JournalIcon, PageTitle, ToneIcon } from '@/components/ui/tone-icon';
 import { preferredWorkspace } from '@/lib/workspace-preference';
 import { Button } from '@/components/ui/button';
 import {
@@ -164,7 +165,7 @@ export function Planning() {
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <h1 className="nw-page-title">Planejamento nutricional</h1>
+        <PageTitle area="/planejamento">Planejamento nutricional</PageTitle>
         <p className="text-sm text-muted-foreground">
           Laboratório, economia, semana alimentar e acompanhamento do paciente.
         </p>
@@ -186,6 +187,13 @@ export function Planning() {
     </div>
   );
 }
+const tabIcons = {
+  lab: { icon: FlaskConical, tone: 'aqua' },
+  solver: { icon: Coins, tone: 'amber' },
+  week: { icon: CalendarDays, tone: 'blue' },
+  calendar: { icon: CalendarRange, tone: 'lilac' },
+  portal: { icon: Smartphone, tone: 'berry' },
+} as const;
 function Workspace({ w, write }: { w: string; write: boolean }) {
   const target = useDestination(w);
   const base = '/w/' + w;
@@ -256,6 +264,7 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
               if (tab !== t && mayLeave()) setTab(t);
             }}
           >
+            <ToneIcon {...tabIcons[t]} size="sm" className="nw-tab-icon" />
             {
               {
                 lab: 'Laboratório',
@@ -1176,7 +1185,7 @@ function AccessPanel({
         </ClinicalDialog>
       )}
       {!window.nutriwayDesktop && (
-        <Button variant="outline" asChild>
+        <Button variant="berry" asChild>
           <Link to="/paciente">Abrir portal do paciente</Link>
         </Button>
       )}
@@ -1190,7 +1199,7 @@ function AccessPanel({
           {write && !a.revoked_at && (
             <Button
               size="sm"
-              variant="outline"
+              variant="danger"
               onClick={async () => {
                 if (confirm('Revogar este acesso?'))
                   try {
@@ -1208,7 +1217,7 @@ function AccessPanel({
       ))}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <h3 className="font-semibold">Diário e evolução (autorrelato)</h3>
-        <Button size="sm" variant="ghost" onClick={() => void load()}>
+        <Button size="sm" variant="aqua" onClick={() => void load()}>
           Atualizar registros
         </Button>
       </div>
@@ -1229,7 +1238,10 @@ function AccessPanel({
               <h4>{displayDate(day)}</h4>
               {entries.map((r) => (
                 <div key={r.operationId} className="nw-journal-row">
-                  <span>{journalKind(r.kind)}</span>
+                  <span className="flex items-center gap-2">
+                    <JournalIcon kind={r.kind} />
+                    {journalKind(r.kind)}
+                  </span>
                   <div>
                     {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
                       <ClinicalPhoto

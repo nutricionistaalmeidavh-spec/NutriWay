@@ -14,6 +14,7 @@ import { localInstant } from '@/lib/instant';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
 import { Button } from '@/components/ui/button';
+import { PageTitle } from '@/components/ui/tone-icon';
 import { ClinicalDialog } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -111,7 +112,9 @@ export function SupportDocuments({ mode }: { mode: 'support' | 'documents' }) {
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <h1 className="nw-page-title">{mode === 'support' ? 'Apoio clínico' : 'Documentos e relatórios'}</h1>
+        <PageTitle area={mode === 'support' ? '/apoio' : '/documentos'}>
+          {mode === 'support' ? 'Apoio clínico' : 'Documentos e relatórios'}
+        </PageTitle>
         <p className="text-sm text-muted-foreground">
           Revisão profissional obrigatória. Nenhuma informação é enviada a serviços externos.
         </p>
@@ -697,7 +700,7 @@ function Documents({
       <Card className="gap-3 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>Preparar documento</CardTitle>
-          <Button variant="outline" onClick={() => setBrandOpen(true)}>
+          <Button variant="lilac" onClick={() => setBrandOpen(true)}>
             Identidade visual
           </Button>
         </div>
@@ -745,7 +748,7 @@ function Documents({
                   className="max-h-24 max-w-40 object-contain"
                 />
                 <Button
-                  variant="outline"
+                  variant="danger"
                   disabled={brandBusy}
                   onClick={() => setBrand((old) => ({ ...old, logo: '' }))}
                 >

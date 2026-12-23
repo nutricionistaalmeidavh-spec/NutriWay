@@ -86,7 +86,7 @@ export function AnamnesisNotes({
                     </span>
                   ) : (
                     onAdd && (
-                      <button type="button" onClick={() => onAdd(term)}>
+                      <button type="button" className="nw-error" onClick={() => onAdd(term)}>
                         <Plus size={14} aria-hidden="true" /> Bloquear {term}
                       </button>
                     )

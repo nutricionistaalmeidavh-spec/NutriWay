@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
+import { personTone, tones } from '@/lib/tones';
 import { api, ApiError, type ConsultationRow, type DietPlanRow, type Workspace } from '@/lib/api';
 
 type State =
@@ -18,7 +19,6 @@ type State =
   | { kind: 'no-workspace' }
   | { kind: 'ready'; workspace: Workspace; consultations: ConsultationRow[]; plans: DietPlanRow[] };
 
-const avatares = ['nw-info', 'nw-warning', 'nw-berry', 'nw-mint', 'nw-lilac', 'nw-aqua'];
 const iniciais = (nome = '?') =>
   nome
     .split(' ')
@@ -214,7 +214,13 @@ export function Painel() {
                 className="nw-metric"
               >
                 <Card tone="metric">
-                  <span className="nw-metric-icon" aria-hidden="true">
+                  <span
+                    className={cn(
+                      'nw-metric-icon nw-solid',
+                      tones[(['blue', 'berry', 'amber'] as const)[index]],
+                    )}
+                    aria-hidden="true"
+                  >
                     <Icon size={18} />
                   </span>
                   <p className="text-sm text-muted-foreground">{label}</p>
@@ -246,7 +252,7 @@ export function Painel() {
               animate="show"
               variants={{ show: { transition: { staggerChildren: 0.05 } } }}
             >
-              {doDia.map((c, i) => {
+              {doDia.map((c) => {
                 const s = statusDa(c, agora);
                 return (
                   <motion.li
@@ -265,7 +271,7 @@ export function Painel() {
                     >
                       <span className="w-[46px] text-sm font-bold text-muted-foreground">{hora(c.data)}</span>
                       <Avatar className="max-sm:hidden">
-                        <AvatarFallback className={avatares[i % avatares.length]}>
+                        <AvatarFallback className={tones[personTone(c.nome)]}>
                           {iniciais(c.nome)}
                         </AvatarFallback>
                       </Avatar>
@@ -291,7 +297,9 @@ export function Painel() {
               <>
                 <div className="flex items-center gap-3.5">
                   <Avatar className="size-[52px] rounded-2xl">
-                    <AvatarFallback className="nw-warning text-lg">{iniciais(proxima.nome)}</AvatarFallback>
+                    <AvatarFallback className={cn(tones[personTone(proxima.nome)], 'text-lg')}>
+                      {iniciais(proxima.nome)}
+                    </AvatarFallback>
                   </Avatar>
                   <div>
                     <p className="text-lg font-bold">{proxima.nome ?? 'Paciente'}</p>
@@ -317,7 +325,7 @@ export function Painel() {
                     : 'Nenhum atendimento pendente para hoje.'}
                 </p>
                 {pending.length > 0 && (
-                  <Button asChild size="sm" variant="outline" className="self-start">
+                  <Button asChild size="sm" variant="blue" className="self-start">
                     <Link to="/agenda" state={{ workspace, action: 'pending' }}>
                       Ver atendimentos em aberto
                     </Link>
@@ -359,7 +367,7 @@ export function Painel() {
               <Link
                 to="/clinica"
                 state={{ workspace, action: 'book' }}
-                className="flex flex-col gap-2.5 rounded-xl bg-secondary p-[18px] text-body font-bold text-secondary-foreground transition-transform hover:-translate-y-0.5"
+                className="flex flex-col gap-2.5 rounded-xl nw-info p-[18px] text-body font-bold transition-transform hover:-translate-y-0.5"
               >
                 <Plus className="size-6" aria-hidden="true" />
                 Nova consulta
