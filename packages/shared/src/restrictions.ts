@@ -32,11 +32,13 @@ const lead =
 const milkTerm =
   /^(?:proteinas? (?:do |de )?)?(?:leites?|laticinios?|lacteos?|derivados (?:do|de) leite)(?: de (?:vaca|cabra|bufala|ovelha))?(?: e (?:seus )?derivados)?$/;
 
+const wheatTerm = /^(?:farinha de )?trigo(?: e (?:seus )?derivados)?$/;
+
 /** Grupos que um termo digitado aciona. Vazio: o termo é procurado só por nome. */
 export function restrictionGroupsOf(term: string): RestrictionGroup[] {
   const t = plain(term);
   const groups: RestrictionGroup[] = [];
-  if (/\bgluten\b|\bceliac[oa]s?\b/.test(t)) groups.push('gluten');
+  if (/\bgluten\b|\bceliac[oa]s?\b/.test(t) || wheatTerm.test(t.replace(lead, ''))) groups.push('gluten');
   if (
     /\baplv\b|\bcaseina\b|\bcaseinato\b|\bproteinas? do leite\b/.test(t) ||
     milkTerm.test(t.replace(lead, ''))

@@ -69,7 +69,10 @@ test('termo digitado aciona o grupo certo; os demais seguem por nome', () => {
     ['laticínios', ['leite']],
     ['leite de coco', []],
     ['doce de leite', []],
-    ['trigo', []],
+    ['trigo', ['gluten']],
+    ['alergia a trigo', ['gluten']],
+    ['farinha de trigo', ['gluten']],
+    ['trigo sarraceno', []],
     ['amendoim', []],
     ['', []],
   ];

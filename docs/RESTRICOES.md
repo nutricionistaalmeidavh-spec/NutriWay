@@ -6,10 +6,10 @@ Lista e decisões validadas por Victor, nutricionista, em 23/12/2026. Mudança n
 
 | Termo no plano | Grupo | Bloqueia (TACO) | Pede conferência (TACO) |
 |---|---|---|---|
-| glúten, celíaco, doença celíaca | glúten | 52 | 46 |
+| glúten, trigo, celíaco, doença celíaca | glúten | 52 | 46 |
 | leite, laticínios, APLV, caseína, proteína do leite | leite (alergia) | 42 | 69 |
 | lactose | lactose (intolerância) | 24 | 87 |
-| qualquer outro, inclusive "trigo" | nenhum | procura no nome, na marca e nos alérgenos | não se aplica |
+| qualquer outro | nenhum | procura no nome, na marca e nos alérgenos | não se aplica |
 
 - **Bloqueia:** o plano não publica.
 - **Pede conferência:** o plano só publica com a confirmação de que o rótulo foi conferido. A confirmação fica gravada na versão publicada.
@@ -24,12 +24,14 @@ Lista e decisões validadas por Victor, nutricionista, em 23/12/2026. Mudança n
 5. Conferir exige confirmação do profissional.
 6. Leite e lactose são grupos separados.
 7. Planos já publicados ficam como estão.
+8. Nome com "sem glúten" ou "zero lactose": conferir.
+9. "Trigo" aciona o grupo do glúten. Quem tem só alergia a trigo também fica sem cevada, centeio e aveia.
 
 ## Alimentos próprios e importados
 
 Valem as palavras do nome (`packages/shared/src/restrictions.ts`) e os alérgenos declarados. A marca não conta. Exceções: leite de coco, couve-manteiga, manteiga de amendoim, tofu e, no glúten, pão de queijo, biscoito de polvilho e trigo sarraceno.
 
-Nome com "sem glúten" ou "zero lactose" pede conferência em vez de bloquear. Sem isso, nenhum pão sem glúten poderia entrar no plano de um celíaco. Alérgeno declarado que contradiz o nome volta a bloquear. **Este ponto não estava nos cartões validados.**
+Nome com "sem glúten" ou "zero lactose" pede conferência em vez de bloquear. Sem isso, nenhum pão sem glúten poderia entrar no plano de um celíaco. Alérgeno declarado que contradiz o nome volta a bloquear.
 
 ## Planos publicados e sincronização
 
