@@ -1,3 +1,5 @@
+import { displayDate } from '@/lib/journey';
+import { localInstant } from '@/lib/instant';
 import { useEffect, useState } from 'react';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -121,7 +123,7 @@ export function PatientAttachments({
           <div className="min-w-0 break-words">
             <p className="font-medium">{item.name}</p>
             <p className="text-xs">
-              {Math.ceil(item.size / 1024)} KiB · {item.created_at.slice(0, 10)}
+              {Math.ceil(item.size / 1024)} KiB · {displayDate(localInstant(item.created_at))}
             </p>
           </div>
           <Button variant="outline" disabled={busy} onClick={() => void download(item.id)}>

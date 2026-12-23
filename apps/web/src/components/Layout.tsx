@@ -1,26 +1,9 @@
 import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useBlocker, Link } from 'react-router-dom';
-import {
-  BookOpen,
-  Menu,
-  Search,
-  CircleHelp,
-  X,
-  CalendarRange,
-  ClipboardList,
-  FileText,
-  CalendarDays,
-  House,
-  Settings,
-  Users,
-  Utensils,
-  PanelLeftClose,
-  PanelLeftOpen,
-  type LucideIcon,
-  PlayCircle,
-} from 'lucide-react';
+import { Menu, Search, CircleHelp, X, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { preference, remember } from '@/lib/appearance';
 import { mayLeave, forgetFilters } from '@/lib/journey';
+import { areas, ToneIcon } from '@/components/ui/tone-icon';
 import { ClinicalDialog } from '@/components/ui/clinical-surfaces';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,18 +11,20 @@ import { cn } from '@/lib/utils';
 import { api, ApiError, type Workspace } from '@/lib/api';
 import { preferredWorkspace, rememberWorkspace, WORKSPACES_CHANGED } from '@/lib/workspace-preference';
 
-const itens: { to: string; label: string; icon: LucideIcon }[] = [
-  { to: '/', label: 'Hoje', icon: House },
-  { to: '/agenda', label: 'Agenda', icon: CalendarDays },
-  { to: '/clinica', label: 'Pacientes e consultas', icon: Users },
-  { to: '/dietas', label: 'Planos', icon: Utensils },
-  { to: '/alimentos', label: 'Alimentos e receitas', icon: BookOpen },
-  { to: '/planejamento', label: 'Planejamento', icon: CalendarRange },
-  { to: '/apoio', label: 'Apoio clínico', icon: ClipboardList },
-  { to: '/documentos', label: 'Documentos', icon: FileText },
-  { to: '/config', label: 'Configurações', icon: Settings },
-  { to: '/demo', label: 'Demonstração', icon: PlayCircle },
-];
+const itens = (
+  [
+    ['/', 'Hoje'],
+    ['/agenda', 'Agenda'],
+    ['/clinica', 'Pacientes e consultas'],
+    ['/dietas', 'Planos'],
+    ['/alimentos', 'Alimentos e receitas'],
+    ['/planejamento', 'Planejamento'],
+    ['/apoio', 'Apoio clínico'],
+    ['/documentos', 'Documentos'],
+    ['/config', 'Configurações'],
+    ['/demo', 'Demonstração'],
+  ] as const
+).map(([to, label]) => ({ to, label, ...areas[to] }));
 
 const guidance: Record<string, string> = {
   '/': 'Abra o próximo atendimento ou escolha um horário na agenda. Os indicadores levam às listas filtradas. Use Ctrl K para localizar pacientes.',
@@ -244,7 +229,7 @@ export function Layout() {
                 'Somente leitura'}
             </p>
           )}
-          {itens.map(({ to, label, icon: Icon }, index) => (
+          {itens.map(({ to, label, icon, tone }, index) => (
             <div key={to} className="contents">
               {[0, 3, 6, 8].includes(index) && !collapsed && (
                 <p className="mt-3 hidden px-3.5 pb-0.5 text-xs font-semibold text-muted-foreground md:block">
@@ -274,7 +259,7 @@ export function Layout() {
               >
                 {() => (
                   <>
-                    <Icon className="size-5" aria-hidden="true" />
+                    <ToneIcon icon={icon} tone={tone} size="sm" className="nw-nav-icon" />
                     <span className={cn('inline', collapsed && 'md:hidden')}>{label}</span>
                   </>
                 )}
@@ -511,9 +496,9 @@ function QuickFind({ workspace, close }: { workspace: string; close: () => void 
       </p>
       {itens
         .filter((i) => i.label.toLocaleLowerCase('pt-BR').includes(term.toLocaleLowerCase('pt-BR')))
-        .map(({ label, to, icon: Icon }) => (
+        .map(({ label, to, icon, tone }) => (
           <Link key={to} to={to} className="nw-result" onClick={close}>
-            <Icon size={18} />
+            <ToneIcon icon={icon} tone={tone} size="sm" />
             {label}
           </Link>
         ))}

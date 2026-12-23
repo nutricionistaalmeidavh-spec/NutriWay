@@ -143,7 +143,7 @@ export function ProteinQuality({ snapshot }: { snapshot: Snapshot }) {
         por nome. A análise não altera o plano nem armazena dados clínicos fora da sessão.
       </p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-medium">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
           Escopo da análise
           <select
             aria-label="Escopo da análise"
@@ -162,7 +162,7 @@ export function ProteinQuality({ snapshot }: { snapshot: Snapshot }) {
             ))}
           </select>
         </label>
-        <label className="text-sm font-medium">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
           Referência DIAAS
           <select
             aria-label="Referência DIAAS"
@@ -228,7 +228,7 @@ export function ProteinQuality({ snapshot }: { snapshot: Snapshot }) {
             </a>
             . O Hub é importado por NI_ID; não converte coeficiente fecal em ileal.
           </p>
-          <label className="text-sm font-medium">
+          <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
             EAA_composition.csv
             <input
               className={css}
@@ -237,7 +237,7 @@ export function ProteinQuality({ snapshot }: { snapshot: Snapshot }) {
               onChange={(e) => setComp(e.target.files?.[0] ?? null)}
             />
           </label>
-          <label className="text-sm font-medium">
+          <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
             Correction Factors - full data.csv
             <input
               className={css}
@@ -249,7 +249,7 @@ export function ProteinQuality({ snapshot }: { snapshot: Snapshot }) {
           <Button disabled={!comp || !corr} onClick={() => void importHub()}>
             Importar CSV do Hub
           </Button>
-          <label className="text-sm font-medium">
+          <label className="flex min-w-0 flex-col gap-1 text-sm font-medium">
             Perfis normalizados JSON (incluindo DIAAS)
             <input
               className={css}
@@ -283,7 +283,7 @@ export function ProteinQuality({ snapshot }: { snapshot: Snapshot }) {
             .slice(0, 60),
           chosen = picked[i.id];
         return (
-          <div key={i.id} className="rounded-lg border p-3 flex flex-col gap-2">
+          <div key={i.id} className="flex flex-col gap-2 border-t pt-4">
             <strong>{i.name}</strong>
             <p className="text-sm">
               {fmt(i.grams)} g · proteína {i.proteinG === null ? 'desconhecida' : fmt(i.proteinG) + ' g'} ·{' '}
@@ -293,7 +293,7 @@ export function ProteinQuality({ snapshot }: { snapshot: Snapshot }) {
               <p className="text-xs">Sem proteína quantificada neste item.</p>
             ) : (
               <>
-                <label className="text-sm">
+                <label className="flex min-w-0 flex-col gap-1 text-sm">
                   Buscar evidência para {i.name}
                   <Input
                     value={q}

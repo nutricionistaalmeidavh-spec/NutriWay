@@ -161,7 +161,7 @@ export function WeightTrend({ points }: { points: { date: string; value: number 
         {[30, 75, 120].map((n) => (
           <g key={n}>
             <line x1="52" y1={n} x2="335" y2={n} stroke="currentColor" opacity=".2" />
-            <text x="46" y={n + 4} fontSize={11} textAnchor="end" fill="currentColor">
+            <text x="46" y={n + 4} fontSize={12} textAnchor="end" fill="currentColor">
               {kg(min + ((120 - n) * range) / 90)}
             </text>
           </g>

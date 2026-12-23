@@ -2,6 +2,7 @@ import { preference, setDark } from '@/lib/appearance';
 import { api } from '@/lib/api';
 import { useEffect, useState } from 'react';
 import { SyncSettings } from './SyncSettings';
+import { PageTitle } from '@/components/ui/tone-icon';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -59,8 +60,8 @@ export function Settings() {
   }
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="nw-page-title">Configurações</h1>
-      <Card tone="feature" className="gap-3">
+      <PageTitle area="/config">Configurações</PageTitle>
+      <Card className="gap-3">
         <CardTitle>Status do consultório</CardTitle>
         <dl className="nw-status-list">
           <div>
@@ -103,12 +104,12 @@ export function Settings() {
       </Card>
       <Card>
         <CardTitle>Aparência</CardTitle>
-        <label>
+        <label className="flex items-center gap-2.5">
           <input
             type="checkbox"
             defaultChecked={preference('dark')}
             onChange={(e) => setDark(e.target.checked)}
-          />{' '}
+          />
           Usar tema escuro neste dispositivo
         </label>
       </Card>

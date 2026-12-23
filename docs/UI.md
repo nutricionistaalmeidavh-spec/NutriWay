@@ -41,3 +41,33 @@ Tokens ficam num único bloco claro e num único bloco escuro no topo de `apps/w
 - **Celular:** uma barra no topo com busca, ajuda e menu; o conteúdo vem logo depois.
 - **Avisos:** caixa colorida só para resultado de ação ou problema; contagem usa `.nw-quiet`.
 - **Cartões:** lisos, sem degradê nem faixa colorida.
+
+## Fluxo clínico sem redigitação (dez/2026)
+
+- **Relato da anamnese no plano** (`AnamnesisNotes`): mostra o texto original das últimas consultas, com data, no editor e na confirmação de publicação. Os termos sugeridos só viram restrição quando o profissional toca em "Bloquear". Nunca incluir sozinho: o bloqueio compara nomes, e "lactose" não encontra "leite".
+- **Avaliação:** idade (na data da consulta) e sexo vêm do cadastro, com a origem escrita abaixo do campo (`.nw-hint`). Peso e altura anteriores são só referência. Menor de 18 anos abre no protocolo pediátrico.
+- **Plano:** salva sozinho 2,5 s após a última mudança, sem travar a digitação. Rascunho incompleto não é enviado, e uma falha fica escrita no cabeçalho.
+- **Semana e calendário:** carregam ao abrir e ao trocar a data. Qualquer dia escolhido vai para o início do período.
+- **Custos:** um preço por alimento, válido em todas as refeições e alternativas.
+- **Código do portal:** WhatsApp, copiar mensagem ou copiar código. O profissional confere e envia.
+- **Datas de registro** passam por `localInstant`: o banco grava em UTC.
+
+## Cor com função (dez/2026)
+
+A cor diz para onde a ação leva. Mapa em `lib/tones.ts` e `components/ui/tone-icon.tsx`.
+
+| Tom | Área e ações |
+|---|---|
+| Verde | marca, ação principal, confirmar, alimentos |
+| Azul | agenda, reagendar, documentos |
+| Lilás | pacientes e prontuário |
+| Âmbar | planos e rascunhos |
+| Turquesa | planejamento |
+| Vinho | apoio clínico e portal do paciente |
+| Vermelho | bloquear, remover, arquivar e revogar |
+
+- **Verde cheio** continua só na ação principal. As outras usam tom suave (`variant="blue"`, `amber`…).
+- **Cor cheia** (`nw-solid`) fica nos destaques: título da área, indicadores, refeições e macros.
+- **Refeições** têm ícone e cor pelo horário; **macros** têm cor fixa (proteína vinho, carboidrato âmbar, lipídeo azul, fibra turquesa).
+- **Paciente** tem sempre a mesma cor em todas as listas.
+- A cor nunca vai sozinha: há sempre texto ou ícone junto.

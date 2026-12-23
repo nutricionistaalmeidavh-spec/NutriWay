@@ -9,10 +9,23 @@ import {
   type GrowthReference,
 } from '../../../../packages/shared/src/growth';
 const css = 'nw-field w-full';
-export function Pediatric({ onSave }: { onSave: (input: GrowthInput) => Promise<void> }) {
-  const [sex, setSex] = useState<'F' | 'M'>('F'),
-    [months, setMonths] = useState(''),
-    [days, setDays] = useState(''),
+export function Pediatric({
+  onSave,
+  sex: registeredSex,
+  age,
+  weightHint,
+  heightHint,
+}: {
+  onSave: (input: GrowthInput) => Promise<void>;
+  sex?: string | null;
+  age?: { months: number; days: number } | null;
+  weightHint?: string;
+  heightHint?: string;
+}) {
+  const known = registeredSex === 'F' || registeredSex === 'M' ? registeredSex : null;
+  const [sex, setSex] = useState<'F' | 'M'>(known ?? 'F'),
+    [months, setMonths] = useState(age ? String(age.months) : ''),
+    [days, setDays] = useState(age ? String(age.days) : ''),
     [weight, setWeight] = useState(''),
     [height, setHeight] = useState(''),
     [indicator, setIndicator] = useState<GrowthReference['indicator']>('bmi'),
@@ -84,8 +97,14 @@ export function Pediatric({ onSave }: { onSave: (input: GrowthInput) => Promise<
           OMS 2007 · 5–19 anos
         </a>
       </div>
+      <p className="nw-hint">
+        {age ? 'Idade calculada pelo cadastro, na data da consulta.' : 'Sem data de nascimento no cadastro.'}{' '}
+        {known ? 'Sexo conforme o cadastro.' : 'Confira o sexo de referência.'}
+        {weightHint && ' Peso — ' + weightHint.toLowerCase() + '.'}
+        {heightHint && ' Altura — ' + heightHint.toLowerCase() + '.'}
+      </p>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Sexo de referência
           <select
             className={css}
@@ -99,7 +118,7 @@ export function Pediatric({ onSave }: { onSave: (input: GrowthInput) => Promise<
             <option value="M">Masculino</option>
           </select>
         </label>
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Idade completa (meses)
           <Input
             type="number"
@@ -113,7 +132,7 @@ export function Pediatric({ onSave }: { onSave: (input: GrowthInput) => Promise<
           />
         </label>
         {standard === 'WHO2006' && (
-          <label className="text-sm font-semibold">
+          <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
             Idade em dias
             <Input
               type="number"
@@ -125,15 +144,15 @@ export function Pediatric({ onSave }: { onSave: (input: GrowthInput) => Promise<
             />
           </label>
         )}
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Peso (kg)
           <Input type="number" value={weight} onChange={(e) => setWeight(e.target.value)} />
         </label>
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Comprimento/altura (cm)
           <Input type="number" value={height} onChange={(e) => setHeight(e.target.value)} />
         </label>
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Postura
           <select
             className={css}
@@ -147,7 +166,7 @@ export function Pediatric({ onSave }: { onSave: (input: GrowthInput) => Promise<
             <option value="recumbent">Deitado</option>
           </select>
         </label>
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Indicador
           <select
             className={css}
@@ -175,7 +194,7 @@ export function Pediatric({ onSave }: { onSave: (input: GrowthInput) => Promise<
           </select>
         </label>
         {['head', 'arm', 'triceps', 'subscapular'].includes(indicator) && (
-          <label className="text-sm font-semibold">
+          <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
             {['head', 'arm'].includes(indicator) ? 'Circunferência (cm)' : 'Dobra cutânea (mm)'}
             <Input
               type="number"
@@ -187,7 +206,7 @@ export function Pediatric({ onSave }: { onSave: (input: GrowthInput) => Promise<
             />
           </label>
         )}
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Tabela LMS alternativa (TXT/TSV, até 1 MB)
           <input
             type="file"

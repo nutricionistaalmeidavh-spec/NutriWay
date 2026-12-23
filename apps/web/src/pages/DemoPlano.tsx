@@ -104,8 +104,8 @@ export function DemoPlano() {
                 <ClipboardList className="size-9 text-primary" aria-hidden="true" />
                 <CardTitle className="text-xl">Como você quer começar?</CardTitle>
                 <p className="max-w-[520px] text-body leading-relaxed text-muted-foreground">
-                  Experimente um exemplo revisado de recordatório, um modelo ou um plano vazio. O vínculo com
-                  a anamnese real será implementado no núcleo clínico.
+                  Experimente um exemplo revisado de recordatório, um modelo ou um plano vazio. Aqui os dados
+                  são fictícios; em Planos, o relato da anamnese aparece junto.
                 </p>
                 <div className="flex flex-wrap justify-center gap-2.5">
                   <Button size="lg" onClick={() => start('Recordatório de exemplo')}>

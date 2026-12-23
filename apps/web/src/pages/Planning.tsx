@@ -10,6 +10,7 @@ import {
 import { lazy, Suspense, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
+import { localInstant } from '@/lib/instant';
 import { moveItem } from '@/lib/reorder';
 import {
   calendarDates,
@@ -21,6 +22,8 @@ import {
 // Bases de qualidade proteica (~730 KB) só carregam quando o detalhe é aberto.
 const ProteinQuality = lazy(() => import('./ProteinQuality').then((m) => ({ default: m.ProteinQuality })));
 import { Link } from 'react-router-dom';
+import { CalendarDays, CalendarRange, Coins, FlaskConical, MessageCircle, Smartphone } from 'lucide-react';
+import { JournalIcon, PageTitle, ToneIcon } from '@/components/ui/tone-icon';
 import { preferredWorkspace } from '@/lib/workspace-preference';
 import { Button } from '@/components/ui/button';
 import {
@@ -43,6 +46,7 @@ import {
 } from '../../../../packages/shared/src/planning';
 import { nutrientKeys, type Draft, type NutrientKey } from '../../../../packages/shared/src/nutrition';
 import { twoDecimals } from '@/lib/number';
+import { portalMessage, whatsappLink, whatsappNumber } from '@/lib/whatsapp';
 import { journalDays, journalKind, journalText } from '@/lib/journal';
 const css = 'nw-field w-full min-w-0';
 const fmt = (x: number | null | undefined, d = 2) =>
@@ -66,7 +70,7 @@ const label: Record<string, string> = {
   valine: 'Valina',
 };
 type Space = { id: string; nome: string; papel: string };
-type Patient = { id: string; nome: string; arquivado: number };
+type Patient = { id: string; nome: string; arquivado: number; telefone?: string | null };
 type Plan = { id: string; paciente_id: string; titulo: string; estado: string; versao: number };
 type Detail = { id: string; draft: Draft; status: string; summary: Snapshot; snapshot: Snapshot | null };
 type PatientPlan = {
@@ -118,18 +122,22 @@ function N({
     </Field>
   );
 }
-const monday = () => {
-  const d = new Date();
+const isoDay = (d: Date) =>
+  d.getFullYear() +
+  '-' +
+  String(d.getMonth() + 1).padStart(2, '0') +
+  '-' +
+  String(d.getDate()).padStart(2, '0');
+/** Segunda-feira da semana do dia informado (hoje, se vazio). */
+const monday = (day?: string) => {
+  const d = day ? new Date(day + 'T12:00:00') : new Date();
   d.setHours(12, 0, 0, 0);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return (
-    d.getFullYear() +
-    '-' +
-    String(d.getMonth() + 1).padStart(2, '0') +
-    '-' +
-    String(d.getDate()).padStart(2, '0')
-  );
+  return isoDay(d);
 };
+/** Qualquer dia escolhido vale: a semana começa na segunda e o mês, no dia 1. */
+const periodStart = (mode: CalendarMode, day: string) =>
+  !day ? day : mode === 'week' ? monday(day) : mode === 'month' ? day.slice(0, 7) + '-01' : day;
 export function Planning() {
   const [spaces, setSpaces] = useState<Space[]>([]),
     [w, setW] = useState(''),
@@ -157,7 +165,7 @@ export function Planning() {
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <h1 className="nw-page-title">Planejamento nutricional</h1>
+        <PageTitle area="/planejamento">Planejamento nutricional</PageTitle>
         <p className="text-sm text-muted-foreground">
           Laboratório, economia, semana alimentar e acompanhamento do paciente.
         </p>
@@ -179,6 +187,13 @@ export function Planning() {
     </div>
   );
 }
+const tabIcons = {
+  lab: { icon: FlaskConical, tone: 'aqua' },
+  solver: { icon: Coins, tone: 'amber' },
+  week: { icon: CalendarDays, tone: 'blue' },
+  calendar: { icon: CalendarRange, tone: 'lilac' },
+  portal: { icon: Smartphone, tone: 'berry' },
+} as const;
 function Workspace({ w, write }: { w: string; write: boolean }) {
   const target = useDestination(w);
   const base = '/w/' + w;
@@ -249,6 +264,7 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
               if (tab !== t && mayLeave()) setTab(t);
             }}
           >
+            <ToneIcon {...tabIcons[t]} size="sm" className="nw-tab-icon" />
             {
               {
                 lab: 'Laboratório',
@@ -276,7 +292,13 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
           ) : tab === 'calendar' ? (
             <CalendarPlanner base={base} patient={patient} plans={rows} write={write} />
           ) : (
-            <AccessPanel base={base} patient={patient} plans={rows} write={write} />
+            <AccessPanel
+              base={base}
+              patient={patient}
+              person={patients.find((p) => p.id === patient)}
+              plans={rows}
+              write={write}
+            />
           )}
         </div>
       )}
@@ -499,26 +521,45 @@ function Amino({ protein }: { protein: number | null }) {
           }}
         />
       </Field>
-      {essentialGroups.map((k) => (
-        <div key={k} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <N
-            name={label[k] + ' total (mg)'}
-            value={Number.isFinite(amounts[k]) ? amounts[k] : null}
-            onChange={(v) => {
-              setAmounts((old) => ({ ...old, [k]: v ?? NaN }));
-              setReview(false);
-            }}
-          />
-          <N
-            name={label[k] + ' referência (mg/g)'}
-            value={Number.isFinite(ref[k]) ? ref[k] : null}
-            onChange={(v) => {
-              setRef((old) => ({ ...old, [k]: v ?? NaN }));
-              setReview(false);
-            }}
-          />
-        </div>
-      ))}
+      <div className="overflow-x-auto">
+        <table aria-label="Perfil de aminoácidos" className="w-full text-left text-sm">
+          <thead>
+            <tr>
+              <th scope="col">Aminoácido</th>
+              <th scope="col">Total (mg)</th>
+              <th scope="col">Referência (mg/g)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {essentialGroups.map((k) => (
+              <tr key={k}>
+                <td className="p-2">{label[k]}</td>
+                {(
+                  [
+                    ['total (mg)', amounts, setAmounts],
+                    ['referência (mg/g)', ref, setRef],
+                  ] as const
+                ).map(([name, values, setValues]) => (
+                  <td key={name} className="p-1.5 min-w-28">
+                    <Input
+                      aria-label={label[k] + ' ' + name}
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={Number.isFinite(values[k]) ? values[k] : ''}
+                      onChange={(e) => {
+                        const v = e.target.value === '' ? NaN : Number(e.target.value);
+                        setValues((old) => ({ ...old, [k]: v }));
+                        setReview(false);
+                      }}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <label className="flex gap-2 text-sm">
         <input type="checkbox" checked={review} onChange={(e) => setReview(e.target.checked)} />
         Conferi o perfil completo e a adequação da referência à população.
@@ -539,7 +580,7 @@ function Solver({ base, plans, write }: { base: string; plans: Plan[]; write: bo
   return (
     <div className="flex flex-col gap-3">
       <Card>
-        <CardTitle>Otimização discreta de porções</CardTitle>
+        <CardTitle>Otimização de porções e custo</CardTitle>
         <PlanSelect plans={plans} value={id} onChange={setId} />
         {error && <p role="alert">{error}</p>}
       </Card>
@@ -550,6 +591,7 @@ function Solver({ base, plans, write }: { base: string; plans: Plan[]; write: bo
 function SolveEditor({ base, detail, write }: { base: string; detail: Detail; write: boolean }) {
   const snap = detail.snapshot ?? detail.summary;
   const original = snap.meals.flatMap((m) => m.items);
+  const mealNames = snap.meals.flatMap((m) => m.items.map(() => m.name));
   const [items, setItems] = useState<OptimizeItem[]>(() =>
       original.map((i) => ({
         food: i.food,
@@ -570,6 +612,13 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
   const total = items.every((i) => i.pricePerKg !== null)
     ? items.reduce((s, i) => s + (i.pricePerKg! * i.grams) / 1000, 0)
     : null;
+  const changePrice = (food: string, pricePerKg: number | null) => {
+    setItems((old) => old.map((x) => (x.food.id === food ? { ...x, pricePerKg } : x)));
+    setResult(null);
+  };
+  // Um preço por alimento, também nas alternativas; se o alimento já está no plano, vale o mesmo preço.
+  const altPrice = (food: string) =>
+    altPrices[food] ?? items.find((i) => i.food.id === food)?.pricePerKg ?? null;
   const change = (i: number, patch: Partial<OptimizeItem>) => {
     setItems((old) => old.map((x, j) => (i === j ? { ...x, ...patch } : x)));
     setResult(null);
@@ -577,38 +626,46 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
   return (
     <Card className="gap-4">
       <p className="text-sm text-muted-foreground">
-        Busca local e limitada a 50 mil nós. Mantém os alimentos do plano, porções discretas e itens fixados;
-        não substitui alimentos nem relaxa limites. Preços por kg informados por você. Custo mensal:
-        estimativa de 30 dias iguais.
+        Informe o preço por kg de cada alimento. A busca testa até 50 mil combinações das porções abaixo,
+        mantém os alimentos e os itens fixados e respeita os limites. O custo mensal supõe 30 dias iguais.
       </p>
       <ClinicalHelp text="Informe os preços por quilo e os limites nutricionais. Compare a proposta com o custo atual. Criar uma cópia mantém a prescrição original e exige nova revisão." />
-      {items.map((i, j) => (
-        <div key={j} className="nw-solver-row">
-          <div className="min-w-0">
-            <strong>{i.food.name}</strong>
-            <p className="text-caption text-muted-foreground">
-              {fmt(i.grams)} g hoje · opções: {i.options.map((x) => fmt(x, 1) + ' g').join(', ')}
-            </p>
-          </div>
-          <Input
-            aria-label={'Preço/kg ' + i.food.name}
-            placeholder="R$ por kg"
-            type="number"
-            step="any"
-            min="0"
-            value={i.pricePerKg ?? ''}
-            onChange={(e) => change(j, { pricePerKg: e.target.value === '' ? null : Number(e.target.value) })}
-          />
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={i.fixed}
-              onChange={(e) => change(j, { fixed: e.target.checked })}
+      {[...new Set(items.map((i) => i.food.id))].map((food) => {
+        const uses = items.flatMap((item, index) => (item.food.id === food ? [{ item, index }] : []));
+        const { food: info, pricePerKg } = uses[0].item;
+        return (
+          <div key={food} className="nw-solver-row">
+            <strong>{info.name}</strong>
+            <Input
+              aria-label={'Preço/kg ' + info.name}
+              placeholder="R$ por kg"
+              type="number"
+              step="any"
+              min="0"
+              value={pricePerKg ?? ''}
+              onChange={(e) => changePrice(food, e.target.value === '' ? null : Number(e.target.value))}
             />
-            Fixar porção
-          </label>
-        </div>
-      ))}
+            <ul>
+              {uses.map(({ item, index }) => (
+                <li key={index}>
+                  <span>
+                    {mealNames[index]} · {fmt(item.grams)} g hoje · opções:{' '}
+                    {item.options.map((x) => fmt(x, 1) + ' g').join(', ')}
+                  </span>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={item.fixed}
+                      onChange={(e) => change(index, { fixed: e.target.checked })}
+                    />
+                    Fixar porção
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })}
       <div className="grid gap-2 sm:grid-cols-2">
         {nutrientKeys.map((k) => (
           <div key={k} className="rounded-lg border p-3">
@@ -665,20 +722,27 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
           Compara uma alternativa já cadastrada por vez. Mantém as demais porções, os limites rígidos e o
           orçamento. Não aplica alterações ao plano.
         </p>
-        {original.flatMap((i, j) =>
-          (i.alternatives ?? []).map((a, k) => (
-            <div key={j + '-' + k} className="mt-3 grid gap-2 sm:grid-cols-2">
+        {[...new Set(original.flatMap((i) => (i.alternatives ?? []).map((a) => a.food.id)))].map((food) => {
+          const uses = original.flatMap((i) =>
+            (i.alternatives ?? []).filter((a) => a.food.id === food).map((a) => ({ from: i.food.name, a })),
+          );
+          return (
+            <div key={food} className="mt-3 grid gap-2 sm:grid-cols-2">
               <p className="text-sm">
-                {i.food.name} → {a.food.name} · {fmt(a.grams)} g
+                {uses.map(({ from, a }, k) => (
+                  <span key={k} className="block">
+                    {from} → {a.food.name} · {fmt(a.grams)} g
+                  </span>
+                ))}
               </p>
               <N
-                name={'Preço/kg alternativa ' + a.food.name}
-                value={altPrices[j + '-' + k] ?? null}
-                onChange={(v) => setAltPrices((old) => ({ ...old, [j + '-' + k]: v }))}
+                name={'Preço/kg alternativa ' + uses[0].a.food.name}
+                value={altPrice(food)}
+                onChange={(v) => setAltPrices((old) => ({ ...old, [food]: v }))}
               />
             </div>
-          )),
-        )}
+          );
+        })}
         <Button
           className="mt-3"
           variant="outline"
@@ -688,10 +752,10 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
               setSuggestions(
                 substitutionSuggestions(
                   items,
-                  original.map((i, j) =>
-                    (i.alternatives ?? []).map((a, k) => ({
+                  original.map((i) =>
+                    (i.alternatives ?? []).map((a) => ({
                       ...a,
-                      pricePerKg: altPrices[j + '-' + k] ?? null,
+                      pricePerKg: altPrice(a.food.id),
                     })),
                   ),
                   ranges,
@@ -858,7 +922,24 @@ function Weekly({
   useResetOnChange([start], () => {
     setData(null);
     setDays(Array(7).fill(null));
+    setMessage('');
   });
+  useEffect(() => {
+    if (!start) return;
+    let live = true;
+    api<Week>(path + '?start=' + start)
+      .then((r) => {
+        if (!live) return;
+        setData(r);
+        setDays(r.days.map((d) => d.planId));
+      })
+      .catch((e) => {
+        if (live) setMessage(e instanceof Error ? e.message : 'Falha');
+      });
+    return () => {
+      live = false;
+    };
+  }, [path, start]);
   const published = plans.filter((p) => p.estado === 'publicado');
   return (
     <Card className="gap-4">
@@ -874,17 +955,20 @@ function Weekly({
           value={start}
           disabled={busy}
           onChange={(e) => {
-            if (mayLeave()) setStart(e.target.value);
+            if (mayLeave()) setStart(periodStart('week', e.target.value));
           }}
         />
       </Field>
+      {!data && !message && start && <p className="text-sm text-muted-foreground">Carregando a semana…</p>}
       <Button
+        size="sm"
+        variant="ghost"
         disabled={!dates.length || busy}
         onClick={() => {
           if (mayLeave()) void load();
         }}
       >
-        Carregar semana
+        Recarregar semana
       </Button>
       {data && (
         <>
@@ -966,20 +1050,40 @@ function fetchAccess(path: string, journalPath: string) {
 function AccessPanel({
   base,
   patient,
+  person,
   plans,
   write,
 }: {
   base: string;
   patient: string;
+  person?: Patient;
   plans: Plan[];
   write: boolean;
 }) {
+  const [copied, setCopied] = useState('');
   const [plan, setPlan] = useState(''),
     [access, setAccess] = useState<Access[]>([]),
     [journal, setJournal] = useState<Journal | null>(null),
     [code, setCode] = useState(''),
     [message, setMessage] = useState(''),
     [busy, setBusy] = useState(false);
+  const portalText = portalMessage(
+    person?.nome ?? '',
+    window.location.origin + window.location.pathname + '#/paciente',
+    code,
+  );
+  const hideCode = () => {
+    setCode('');
+    setCopied('');
+  };
+  async function copy(done: string, text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(done);
+    } catch {
+      setCopied('Não foi possível copiar. Selecione o código e copie manualmente.');
+    }
+  }
   const path = base + '/patient-access/' + patient;
   const journalPath = base + '/patient-journal/' + patient;
   async function load() {
@@ -1037,18 +1141,51 @@ function AccessPanel({
         </>
       )}
       {code && (
-        <ClinicalDialog title="Código de acesso do paciente" onClose={() => setCode('')}>
-          <div className="rounded-lg border p-3">
-            <p className="text-sm">Código confidencial (copie e entregue por canal seguro):</p>
-            <p className="break-all font-mono select-all">{code}</p>
-            <Button variant="outline" onClick={() => setCode('')}>
+        <ClinicalDialog title="Código de acesso do paciente" onClose={hideCode}>
+          <p className="text-sm">
+            Este código aparece só agora. Quem tiver o código vê o plano do paciente: envie apenas para ele.
+          </p>
+          <p className="rounded-lg bg-muted p-3 break-all font-mono text-sm select-all">{code}</p>
+          <div className="flex flex-wrap gap-2">
+            {!window.nutriwayDesktop && (
+              <Button asChild>
+                <a
+                  href={whatsappLink(person?.telefone, portalText)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <MessageCircle size={17} aria-hidden="true" /> Enviar pelo WhatsApp
+                </a>
+              </Button>
+            )}
+            {!window.nutriwayDesktop && (
+              <Button variant="outline" onClick={() => void copy('Mensagem copiada.', portalText)}>
+                Copiar mensagem
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => void copy('Código copiado.', code)}>
+              Copiar código
+            </Button>
+            <Button variant="ghost" onClick={hideCode}>
               Ocultar código
             </Button>
           </div>
+          {!window.nutriwayDesktop && (
+            <p className="nw-hint">
+              {whatsappNumber(person?.telefone)
+                ? 'A conversa abre com ' + person?.telefone + ', do cadastro. Você confere antes de enviar.'
+                : 'O cadastro não tem um celular válido com DDD: escolha o contato no WhatsApp.'}
+            </p>
+          )}
+          {copied && (
+            <p role="status" data-tone="success">
+              {copied}
+            </p>
+          )}
         </ClinicalDialog>
       )}
       {!window.nutriwayDesktop && (
-        <Button variant="outline" asChild>
+        <Button variant="berry" asChild>
           <Link to="/paciente">Abrir portal do paciente</Link>
         </Button>
       )}
@@ -1056,13 +1193,13 @@ function AccessPanel({
         <div key={a.accessId} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm">
           <span>
             {plans.find((p) => p.id === a.plan_id)?.titulo ?? 'Plano'} ·{' '}
-            {a.revoked_at ? 'acesso revogado' : 'acesso até ' + displayDate(a.expires_at)}
+            {a.revoked_at ? 'acesso revogado' : 'acesso até ' + displayDate(localInstant(a.expires_at))}
             <span className="block text-xs text-muted-foreground">Identificação {a.accessId}</span>
           </span>
           {write && !a.revoked_at && (
             <Button
               size="sm"
-              variant="outline"
+              variant="danger"
               onClick={async () => {
                 if (confirm('Revogar este acesso?'))
                   try {
@@ -1080,7 +1217,7 @@ function AccessPanel({
       ))}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
         <h3 className="font-semibold">Diário e evolução (autorrelato)</h3>
-        <Button size="sm" variant="ghost" onClick={() => void load()}>
+        <Button size="sm" variant="aqua" onClick={() => void load()}>
           Atualizar registros
         </Button>
       </div>
@@ -1101,7 +1238,10 @@ function AccessPanel({
               <h4>{displayDate(day)}</h4>
               {entries.map((r) => (
                 <div key={r.operationId} className="nw-journal-row">
-                  <span>{journalKind(r.kind)}</span>
+                  <span className="flex items-center gap-2">
+                    <JournalIcon kind={r.kind} />
+                    {journalKind(r.kind)}
+                  </span>
                   <div>
                     {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
                       <ClinicalPhoto
@@ -1169,14 +1309,24 @@ function CalendarPlanner({
   );
   const changeMode = (v: CalendarMode) => {
     setMode(v);
-    setStart(
-      v === 'week'
-        ? monday()
-        : v === 'month'
-          ? monday().slice(0, 7) + '-01'
-          : new Date().toISOString().slice(0, 10),
-    );
+    setStart(v === 'week' ? monday() : v === 'month' ? monday().slice(0, 7) + '-01' : isoDay(new Date()));
   };
+  useEffect(() => {
+    if (!start) return;
+    let live = true;
+    api<CalendarData>(path + '?' + new URLSearchParams({ mode, start }))
+      .then((d) => {
+        if (!live) return;
+        setData(d);
+        setIds(d.days.map((x) => x.planId));
+      })
+      .catch((e) => {
+        if (live) setMsg(e instanceof Error ? e.message : 'Falha');
+      });
+    return () => {
+      live = false;
+    };
+  }, [path, mode, start]);
   async function load() {
     setBusy(true);
     setMsg('');
@@ -1245,7 +1395,8 @@ function CalendarPlanner({
         <CardTitle>Cardápios por período</CardTitle>
         {data && (
           <p role="status" className="nw-quiet">
-            {ids.filter(Boolean).length} de {dates.length} dias planejados
+            {ids.filter(Boolean).length} de {dates.length}{' '}
+            {dates.length === 1 ? 'dia planejado' : 'dias planejados'}
             {changed ? ' · Alterações não salvas' : ''}
           </p>
         )}
@@ -1272,18 +1423,21 @@ function CalendarPlanner({
               value={start}
               disabled={busy}
               onChange={(e) => {
-                if (mayLeave()) setStart(e.target.value);
+                if (mayLeave()) setStart(periodStart(mode, e.target.value));
               }}
             />
           </Field>
         </div>
+        {!data && !msg && start && <p className="text-sm text-muted-foreground">Carregando o calendário…</p>}
         <Button
+          size="sm"
+          variant="ghost"
           disabled={!dates.length || busy}
           onClick={() => {
             if (mayLeave()) void load();
           }}
         >
-          Carregar calendário
+          Recarregar calendário
         </Button>
         {data && (
           <>

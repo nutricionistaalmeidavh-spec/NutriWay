@@ -86,6 +86,9 @@ try {
   await page.getByText('Paciente salvo.', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Editar', exact: true }).click();
   await page.getByLabel('Nome do paciente').fill('Paciente revisado UI');
+  await page.getByLabel('Nascimento').fill('1990-12-10');
+  await page.getByLabel('Sexo informado').selectOption('F');
+  await page.getByLabel('Telefone').fill('(16) 99999-1234');
   await page.getByRole('button', { name: 'Salvar paciente' }).click();
   await page.getByRole('button', { name: 'Paciente revisado UI', exact: true }).click();
   await page.getByRole('button', { name: 'Anexos', exact: true }).click();
@@ -123,7 +126,12 @@ try {
   assert.match(await page.getByLabel('Queixa e objetivos').inputValue(), /responsável/);
   await page.getByRole('button', { name: 'Salvar rascunho', exact: true }).click();
   await page.getByText('Rascunho salvo.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: '2. Recordatório e preferências', exact: true }).click();
+  await page.getByLabel('Alergias e restrições clínicas').fill('Alergia a amendoim (grave). Nega outras.');
+  await page.getByText(/^Salvo às /).waitFor();
   await page.getByRole('button', { name: '3. Antropometria', exact: true }).click();
+  // Aniversário no próprio dia da consulta: a idade já conta o ano completo.
+  assert.equal(await page.getByLabel('Idade (anos)').inputValue(), '36');
   await page.getByLabel('Protocolo de dobras').selectOption('pollock7');
   const stage = page.locator('[data-testid="anatomy-3d"][data-ready="true"]');
   await stage.waitFor();
@@ -259,6 +267,13 @@ try {
   await page.getByLabel('Buscar alimento no catálogo').fill('Alimento QA 100');
   await page.getByRole('button', { name: /^Alimento QA 100/ }).click();
   await page.getByLabel('Gramas de Alimento QA 100').fill('150');
+  await page.getByText(/^Salvo às /).waitFor();
+  await page.getByText('Alergia a amendoim (grave). Nega outras.', { exact: true }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /^Bloquear / }).count(), 1);
+  await page.getByRole('button', { name: 'Bloquear amendoim' }).click();
+  await page.getByText('amendoim no plano', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Restrições clínicas (separe por ;)').inputValue(), 'amendoim');
+  await page.getByRole('button', { name: 'Desfazer' }).click();
   await page.getByLabel('Meta diária (kcal)').fill('150');
   await page.getByRole('button', { name: 'Desfazer' }).click();
   assert.equal(await page.getByLabel('Meta diária (kcal)').inputValue(), '');
@@ -366,10 +381,10 @@ try {
   });
   try {
     const requested = page.waitForRequest(weekRoute);
-    await page.getByRole('button', { name: 'Carregar semana' }).click();
+    await page.getByRole('button', { name: 'Recarregar semana' }).click();
     await requested;
     assert.equal(await page.getByLabel('Segunda-feira da semana').isDisabled(), true);
-    assert.equal(await page.getByRole('button', { name: 'Carregar semana' }).isDisabled(), true);
+    assert.equal(await page.getByRole('button', { name: 'Recarregar semana' }).isDisabled(), true);
   } finally {
     releaseWeek();
     await weekFinished;
@@ -382,7 +397,7 @@ try {
   await page.getByText('Alimento QA 100 · 150 g', { exact: true }).waitFor();
   await page.getByRole('button', { name: 'Calendário e variedade' }).click();
   await page.getByLabel('Visualização', { exact: true }).selectOption('day');
-  await page.getByRole('button', { name: 'Carregar calendário' }).click();
+  await page.getByText(/^[01] de 1 dia planejado/).waitFor();
   await page.getByRole('checkbox', { name: 'Plano QA · v1', exact: true }).check();
   await page.getByLabel('Custo diário padrão Plano QA').fill('5');
   await page.getByLabel('Mínimo de planos distintos').fill('1');
@@ -399,6 +414,11 @@ try {
   await grant.waitFor();
   const code = (await grant.textContent()).trim();
   assert.match(code, /^[a-f0-9]{64}$/);
+  const whatsapp = new URL(
+    await page.getByRole('link', { name: 'Enviar pelo WhatsApp' }).getAttribute('href'),
+  );
+  assert.equal(whatsapp.origin + whatsapp.pathname, 'https://wa.me/5516999991234');
+  assert.ok(whatsapp.searchParams.get('text').includes(code));
   await page.getByRole('button', { name: 'Ocultar código' }).click();
   const portal = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {

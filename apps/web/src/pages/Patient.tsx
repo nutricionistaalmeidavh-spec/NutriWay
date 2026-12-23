@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { ClinicalPhoto, ClinicalDialog, WeightTrend } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { JournalIcon, MealIcon } from '@/components/ui/tone-icon';
 import { journalDays, journalKind, journalText } from '@/lib/journal';
 import { displayDate } from '@/lib/journey';
 import {
@@ -112,9 +113,12 @@ function PlanView({ plan }: { plan: Plan }) {
       <h2 className="text-lg font-semibold">{plan.title}</h2>
       {plan.meals.map((m, i) => (
         <Card key={i} className="gap-2">
-          <CardTitle>
-            {m.name} {m.time && '· ' + m.time}
-          </CardTitle>
+          <div className="flex items-center gap-2.5 pb-1">
+            <MealIcon time={m.time} />
+            <CardTitle>
+              {m.name} {m.time && '· ' + m.time}
+            </CardTitle>
+          </div>
           {m.items.map((x, j) => (
             <div key={j} className="border-b pb-2 last:border-b-0">
               <p className="flex items-baseline justify-between gap-3">
@@ -670,7 +674,10 @@ export function PatientPortal() {
                         <h3>{displayDate(date)}</h3>
                         {entries.map((r) => (
                           <div key={r.operationId} className="nw-journal-row">
-                            <span>{journalKind(r.kind)}</span>
+                            <span className="flex items-center gap-2">
+                              <JournalIcon kind={r.kind} />
+                              {journalKind(r.kind)}
+                            </span>
                             <div>
                               {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
                                 <ClinicalPhoto

@@ -5,13 +5,16 @@ import {
   useDestination,
   useDraftGuard,
   mayLeave,
+  displayDate,
 } from '@/lib/journey';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
+import { localInstant } from '@/lib/instant';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
 import { Button } from '@/components/ui/button';
+import { PageTitle } from '@/components/ui/tone-icon';
 import { ClinicalDialog } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -109,7 +112,9 @@ export function SupportDocuments({ mode }: { mode: 'support' | 'documents' }) {
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <h1 className="nw-page-title">{mode === 'support' ? 'Apoio clínico' : 'Documentos e relatórios'}</h1>
+        <PageTitle area={mode === 'support' ? '/apoio' : '/documentos'}>
+          {mode === 'support' ? 'Apoio clínico' : 'Documentos e relatórios'}
+        </PageTitle>
         <p className="text-sm text-muted-foreground">
           Revisão profissional obrigatória. Nenhuma informação é enviada a serviços externos.
         </p>
@@ -370,7 +375,7 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
           {journal?.adherence.completeDays ?? 'indisponível'}
         </p>
         {reviewSupport(input).map((r) => (
-          <div className="rounded-lg border p-3" key={r.id}>
+          <div className="border-t pt-3" key={r.id}>
             <strong>
               {r.title} ·{' '}
               {r.status === 'review'
@@ -389,7 +394,7 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
           Transcreva resultado e intervalo do laudo. Não há limites universais nem interpretação diagnóstica
           automática.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {(Object.keys(marker) as (keyof typeof marker)[]).map((k) => (
             <Field
               key={k}
@@ -448,7 +453,14 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
           {protocolSources[specialty].review}
           <br />
           <strong>Fonte:</strong> {protocolSources[specialty].source} ·{' '}
-          <span className="break-all">{protocolSources[specialty].url}</span>
+          <a
+            className="break-all text-primary underline"
+            href={protocolSources[specialty].url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {protocolSources[specialty].url}
+          </a>
         </p>
         <p className="text-sm text-muted-foreground">
           Lista de revisão; salve para conservar a seleção. Não substitui protocolo clínico validado.
@@ -632,7 +644,7 @@ function Documents({
             lines.unshift('Peso registrado: ' + fmt(inputs.weight) + ' kg');
           if (typeof values.limitations === 'string') lines.push(values.limitations);
           sections.push({
-            title: item.created_at,
+            title: displayDate(localInstant(item.created_at)),
             lines: lines.length ? lines : ['Sem indicadores compatíveis neste protocolo.'],
           });
         }
@@ -688,7 +700,7 @@ function Documents({
       <Card className="gap-3 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle>Preparar documento</CardTitle>
-          <Button variant="outline" onClick={() => setBrandOpen(true)}>
+          <Button variant="lilac" onClick={() => setBrandOpen(true)}>
             Identidade visual
           </Button>
         </div>
@@ -736,7 +748,7 @@ function Documents({
                   className="max-h-24 max-w-40 object-contain"
                 />
                 <Button
-                  variant="outline"
+                  variant="danger"
                   disabled={brandBusy}
                   onClick={() => setBrand((old) => ({ ...old, logo: '' }))}
                 >

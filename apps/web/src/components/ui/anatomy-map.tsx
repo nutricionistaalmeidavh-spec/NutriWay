@@ -395,7 +395,7 @@ export function AnatomyMap({
                     onChange={(e) => onChange(g.key, e.target.value)}
                   />
                   {invalid && (
-                    <p id={uid + '-error-' + g.key} className="text-[10px] text-destructive">
+                    <p id={uid + '-error-' + g.key} className="text-xs text-destructive">
                       0 &lt; mm ≤ 100
                     </p>
                   )}

@@ -10,13 +10,17 @@ import {
 } from '@/lib/journey';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
+import { AnamnesisNotes, useAnamnesisNotes } from './AnamnesisNotes';
 import { moveItem } from '@/lib/reorder';
 import { origin, sourceLabel } from '@/lib/food-source';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
 import { ChevronDown, ChevronRight, GripVertical, Plus, Undo2, ShieldCheck, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ClinicalDialog, Coverage, ClinicalHelp, RowMenu } from '@/components/ui/clinical-surfaces';
+import { MealIcon, PageTitle, type Area } from '@/components/ui/tone-icon';
+import { macroTone, tones } from '@/lib/tones';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -171,10 +175,12 @@ function useWorkspace() {
   };
 }
 function NutritionShell({
+  area,
   title,
   description,
   children,
 }: {
+  area: Area;
   title: string;
   description: string;
   children: (w: string, write: boolean) => ReactNode;
@@ -183,7 +189,7 @@ function NutritionShell({
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header>
-        <h1 className="nw-page-title">{title}</h1>
+        <PageTitle area={area}>{title}</PageTitle>
         <p className="text-sm text-muted-foreground">{description}</p>
       </header>
       {w.loading ? (
@@ -206,6 +212,7 @@ function NutritionShell({
 export function Foods() {
   return (
     <NutritionShell
+      area="/alimentos"
       title="Alimentos e receitas"
       description="TACO 2011 · composição por 100 g · catálogo offline e alimentos do consultório"
     >
@@ -295,7 +302,9 @@ function FoodSearch({ w, onPick }: { w: string; onPick: (f: Food) => void }) {
               </span>
             </button>
           ))}
-          {!c.items.length && <p className="text-sm">Nenhum alimento encontrado.</p>}
+          {!c.items.length && (
+            <p className="text-sm">{c.q.trim() ? 'Nenhum alimento encontrado.' : 'Buscando alimentos…'}</p>
+          )}
         </div>
       )}
       <div className="flex items-center justify-between gap-2 text-xs">
@@ -689,7 +698,7 @@ function NewFood({ busy, onSave }: { busy: boolean; onSave: (data: unknown) => v
             value={m.grams}
             onChange={(v) => setMeasures((old) => old.map((x, j) => (i === j ? { ...x, grams: v } : x)))}
           />
-          <Button variant="outline" onClick={() => setMeasures((old) => old.filter((_, j) => i !== j))}>
+          <Button variant="danger" onClick={() => setMeasures((old) => old.filter((_, j) => i !== j))}>
             Remover
           </Button>
         </div>
@@ -738,7 +747,8 @@ function Recipe({ w, busy, onSave }: { w: string; busy: boolean; onSave: (data: 
     <Card className="gap-4">
       <CardTitle>Ficha técnica de preparação</CardTitle>
       <p className="text-sm text-muted-foreground">
-        {ingredients.length} ingredientes · {servings ?? '—'} porções ·{' '}
+        {ingredients.length} {ingredients.length === 1 ? 'ingrediente' : 'ingredientes'} · {servings ?? '—'}{' '}
+        {servings === 1 ? 'porção' : 'porções'} ·{' '}
         {yieldGrams && servings
           ? fmt(yieldGrams / servings) + ' g por porção'
           : 'Informe o rendimento e as porções'}
@@ -777,7 +787,7 @@ function Recipe({ w, busy, onSave }: { w: string; busy: boolean; onSave: (data: 
           <p className="text-sm self-end">
             FC: {i.grams > 0 ? fmt((i.grossGrams ?? i.grams) / i.grams) : '—'}
           </p>
-          <Button variant="outline" onClick={() => setIngredients((old) => old.filter((_, k) => j !== k))}>
+          <Button variant="danger" onClick={() => setIngredients((old) => old.filter((_, k) => j !== k))}>
             Remover
           </Button>
         </div>
@@ -914,6 +924,7 @@ function fetchPlanContext(base: string) {
 export function DietPlans() {
   return (
     <NutritionShell
+      area="/dietas"
       title="Planos alimentares"
       description="Editor clínico · composição rastreável · revisão profissional antes da publicação"
     >
@@ -1183,7 +1194,13 @@ function Plans({ w, write }: { w: string; write: boolean }) {
                       {r.paciente} · versão {r.versao}
                     </p>
                   </div>
-                  <span className="rounded-full border px-3 py-1 text-xs">{r.estado}</span>
+                  <Badge
+                    variant={
+                      r.estado === 'rascunho' ? 'warning' : r.estado === 'publicado' ? 'secondary' : 'muted'
+                    }
+                  >
+                    {r.estado}
+                  </Badge>
                 </button>
               ))
             ) : (
@@ -1228,7 +1245,10 @@ function PlanEditor({
         ),
     ),
     [history, setHistory] = useState<Draft[]>([]),
-    [dirty, setDirty] = useState(false),
+    [saved, setSaved] = useState(detail.draft),
+    [autosaving, setAutosaving] = useState(false),
+    [lastSaved, setLastSaved] = useState(''),
+    [retry, setRetry] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
@@ -1240,6 +1260,8 @@ function PlanEditor({
   const [collapsedMeals, setCollapsedMeals] = useState<number[]>([]);
   const [dragMeal, setDragMeal] = useState<number | null>(null);
   const editable = write && detail.status === 'rascunho';
+  const dirty = draft !== saved;
+  const anamnesis = useAnamnesisNotes('/w/' + w, detail.patientId);
   useDraftGuard(dirty, 'Há alterações não salvas no plano de ' + patientName + '.', busy);
   const [dragFood, setDragFood] = useState<{ meal: number; item: number } | null>(null);
   const remember = (f: Food) => setFoods((old) => new Map(old).set(f.id, f));
@@ -1248,7 +1270,6 @@ function PlanEditor({
     setHistory((old) => [...old.slice(-39), draft]);
     setDraft(fn(draft));
     setPicker(null);
-    setDirty(true);
     setIncomplete(false);
     setTargets(false);
   };
@@ -1285,6 +1306,7 @@ function PlanEditor({
     }
   }
   async function save() {
+    const sent = draft;
     const r = await api<Summary & { revision: number }>(path, 'PUT', {
       revision,
       draft: {
@@ -1295,10 +1317,38 @@ function PlanEditor({
     });
     setRevision(r.revision);
     setSummarySaved(r);
-    setDirty(false);
-    setNotice('Rascunho salvo.');
+    setSaved(sent);
+    setRetry(false);
+    setLastSaved('Salvo às ' + new Date().toLocaleTimeString('pt-BR'));
     return r.revision;
   }
+  // Título, refeições e quantidades incompletos ficam na tela até o profissional terminar de preencher.
+  const complete = !!current && !!draft.title.trim() && draft.meals.every((m) => m.name.trim());
+  useEffect(() => {
+    if (!editable || !dirty || busy || retry || !complete) return;
+    const timer = setTimeout(() => {
+      setBusy(true);
+      setAutosaving(true);
+      void save()
+        .catch(() => setRetry(true))
+        .finally(() => {
+          setAutosaving(false);
+          setBusy(false);
+        });
+    }, 2500);
+    return () => clearTimeout(timer);
+  });
+  const saveStatus = !editable
+    ? ''
+    : autosaving
+      ? 'Salvando…'
+      : retry
+        ? 'Não foi possível salvar. Use Salvar rascunho.'
+        : dirty
+          ? complete
+            ? 'Alterações a salvar…'
+            : 'Complete título, refeições e quantidades para salvar'
+          : lastSaved;
   function pick(f: Food) {
     if (!picker) return;
     remember(f);
@@ -1342,7 +1392,9 @@ function PlanEditor({
             <h1 className="text-xl font-semibold">{draft.title}</h1>
             <p className="text-sm text-muted-foreground">
               Versão {detail.version} · revisão {revision} · {detail.status}
-              {dirty ? ' · alterações não salvas' : ''}
+            </p>
+            <p role="status" className="nw-quiet nw-save-status" data-failed={retry}>
+              {saveStatus}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1360,6 +1412,7 @@ function PlanEditor({
                 onClick={() =>
                   void run(async () => {
                     await save();
+                    setNotice('Rascunho salvo.');
                   })
                 }
               >
@@ -1367,7 +1420,7 @@ function PlanEditor({
               </Button>
             )}
             {!editable && (
-              <Button asChild>
+              <Button variant="blue" asChild>
                 <Link to="/documentos" state={{ workspace: w, patient: detail.patientId, plan: detail.id }}>
                   Preparar documento
                 </Link>
@@ -1380,7 +1433,6 @@ function PlanEditor({
                 onClick={() => {
                   setDraft(history[history.length - 1]);
                   setHistory((h) => h.slice(0, -1));
-                  setDirty(true);
                   setIncomplete(false);
                   setTargets(false);
                 }}
@@ -1391,7 +1443,7 @@ function PlanEditor({
             )}
             {write && (
               <Button
-                variant="outline"
+                variant="lilac"
                 disabled={busy || dirty}
                 onClick={() =>
                   void run(async () => {
@@ -1424,7 +1476,7 @@ function PlanEditor({
             </strong>
             <span>Meta {draft.targetKcal == null ? 'não definida' : fmt(draft.targetKcal) + ' kcal'}</span>
             {(['protein', 'carb', 'fat'] as const).map((k) => (
-              <span key={k}>
+              <span key={k} className={'nw-macro ' + tones[macroTone[k]]}>
                 <span className="nw-macro-full">{labels[k]}</span>
                 <abbr className="nw-macro-short" title={labels[k]}>
                   {{ protein: 'Prot.', carb: 'Carb.', fat: 'Lip.' }[k]}
@@ -1462,7 +1514,7 @@ function PlanEditor({
         </p>
       )}
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_310px]">
-        <fieldset disabled={!editable || busy} className="flex min-w-0 flex-col gap-4">
+        <fieldset disabled={!editable || (busy && !autosaving)} className="flex min-w-0 flex-col gap-4">
           <Card className="gap-3">
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_170px]">
               <TextField
@@ -1494,6 +1546,20 @@ function PlanEditor({
                 />
               </Field>
             </div>
+            <AnamnesisNotes
+              state={anamnesis}
+              restrictions={draft.restrictions}
+              onAdd={
+                editable
+                  ? (term) =>
+                      update((d) => ({
+                        ...d,
+                        reviewed: false,
+                        restrictions: [...split(d.restrictions.join(';')), term],
+                      }))
+                  : undefined
+              }
+            />
             <Field label="Orientações">
               <textarea
                 className={css}
@@ -1509,7 +1575,7 @@ function PlanEditor({
                   {draft.periodization ? draft.periodization.label : 'opcional · não configurada'}
                 </span>
               </p>
-              <Button size="sm" variant="outline" onClick={() => setPeriodOpen(true)}>
+              <Button size="sm" variant="aqua" onClick={() => setPeriodOpen(true)}>
                 Configurar periodização
               </Button>
             </div>
@@ -1630,7 +1696,7 @@ function PlanEditor({
                     Mapear
                   </Button>
                   <Button
-                    variant="ghost"
+                    variant="danger"
                     onClick={() => {
                       if (confirm('Excluir este item do recordatório do plano?'))
                         update((d) => ({
@@ -1679,6 +1745,9 @@ function PlanEditor({
                 >
                   {collapsedMeals.includes(mi) ? <ChevronRight size={18} /> : <ChevronDown size={18} />}
                 </Button>
+                <span className="nw-meal-icon">
+                  <MealIcon time={m.time} />
+                </span>
                 <Input
                   aria-label={'Nome da refeição ' + (mi + 1)}
                   className="nw-meal-name"
@@ -1937,8 +2006,8 @@ function PlanEditor({
                 {editable && (
                   <Button
                     size="sm"
-                    variant="ghost"
-                    className="mt-2 self-start text-primary"
+                    variant="green"
+                    className="mt-2 self-start"
                     onClick={() => setPicker({ meal: mi })}
                   >
                     <Plus size={16} />
@@ -1979,7 +2048,10 @@ function PlanEditor({
             {summary ? (
               nutrientKeys.map((k) => (
                 <div key={k} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm">{labels[k]}</span>
+                  <span className="flex items-center gap-2 text-sm">
+                    <span aria-hidden="true" className={'nw-swatch ' + tones[macroTone[k]]} />
+                    {labels[k]}
+                  </span>
                   <strong>
                     <TotalValue total={summary.totals[k]} />
                   </strong>
@@ -2097,6 +2169,7 @@ function PlanEditor({
                   <p>
                     A versão publicada ficará bloqueada para edição. Confirme somente após revisão clínica.
                   </p>
+                  <AnamnesisNotes state={anamnesis} restrictions={draft.restrictions} />
                   {error && <p role="alert">{error}</p>}
                   <Button
                     disabled={busy}
