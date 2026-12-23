@@ -215,9 +215,10 @@ async function validateClinicalReplica(data: Replica) {
     const d = drafts.get(row.id);
     if (!d) return fail(400, 'Prescrição sem rascunho correspondente');
     const draft = parseDraft(JSON.parse(String(d.draft_json)));
-    const summary = planSummary(draft, foods);
     if (row.estado === 'publicado' || row.estado === 'arquivado') {
       const snap = JSON.parse(String(row.snapshot_json));
+      // Publicado antes dos grupos de restrição: confere pela regra da época e fica como está.
+      const summary = planSummary(draft, foods, snap?.restrictionRules === undefined);
       if (
         !snap ||
         snap.schemaVersion !== 1 ||
@@ -234,13 +235,14 @@ async function validateClinicalReplica(data: Replica) {
       if (
         ((summary.incomplete || summary.unknownAllergens.length) &&
           snap.review?.acceptedIncomplete !== true) ||
-        (summary.targetWarnings.length && snap.review?.acceptedTargetConflict !== true)
+        (summary.targetWarnings.length && snap.review?.acceptedTargetConflict !== true) ||
+        (summary.labelCheck?.length && snap.review?.acceptedLabelCheck !== true)
       )
         return fail(400, 'Prescrição sem revisão obrigatória');
       for (const [key, val] of Object.entries(summary))
         if (stableJson(snap[key]) !== stableJson(val))
           return fail(400, 'Snapshot não confere com o cálculo local');
-    }
+    } else planSummary(draft, foods);
   }
   for (const row of data.patient_journal) {
     const day = String(row.day);

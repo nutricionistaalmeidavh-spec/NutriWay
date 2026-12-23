@@ -1,3 +1,5 @@
+import { restrictionGroupsOf } from '../../../../packages/shared/src/restrictions.ts';
+
 const negative =
   /^(?:nenhum|nega\b|nada\b|sem (?:alergia|restri|intoler|avers|queixa|relato|particular)|n[ãa]o (?:h[áa]|tem|possui|relat|inform|refere|apresenta))/i;
 const lead =
@@ -13,7 +15,8 @@ export function restrictionTerms(text: string) {
     const phrase = part.replace(/^\s*[a-zà-ú ]+:\s*/i, '').trim();
     if (!phrase || negative.test(phrase)) continue;
     const term = phrase.replace(lead, '').trim();
-    if (term.length < 3 || term.length > 40 || term.split(/\s+/).length > 4) continue;
+    const group = restrictionGroupsOf(term).length > 0;
+    if (term.length < 3 || term.length > 40 || (!group && term.split(/\s+/).length > 4)) continue;
     if (/^(?:derivados|outros|etc|similares)$/i.test(term)) continue;
     terms.set(term.toLocaleLowerCase('pt-BR'), term);
   }

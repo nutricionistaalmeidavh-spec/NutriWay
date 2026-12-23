@@ -280,6 +280,38 @@ try {
   await page.getByLabel('Meta diária (kcal)').fill('150');
   await page.getByLabel('Restrições clínicas (separe por ;)').fill('Alimento QA');
   await page.getByText('Restrições identificadas — publicação bloqueada').waitFor();
+  await page.getByLabel('Restrições clínicas (separe por ;)').fill('lactose');
+  await page.getByText(/^Lactose \(intolerância\): bloqueia/).waitFor();
+  const publish = page.getByRole('button', { name: 'Publicar versão' });
+  const addFood = async (search, name) => {
+    await page.getByRole('button', { name: 'Adicionar alimento', exact: true }).click();
+    await page.getByLabel('Buscar alimento no catálogo').fill(search);
+    await page.getByRole('button', { name }).first().click();
+  };
+  await addFood('Leite, de vaca, integral', /^Leite, de vaca, integral/);
+  await page.getByText('Leite, de vaca, integral · lactose', { exact: true }).waitFor();
+  await page.getByText('Restrições identificadas — publicação bloqueada').waitFor();
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  await addFood('Iogurte, natural', /^Iogurte, natural/);
+  await page.getByText('Confira o rótulo antes de publicar', { exact: true }).waitFor();
+  assert.equal(await page.getByText('Restrições identificadas — publicação bloqueada').count(), 0);
+  await page.getByLabel('Revisei alimentos, porções, substituições, restrições e recordatório.').check();
+  for (const label of ['Reconheço dados ausentes e revisei as fontes.', 'Revisei diferenças das metas.'])
+    if (await page.getByLabel(label).count()) await page.getByLabel(label).check();
+  assert.equal(await publish.isDisabled(), true);
+  await page.getByLabel('Conferi o rótulo do alimento listado em Revisão clínica.').check();
+  assert.equal(await publish.isEnabled(), true);
+  await page.screenshot({ path: 'artifacts/clinical/rotulo.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'artifacts/clinical/rotulo-celular.png', fullPage: true });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.getByRole('button', { name: 'Desfazer' }).click();
+  assert.equal(
+    await page.getByLabel('Conferi o rótulo do alimento listado em Revisão clínica.').isChecked(),
+    false,
+  );
+  await page.getByRole('button', { name: 'Desfazer' }).click();
   await page.getByLabel('Restrições clínicas (separe por ;)').fill('');
   await page.getByLabel('Revisei alimentos, porções, substituições, restrições e recordatório.').check();
   await page.getByRole('button', { name: 'Salvar rascunho', exact: true }).click();

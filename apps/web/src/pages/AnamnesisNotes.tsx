@@ -97,8 +97,8 @@ export function AnamnesisNotes({
           )}
           {onAdd && terms.length > 0 && (
             <p className="text-xs">
-              O bloqueio procura o termo no nome, na marca e nos alérgenos do alimento. Para lactose ou
-              glúten, inclua também os alimentos, como leite e trigo.
+              Glúten, leite e lactose bloqueiam todos os alimentos do grupo. Os outros termos são procurados
+              no nome, na marca e nos alérgenos do alimento.
             </p>
           )}
         </div>

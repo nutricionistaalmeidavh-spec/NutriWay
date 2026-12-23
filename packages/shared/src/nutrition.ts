@@ -1,4 +1,5 @@
 import type { Periodization } from './consolidation.ts';
+import { groupStatus, restrictionGroupsOf, RESTRICTION_RULES } from './restrictions.ts';
 export const nutrientKeys = ['kcal', 'protein', 'carb', 'fat', 'fiber'] as const;
 export type NutrientKey = (typeof nutrientKeys)[number];
 export type Nutrients = Record<NutrientKey, number | null>;
@@ -91,8 +92,26 @@ export function matchingTerms(food: Food, terms: string[]): string[] {
     );
   });
 }
-export function planSummary(draft: Draft, foods: Map<string, Food>) {
+/** Restrições do paciente: glúten, leite e lactose valem pelo grupo; os demais termos, pelo nome. */
+export function restrictionHits(food: Food, terms: string[]) {
+  const blocked: string[] = [],
+    check: string[] = [];
+  for (const term of terms) {
+    const groups = restrictionGroupsOf(term);
+    if (!groups.length) {
+      if (matchingTerms(food, [term]).length) blocked.push(term);
+      continue;
+    }
+    const found = groups.map((g) => groupStatus(food, g));
+    if (found.includes('block')) blocked.push(term);
+    else if (found.includes('check')) check.push(term);
+  }
+  return { blocked, check };
+}
+/** `legacy` refaz a conta de planos publicados antes dos grupos, que ficam como estavam. */
+export function planSummary(draft: Draft, foods: Map<string, Food>, legacy = false) {
   const restrictions: string[] = [],
+    labelCheck: string[] = [],
     aversions: string[] = [],
     unknown = new Set<string>(),
     targetWarnings: string[] = [];
@@ -102,7 +121,11 @@ export function planSummary(draft: Draft, foods: Map<string, Food>) {
     return f;
   };
   const inspect = (f: Food) => {
-    for (const t of matchingTerms(f, draft.restrictions)) restrictions.push(f.name + ' · ' + t);
+    const hits = legacy
+      ? { blocked: matchingTerms(f, draft.restrictions), check: [] }
+      : restrictionHits(f, draft.restrictions);
+    for (const t of hits.blocked) restrictions.push(f.name + ' · ' + t);
+    for (const t of hits.check) labelCheck.push(f.name + ' · ' + t);
     for (const t of matchingTerms(f, draft.aversions)) aversions.push(f.name + ' · ' + t);
     if (f.allergens === null) unknown.add(f.name);
   };
@@ -168,6 +191,7 @@ export function planSummary(draft: Draft, foods: Map<string, Food>) {
     totals,
     meals,
     restrictions: [...new Set(restrictions)],
+    ...(legacy ? {} : { labelCheck: [...new Set(labelCheck)], restrictionRules: RESTRICTION_RULES }),
     aversions: [...new Set(aversions)],
     unknownAllergens: [...unknown],
     targetWarnings,

@@ -1,4 +1,11 @@
-import { nutrientKeys, matchingTerms, type Food, type Total, type NutrientKey } from './nutrition.ts';
+import {
+  nutrientKeys,
+  matchingTerms,
+  restrictionHits,
+  type Food,
+  type Total,
+  type NutrientKey,
+} from './nutrition.ts';
 export type Snapshot = {
   meals: {
     name: string;
@@ -88,6 +95,7 @@ export type OptimizeInput = {
   items: OptimizeItem[];
   limits: Partial<Record<NutrientKey, { min: number; max: number }>>;
   restrictions: string[];
+  aversions?: string[];
   budget?: number;
   maxNodes?: number;
 };
@@ -107,7 +115,8 @@ function unknownRecipeAllergens(food: Food, depth = 0): boolean {
   );
 }
 export function optimize(input: OptimizeInput): OptimizeResult {
-  const { items, limits, restrictions, budget } = input;
+  const { items, limits, restrictions, aversions = [], budget } = input;
+  const terms = restrictions.length + aversions.length;
   const maxNodes = Math.min(100000, Math.max(1, input.maxNodes ?? 50000));
   if (
     !items.length ||
@@ -132,7 +141,9 @@ export function optimize(input: OptimizeInput): OptimizeResult {
   if (
     items.some(
       (i) =>
-        (restrictions.length && unknownRecipeAllergens(i.food)) || matchingTerms(i.food, restrictions).length,
+        (terms && unknownRecipeAllergens(i.food)) ||
+        restrictionHits(i.food, restrictions).blocked.length ||
+        matchingTerms(i.food, aversions).length,
     )
   )
     return {
