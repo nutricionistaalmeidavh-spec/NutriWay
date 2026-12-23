@@ -87,7 +87,7 @@ const localDay = () => {
   const d = new Date();
   return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
-const fieldClass = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const fieldClass = 'nw-field w-full';
 const fmt = (n: number | null | undefined, d = 1) =>
   n == null || !Number.isFinite(n)
     ? 'Não calculado'
@@ -476,9 +476,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header>
-        <h1 className="text-2xl font-bold">
-          {agendaOnly ? 'Agenda de atendimentos' : 'Consultório NutriWay'}
-        </h1>
+        <h1 className="nw-page-title">{agendaOnly ? 'Agenda de atendimentos' : 'Consultório NutriWay'}</h1>
         <p className="text-sm text-muted-foreground">
           {agendaOnly
             ? 'Filtre por período ou abra um atendimento para continuar.'
@@ -863,10 +861,25 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                     <p role="status">Busca remota indisponível. Exibindo os dados carregados.</p>
                   )}
                   {patientPage.items.map((p) => (
-                    <div className="flex flex-wrap items-center gap-2 border-b py-2" key={p.id}>
+                    <div className="nw-row" key={p.id}>
+                      <span
+                        aria-hidden="true"
+                        className={
+                          'nw-initials ' + (p.arquivado ? 'bg-muted text-muted-foreground' : 'nw-mint')
+                        }
+                      >
+                        {p.nome
+                          .replace(/\(.*?\)/g, '')
+                          .trim()
+                          .split(/\s+/)
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((w) => w[0]?.toUpperCase())
+                          .join('')}
+                      </span>
                       <button
                         disabled={busy}
-                        className="min-w-0 flex-[1_1_12rem] text-left font-semibold text-primary hover:underline"
+                        className="min-w-0 flex-[1_1_10rem] text-left font-semibold text-foreground hover:text-primary hover:underline"
                         onClick={() => openProfile(p.id)}
                       >
                         {p.nome}
@@ -875,7 +888,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       {write && (
                         <Button
                           size="sm"
-                          variant="outline"
+                          variant="ghost"
                           disabled={busy}
                           onClick={() => {
                             setPatientDialog(true);
@@ -893,7 +906,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       {write && (
                         <Button
                           size="sm"
-                          variant="outline"
+                          variant="ghost"
                           disabled={busy}
                           onClick={() => {
                             if (
@@ -1169,47 +1182,58 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               )}
               <div className="max-h-96 overflow-y-auto">
                 {schedule.items.map((c) => (
-                  <div key={c.id} className="flex flex-wrap items-center gap-2 border-b p-2">
+                  <div key={c.id} className="nw-row">
                     <button
-                      className="min-w-0 flex-[1_1_16rem] rounded-lg p-2 text-left hover:bg-accent"
+                      className="min-w-0 flex-[1_1_14rem] text-left"
                       onClick={() => {
                         if (mayLeave()) void run(() => openConsult(c.id));
                       }}
                     >
-                      <strong>{c.nome}</strong>
-                      <p className="text-sm">
-                        {displayDateTime(c.data)} · {c.estado} · {c.confirmation ?? 'pendente'}
+                      <strong className="hover:text-primary">{c.nome}</strong>
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
+                        <span className="tabular-nums">{displayDateTime(c.data)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>{c.estado}</span>
+                        <span aria-hidden="true">·</span>
+                        <span
+                          className={
+                            'rounded-full px-2 py-px text-xs font-semibold ' +
+                            (c.confirmation === 'confirmada' ? 'nw-mint' : 'nw-warning')
+                          }
+                        >
+                          {c.confirmation ?? 'pendente'}
+                        </span>
                       </p>
                     </button>
                     {write && c.estado === 'rascunho' && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => {
-                          setNewDate(c.data.slice(0, 16));
-                          setReschedule(c);
-                        }}
-                      >
-                        Reagendar consulta
-                      </Button>
-                    )}
-                    {write && c.estado === 'rascunho' && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() =>
-                          void run(async () => {
-                            await api(base + '/consultations/' + c.id + '/confirmation', 'POST', {
-                              status: c.confirmation === 'confirmada' ? 'pendente' : 'confirmada',
-                            });
-                            await refresh();
-                          })
-                        }
-                      >
-                        {c.confirmation === 'confirmada' ? 'Desconfirmar' : 'Confirmar'}
-                      </Button>
+                      <span className="flex shrink-0 flex-wrap gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => {
+                            setNewDate(c.data.slice(0, 16));
+                            setReschedule(c);
+                          }}
+                        >
+                          Reagendar consulta
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(async () => {
+                              await api(base + '/consultations/' + c.id + '/confirmation', 'POST', {
+                                status: c.confirmation === 'confirmada' ? 'pendente' : 'confirmada',
+                              });
+                              await refresh();
+                            })
+                          }
+                        >
+                          {c.confirmation === 'confirmada' ? 'Desconfirmar' : 'Confirmar'}
+                        </Button>
+                      </span>
                     )}
                   </div>
                 ))}

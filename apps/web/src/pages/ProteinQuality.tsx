@@ -15,7 +15,7 @@ import { literatureEvidence } from '../../../../packages/shared/src/protein-lite
 import { ilealEvidence } from '../../../../packages/shared/src/protein-ileal';
 import { bundledEvidence } from '../../../../packages/shared/src/protein-evidence';
 import type { Snapshot } from '../../../../packages/shared/src/planning';
-const css = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const css = 'nw-field w-full';
 const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const labels = {
   histidine: 'Histidina',

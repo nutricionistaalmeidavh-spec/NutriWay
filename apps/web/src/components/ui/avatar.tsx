@@ -6,7 +6,7 @@ function Avatar({ className, ...props }: React.ComponentProps<typeof AvatarPrimi
   return (
     <AvatarPrimitive.Root
       data-slot="avatar"
-      className={cn('relative flex size-[42px] shrink-0 overflow-hidden rounded-[14px]', className)}
+      className={cn('relative flex size-[42px] shrink-0 overflow-hidden rounded-lg', className)}
       {...props}
     />
   );

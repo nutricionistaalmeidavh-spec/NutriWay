@@ -60,7 +60,11 @@ type Detail = {
   snapshot: Summary | null;
   summary: Summary;
 };
-const css = 'w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const css = 'nw-field w-full min-w-0';
+const sourceLabel: Record<string, string> = { PROPRIO: 'Próprio', RECEITA: 'Receita' };
+/** Origem legível: TACO/USDA mantêm o código oficial; cadastros próprios não expõem o identificador interno. */
+const origin = (f: { source: string; code?: string | number; edition?: string }) =>
+  sourceLabel[f.source] ? sourceLabel[f.source] : [f.source, f.code].filter(Boolean).join(' · ');
 const labels = {
   kcal: 'Energia (kcal)',
   protein: 'Proteínas (g)',
@@ -182,7 +186,7 @@ function NutritionShell({
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header>
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <h1 className="nw-page-title">{title}</h1>
         <p className="text-sm text-muted-foreground">{description}</p>
       </header>
       {w.loading ? (
@@ -394,7 +398,9 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                 >
                   <option value="">Todas</option>
                   {['TACO', 'USDA', 'PROPRIO', 'RECEITA'].map((s) => (
-                    <option key={s}>{s}</option>
+                    <option key={s} value={s}>
+                      {sourceLabel[s] ?? s}
+                    </option>
                   ))}
                 </select>
               </Field>
@@ -444,7 +450,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                     <strong>{f.name}</strong>
                     <span className="text-sm">{fmt(f.nutrients.kcal)} kcal / 100 g</span>
                     <span className="text-xs text-muted-foreground">
-                      {f.source} · {f.edition}
+                      {sourceLabel[f.source] ?? [f.source, f.edition].filter(Boolean).join(' · ')}
                     </span>
                   </button>
                 ))}
@@ -454,8 +460,8 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                 <table className="w-full text-left text-sm">
                   <thead className="sticky top-0 bg-card">
                     <tr>
-                      {['Alimento', 'Fonte', 'kcal', 'P (g)', 'C (g)', 'G (g)'].map((x) => (
-                        <th key={x} className="p-2">
+                      {['Alimento', 'Fonte', 'kcal', 'P (g)', 'C (g)', 'G (g)'].map((x, i) => (
+                        <th key={x} className={i > 1 ? 'nw-num p-2' : 'p-2'}>
                           {x}
                         </th>
                       ))}
@@ -473,11 +479,9 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                           </button>
                           {f.brand && <p className="text-xs text-muted-foreground">{f.brand}</p>}
                         </td>
-                        <td className="p-2 text-xs">
-                          {f.source} · {f.code}
-                        </td>
+                        <td className="p-2 text-xs text-muted-foreground">{origin(f)}</td>
                         {(['kcal', 'protein', 'carb', 'fat'] as const).map((k) => (
-                          <td className="p-2" key={k}>
+                          <td className="nw-num p-2" key={k}>
                             {fmt(f.nutrients[k])}
                           </td>
                         ))}

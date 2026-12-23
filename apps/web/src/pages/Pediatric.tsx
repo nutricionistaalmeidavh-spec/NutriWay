@@ -8,7 +8,7 @@ import {
   type GrowthInput,
   type GrowthReference,
 } from '../../../../packages/shared/src/growth';
-const css = 'w-full rounded-lg border border-input bg-card p-2 text-sm';
+const css = 'nw-field w-full';
 export function Pediatric({ onSave }: { onSave: (input: GrowthInput) => Promise<void> }) {
   const [sex, setSex] = useState<'F' | 'M'>('F'),
     [months, setMonths] = useState(''),

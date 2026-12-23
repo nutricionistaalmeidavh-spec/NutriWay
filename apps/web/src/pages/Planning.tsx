@@ -35,7 +35,7 @@ import {
   type OptimizeItem,
 } from '../../../../packages/shared/src/planning';
 import { nutrientKeys, type Draft, type NutrientKey } from '../../../../packages/shared/src/nutrition';
-const css = 'w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const css = 'nw-field w-full min-w-0';
 const fmt = (x: number | null | undefined, d = 2) =>
   x == null ? '—' : x.toLocaleString('pt-BR', { maximumFractionDigits: d });
 const money = (x: number | null | undefined) =>
@@ -148,7 +148,7 @@ export function Planning() {
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <h1 className="text-2xl font-bold">Planejamento nutricional</h1>
+        <h1 className="nw-page-title">Planejamento nutricional</h1>
         <p className="text-sm text-muted-foreground">
           Laboratório, economia, semana alimentar e acompanhamento do paciente.
         </p>

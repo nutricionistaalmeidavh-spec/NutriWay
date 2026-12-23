@@ -34,7 +34,7 @@ type Home = {
   adherence: { completeDays: number; percent: number | null };
 };
 type Saved = { scope: string; home: Home; pending: Entry[] };
-const css = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const css = 'nw-field w-full';
 const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const today = () => {
   const d = new Date();
@@ -306,7 +306,7 @@ export function PatientPortal() {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4 pb-24 sm:p-8">
       <header>
-        <h1 className="text-2xl font-bold">NutriWay · Meu plano</h1>
+        <h1 className="nw-page-title">NutriWay · Meu plano</h1>
         <p className="text-sm text-muted-foreground">
           Portal demonstrativo — somente dados fictícios. Registros são autorrelatos.
         </p>

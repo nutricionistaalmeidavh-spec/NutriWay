@@ -77,12 +77,12 @@ export function DemoConsulta() {
             </Link>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold">Carlos Mendes</h1>
+            <h1 className="nw-page-title">Carlos Mendes</h1>
             <p className="text-sm text-muted-foreground">32 anos · Primeira consulta · Esportiva (corrida)</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {alterado ? 'Rascunho em memória' : 'Exemplo · sem salvamento'}
           </span>
           <Button asChild>
@@ -110,7 +110,7 @@ export function DemoConsulta() {
           </p>
         </section>
       )}
-      <nav aria-label="Etapas da consulta" className="flex flex-wrap gap-2 rounded-[18px] bg-card p-2.5">
+      <nav aria-label="Etapas da consulta" className="flex flex-wrap gap-2 rounded-xl bg-card p-2.5">
         {etapasConsulta.map((e, i) => {
           const ativa = i === atual;
           const rotulo = ativa
@@ -133,7 +133,7 @@ export function DemoConsulta() {
             >
               <span
                 className={cn(
-                  'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#EEF1EE] text-[13px] font-bold text-muted-foreground',
+                  'flex size-[26px] shrink-0 items-center justify-center rounded-full bg-[#EEF1EE] text-caption font-bold text-muted-foreground',
                   e.completa && 'bg-primary text-primary-foreground',
                   ativa && 'bg-card text-primary',
                 )}
@@ -167,10 +167,10 @@ export function DemoConsulta() {
             className="flex flex-col gap-5"
           >
             <div>
-              <p className="text-[13px] text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 Etapa {atual + 1} de {etapasConsulta.length}
               </p>
-              <CardTitle className="mt-1 text-[22px]">{etapa.nome}</CardTitle>
+              <CardTitle className="mt-1 text-2xl">{etapa.nome}</CardTitle>
               <p className="mt-1.5 text-sm text-muted-foreground">{etapa.dica}</p>
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -222,7 +222,7 @@ export function DemoConsulta() {
                 ['Objetivo', 'Performance'],
               ].map(([k, v]) => (
                 <div key={k}>
-                  <p className="text-[13px] text-muted-foreground">{k}</p>
+                  <p className="text-caption text-muted-foreground">{k}</p>
                   <p className="mt-0.5 text-lg font-bold">{v}</p>
                 </div>
               ))}

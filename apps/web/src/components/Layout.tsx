@@ -223,7 +223,7 @@ export function Layout() {
         {itens.map(({ to, label, icon: Icon }, index) => (
           <div key={to} className="contents">
             {[0, 3, 6, 8].includes(index) && !collapsed && (
-              <p className="mt-3 hidden px-3 text-[10px] font-bold uppercase tracking-widest text-muted-foreground md:block">
+              <p className="mt-3 hidden px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground md:block">
                 {
                   (
                     { 0: 'Atendimento', 3: 'Nutrição', 6: 'Clínica', 8: 'Administração' } as Record<
@@ -243,7 +243,7 @@ export function Layout() {
               title={label}
               className={({ isActive }) =>
                 cn(
-                  'group flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-[15px] text-muted-foreground transition-colors hover:bg-accent md:px-3.5 md:py-3',
+                  'group flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-body text-muted-foreground transition-colors hover:bg-accent md:px-3.5 md:py-3',
                   isActive && 'bg-primary font-semibold text-primary-foreground hover:bg-primary',
                 )
               }
@@ -259,7 +259,7 @@ export function Layout() {
         ))}
       </nav>
       <main className="flex min-w-0 flex-1 flex-col gap-[22px] p-4 md:px-8 md:py-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="nw-topbar flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <nav aria-label="Caminho de navegação" className="nw-breadcrumb">
             <Link to="/" aria-label="NutriWay · Voltar ao painel">
               NutriWay
@@ -280,7 +280,7 @@ export function Layout() {
               {trail || itens.find((i) => i.to === location.pathname)?.label || 'Demonstração'}
             </span>
           </nav>
-          <div className="flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1">
             <Button
               variant="outline"
               size="sm"
@@ -323,10 +323,12 @@ export function Layout() {
           {help && <Tour close={() => setHelp(false)} workspace={active} />}
           {spaces.length > 0 && (
             <label className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold max-md:w-full">
-              <span className="shrink-0 whitespace-nowrap">Consultório</span>
+              <span className="shrink-0 whitespace-nowrap text-caption text-muted-foreground">
+                Consultório
+              </span>
               <select
                 aria-label="Consultório global"
-                className="min-w-0 max-w-full rounded-xl border border-input bg-card px-3 py-2 text-sm max-md:flex-1"
+                className="nw-field min-w-0 py-1.5 text-sm max-md:flex-1"
                 value={active}
                 onChange={(e) => {
                   const id = e.target.value;
@@ -353,10 +355,7 @@ export function Layout() {
             </label>
           )}
         </div>
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-3 py-2 text-xs text-muted-foreground"
-        >
+        <div role="status" className="nw-env">
           <strong>
             {location.pathname.startsWith('/demo')
               ? 'Demonstração · dados fictícios'
@@ -365,6 +364,7 @@ export function Layout() {
                 : 'Homologação clínica · use dados fictícios'}
           </strong>
           <span>
+            <span className="nw-dot" data-off={!online} aria-hidden="true" />
             {window.nutriwayDesktop ? 'Desktop local' : 'Web'} · {online ? 'Rede disponível' : 'Sem conexão'}
             {window.nutriwayDesktop?.syncRequest ? ' · ' + sync : ''}
           </span>

@@ -4,7 +4,7 @@
 
 /* Tema shadcn com a identidade NutriWay (docs/UI.md) */
 :root {
-  --radius: 1rem;
+  /* Cores — identidade NutriWay (docs/UI.md) */
   --background: #f3f6f2;
   --foreground: #15241b;
   --card: #ffffff;
@@ -17,16 +17,42 @@
   --secondary-foreground: #1f5c38;
   --muted: #f6f9f5;
   --muted-foreground: #56685c;
-  --accent: #f1f8f2;
+  --accent: #eef6ef;
   --accent-foreground: #15241b;
   --destructive: #c2410c;
-  --border: #d5e2d6;
-  --input: #d5e2d6;
+  --on-destructive: #fff;
+  --border: #dde7de;
+  --input: #829887;
   --ring: #2f7d4f;
   --sidebar: #ffffff;
   --sidebar-border: #e4ebe4;
   --salvia: #b5c3a9;
   --warning: #a3480c;
+  --nw-info-bg: #e4eefb;
+  --nw-info-fg: #214775;
+  --nw-warn-bg: #fff1dc;
+  --nw-warn-fg: #814100;
+  --nw-error-bg: #fce8e9;
+  --nw-error-fg: #852335;
+  --nw-hero-bg: var(--salvia);
+  --nw-hero-fg: #183827;
+  --nw-glass: rgb(255 255 255 / 72%);
+
+  /* Forma — um raio por nível: controle 12, bloco 16, cartão 20, diálogo 24 */
+  --radius: 1rem;
+  --nw-r-control: 12px;
+  --nw-r-block: 16px;
+  --nw-r-card: 20px;
+  --nw-r-dialog: 24px;
+
+  /* Elevação clínica, discreta */
+  --nw-shadow-1: 0 1px 2px rgb(28 57 38 / 5%), 0 2px 8px rgb(28 57 38 / 4%);
+  --nw-shadow-2: 0 10px 28px rgb(28 57 38 / 9%), 0 2px 6px rgb(28 57 38 / 5%);
+  --nw-shadow-3: 0 24px 64px rgb(20 43 29 / 22%);
+
+  /* Movimento */
+  --nw-speed: 160ms;
+  --nw-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 @media screen {
@@ -48,11 +74,21 @@
     --accent-foreground: #f0fff7;
     --destructive: #ff976d;
     --border: #495f51;
-    --input: #638672;
+    --input: #7c9b87;
     --ring: #92e1af;
     --sidebar: #16251e;
     --sidebar-border: #354c3f;
     --warning: #ffc585;
+    --on-destructive: #291407;
+    --nw-info-bg: #203550;
+    --nw-info-fg: #c9e1ff;
+    --nw-warn-bg: #49351e;
+    --nw-warn-fg: #ffdb9d;
+    --nw-error-bg: #42212b;
+    --nw-error-fg: #ffced7;
+    --nw-hero-bg: #253e2e;
+    --nw-hero-fg: #e2f8e9;
+    --nw-glass: rgb(25 38 31 / 78%);
   }
   .nw-dark :focus-visible {
     outline-color: var(--ring);
@@ -93,6 +129,14 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-salvia: var(--salvia);
   --color-warning: var(--warning);
+
+  /* Escala tipográfica: legenda 13 · corpo 15 · título de cartão 19 · título de página */
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.25rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5rem;
+  --text-title: 1.1875rem;
+  --text-title--line-height: 1.5rem;
 }
 
 @layer base {
@@ -107,7 +151,7 @@
 /* Shared accessible surfaces and motion preferences. */
 @layer base {
   :focus-visible {
-    outline: 2px solid #1f5c38;
+    outline: 2px solid var(--ring);
     outline-offset: 3px;
   }
   img,
@@ -115,16 +159,6 @@
     max-width: 100%;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation: none !important;
-    transition: none !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 @media print {
   body:has(#nw-print-document) {
     background: white;
@@ -151,13 +185,6 @@
   @page {
     margin: 15mm;
   }
-}
-
-/* NutriWay workspace: surfaces share a restrained, clinical elevation scale. */
-:root {
-  --nw-shadow-1: 0 2px 5px rgb(28 57 38 / 5%), 0 1px 2px rgb(28 57 38 / 4%);
-  --nw-shadow-2: 0 8px 24px rgb(28 57 38 / 9%), 0 2px 5px rgb(28 57 38 / 5%);
-  --nw-shadow-3: 0 20px 64px rgb(20 43 29 / 22%);
 }
 
 [data-slot='card'] {
@@ -557,18 +584,7 @@ input:not([type='checkbox']):not([type='radio']) {
   z-index: 1;
 }
 
-/* Clinic and patient surfaces share the same interaction and color tokens. */
-:root {
-  --on-destructive: #fff;
-  --input: #829887;
-  --nw-speed: 160ms;
-  --nw-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-}
 @media screen {
-  :root.nw-dark {
-    --on-destructive: #291407;
-    --input: #7c9b87;
-  }
   .nw-dark [data-slot='card'][data-tone='feature'] {
     background: linear-gradient(145deg, var(--card), var(--muted));
     border-color: var(--border);
@@ -882,27 +898,7 @@ input[type='checkbox'] {
   }
 }
 
-:root {
-  --nw-info-bg: #e4eefb;
-  --nw-info-fg: #214775;
-  --nw-warn-bg: #fff1dc;
-  --nw-warn-fg: #814100;
-  --nw-error-bg: #fce8e9;
-  --nw-error-fg: #852335;
-  --nw-hero-bg: var(--salvia);
-  --nw-hero-fg: #183827;
-}
 @media screen {
-  :root.nw-dark {
-    --nw-info-bg: #203550;
-    --nw-info-fg: #c9e1ff;
-    --nw-warn-bg: #49351e;
-    --nw-warn-fg: #ffdb9d;
-    --nw-error-bg: #42212b;
-    --nw-error-fg: #ffced7;
-    --nw-hero-bg: #253e2e;
-    --nw-hero-fg: #e2f8e9;
-  }
   .nw-dark .bg-salvia,
   .bg-salvia {
     background-color: var(--nw-hero-bg);
@@ -1111,4 +1107,259 @@ p[data-tone='success'] {
 .nw-aqua {
   background: light-dark(#ddf1f3, #133d43);
   color: light-dark(#165a62, #c6f8f9);
+}
+
+/* ------------------------------------------------------------------
+   Acabamento visual (dez/2026): componentes compartilhados.
+   Tudo aqui usa os tokens do topo do arquivo; nada muda comportamento.
+   ------------------------------------------------------------------ */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  main :is(select, textarea) {
+    border-radius: var(--nw-r-control);
+  }
+}
+
+@layer components {
+  .nw-page-title {
+    font-size: clamp(1.375rem, 1.05rem + 0.9vw, 1.75rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.022em;
+  }
+
+  /* Campo único para input, select e textarea */
+  .nw-field {
+    min-height: 2.75rem;
+    padding: 0.5rem 0.8rem;
+    border: 1px solid var(--input);
+    border-radius: var(--nw-r-control);
+    background-color: var(--card);
+    color: var(--foreground);
+    font-size: var(--text-body);
+    line-height: 1.4;
+    box-shadow: inset 0 1px 1px rgb(21 36 27 / 3%);
+    transition:
+      border-color var(--nw-speed) var(--nw-ease),
+      box-shadow var(--nw-speed) var(--nw-ease);
+  }
+  .nw-field::placeholder {
+    color: var(--muted-foreground);
+  }
+  .nw-field:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--input) 60%, var(--foreground));
+  }
+  .nw-field:focus-visible {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--ring) 16%, transparent);
+    outline: none;
+  }
+  .nw-field:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  textarea.nw-field {
+    min-height: 5.5rem;
+    padding-block: 0.65rem;
+  }
+
+  /* Faixa superior: busca, ajuda e consultório num só grupo */
+  .nw-topbar {
+    padding: 6px 8px 6px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--nw-r-block);
+    background: var(--nw-glass);
+    backdrop-filter: saturate(1.4) blur(14px);
+    box-shadow: var(--nw-shadow-1);
+  }
+  .nw-topbar select {
+    max-width: min(26rem, 100%);
+    min-height: 2.25rem;
+    border-color: var(--border);
+    font-weight: 600;
+  }
+  .nw-env {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding: 0 4px;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  .nw-env strong {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--secondary-foreground);
+    font-weight: 600;
+  }
+  .nw-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin-right: 6px;
+    border-radius: 999px;
+    background: #3f9b63;
+    box-shadow: 0 0 0 3px color-mix(in srgb, #3f9b63 22%, transparent);
+    vertical-align: 1px;
+  }
+  .nw-dot[data-off='true'] {
+    background: var(--warning);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--warning) 22%, transparent);
+  }
+
+  /* Linhas de lista (pacientes, agenda) */
+  .nw-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+    border-radius: 12px;
+    transition: background-color var(--nw-speed) var(--nw-ease);
+  }
+  .nw-row:hover {
+    background: var(--accent);
+  }
+  .nw-row:last-child {
+    border-bottom-color: transparent;
+  }
+  .nw-initials {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+}
+
+/* Cartões: raio único e indicador de métrica que acompanha o canto */
+[data-slot='card'] {
+  border-radius: var(--nw-r-card);
+}
+[data-slot='card'][data-tone='metric'] {
+  position: relative;
+  overflow: hidden;
+  border-top: 1px solid var(--border);
+}
+[data-slot='card'][data-tone='metric']::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--primary), color-mix(in srgb, var(--primary) 35%, transparent));
+}
+.nw-metric {
+  border-radius: var(--nw-r-card);
+}
+
+/* Navegação lateral */
+.nw-nav a[aria-current='page'] {
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 28%, transparent);
+}
+
+/* Tabelas de dados */
+main table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+}
+main thead th {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+main tbody td {
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+main tbody tr:last-child td {
+  border-bottom-color: transparent;
+}
+main tbody tr {
+  transition: background-color var(--nw-speed) var(--nw-ease);
+}
+main tbody tr:hover {
+  background: var(--accent);
+}
+main :is(th, td).nw-num {
+  text-align: right;
+}
+
+/* Diálogos com o mesmo raio das superfícies */
+.nw-dialog {
+  border-radius: var(--nw-r-dialog);
+}
+.nw-drawer {
+  border-radius: var(--nw-r-dialog) 0 0 var(--nw-r-dialog);
+}
+@media (max-width: 767px) {
+  .nw-drawer {
+    border-radius: 0;
+  }
+  .nw-topbar {
+    padding: 8px;
+  }
+}
+/* Documento impresso mantém a tabela clássica */
+#nw-print-document table {
+  border-collapse: collapse;
+}
+#nw-print-document thead th {
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+#nw-print-document tbody tr:hover {
+  background: none;
+}
+
+/* Indicadores do painel */
+.nw-metric-icon {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+@media (max-width: 767px) {
+  .nw-metric-icon {
+    display: none;
+  }
+}
+
+/* Atalho de teclado na barra superior */
+.nw-topbar kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-family: inherit;
+  font-size: 0.6875rem;
+  font-weight: 700;
 }

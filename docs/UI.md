@@ -23,3 +23,11 @@ Fontes das telas: `docs/design/*.dc.html` (cópia do canvas, referência para o 
 - shadcn/ui (estilo new-york) sobre Tailwind v4; tema em `apps/web/src/index.css` com as cores acima mapeadas para os tokens do shadcn (`primary`, `secondary`, `muted`…).
 - Componentes atuais: Button, Card, Badge, Input, Label, Progress, Avatar.
 - Ícones: lucide-react. Animações: motion.
+
+## Sistema visual (afinamento dez/2026)
+Tokens ficam num único bloco claro e num único bloco escuro no topo de `apps/web/src/index.css`.
+- **Texto:** `text-caption` 13 px · `text-body` 15 px · `text-title` 19 px (título de cartão) · `.nw-page-title` (título de página, 22–28 px). Evite `text-[Npx]`; o teste `tests/ui-tokens.test.ts` acusa tamanhos avulsos.
+- **Raios:** controle 12 · bloco 16 · cartão 20 · diálogo 24 (`--nw-r-*`).
+- **Campos:** `.nw-field` para input, select e textarea (44 px, borda `--input`, foco com halo verde).
+- **Superfícies:** `.nw-topbar` (faixa superior translúcida), `.nw-env` (ambiente e rede), `.nw-row` + `.nw-initials` (linhas de lista), tabelas de dados com cabeçalho discreto e números alinhados à direita (`.nw-num`).
+- **Merge de classes:** `cn()` reconhece a escala própria como tamanho de fonte; sem isso `text-caption` apagava a cor do botão.

@@ -3,7 +3,7 @@ import { preference, remember } from '@/lib/appearance';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
 import { motion, useReducedMotion } from 'motion/react';
-import { CalendarDays, Clock, LogIn, Plus, Utensils } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Clock, Clock3, LogIn, NotebookPen, Plus, Utensils } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -134,11 +134,11 @@ export function Painel() {
 
   return (
     <>
-      <section className="flex md:min-h-[150px] flex-wrap overflow-hidden rounded-[20px] bg-salvia">
+      <section className="flex md:min-h-[150px] flex-wrap overflow-hidden rounded-xl bg-salvia">
         <div className="flex flex-col justify-center gap-1 px-4 py-4 md:px-7 md:py-5">
-          <p className="text-[13px]  first-letter:uppercase">{dataLonga()}</p>
-          <h1 className="text-[21px] md:text-[26px] font-extrabold tracking-tight">{state.workspace.nome}</h1>
-          <p className="text-[15px] ">
+          <p className="text-caption  first-letter:uppercase">{dataLonga()}</p>
+          <h1 className="nw-page-title">{state.workspace.nome}</h1>
+          <p className="text-body ">
             {doDia.length === 1 ? '1 consulta hoje' : `${doDia.length} consultas hoje`} e{' '}
             {rascunhos.length === 1 ? '1 plano em rascunho' : `${rascunhos.length} planos em rascunho`}.
           </p>
@@ -179,7 +179,7 @@ export function Painel() {
           </Button>
         </div>
       )}
-      <label className="text-sm">
+      <label className="inline-flex items-center gap-2 self-end text-caption text-muted-foreground">
         <input
           type="checkbox"
           checked={compact}
@@ -199,19 +199,25 @@ export function Painel() {
               doDia.filter((c) => c.estado === 'rascunho' && c.confirmation !== 'cancelada').length,
             ],
             ['Planos em rascunho', rascunhos.length],
-          ].map(([label, value], index) => (
-            <Link
-              key={label}
-              to={index === 2 ? '/dietas' : '/agenda'}
-              state={{ workspace, action: ['today', 'pending', 'drafts'][index] }}
-              className="nw-metric"
-            >
-              <Card tone="metric">
-                <p className="text-sm text-muted-foreground">{label}</p>
-                <strong className="text-3xl tabular-nums">{value}</strong>
-              </Card>
-            </Link>
-          ))}
+          ].map(([label, value], index) => {
+            const Icon = [CalendarCheck, Clock3, NotebookPen][index];
+            return (
+              <Link
+                key={label}
+                to={index === 2 ? '/dietas' : '/agenda'}
+                state={{ workspace, action: ['today', 'pending', 'drafts'][index] }}
+                className="nw-metric"
+              >
+                <Card tone="metric">
+                  <span className="nw-metric-icon" aria-hidden="true">
+                    <Icon size={18} />
+                  </span>
+                  <p className="text-sm text-muted-foreground">{label}</p>
+                  <strong className="text-3xl tabular-nums">{value}</strong>
+                </Card>
+              </Link>
+            );
+          })}
         </div>
       )}
       <div className="flex flex-wrap items-start gap-[22px]">
@@ -225,7 +231,7 @@ export function Painel() {
             </Button>
           </CardHeader>
           {doDia.length === 0 ? (
-            <p className="rounded-[14px] bg-muted px-4 py-6 text-center text-sm text-muted-foreground">
+            <p className="rounded-lg bg-muted px-4 py-6 text-center text-sm text-muted-foreground">
               Nenhuma consulta marcada para hoje.
             </p>
           ) : (
@@ -246,7 +252,7 @@ export function Painel() {
                       to="/clinica"
                       state={{ workspace, visit: c.id, patient: c.paciente_id }}
                       className={cn(
-                        'flex flex-wrap items-center gap-3 rounded-[14px] px-2.5 py-3',
+                        'flex flex-wrap items-center gap-3 rounded-lg px-2.5 py-3',
                         c.id === proxima?.id && 'bg-accent',
                         s.feita && 'text-muted-foreground',
                         'hover:bg-accent',
@@ -258,7 +264,7 @@ export function Painel() {
                           {iniciais(c.nome)}
                         </AvatarFallback>
                       </Avatar>
-                      <p className="min-w-0 flex-[1_1_140px] text-[15px] font-semibold">
+                      <p className="min-w-0 flex-[1_1_140px] text-body font-semibold">
                         {c.nome ?? 'Paciente'}
                       </p>
                       <Badge variant={c.id === proxima?.id ? 'default' : s.variant}>
@@ -274,7 +280,7 @@ export function Painel() {
 
         <div className="flex min-w-0 flex-[2_1_330px] flex-col gap-[22px] max-md:order-first">
           <Card tone="feature">
-            <p className="flex items-center gap-2 text-[13px] font-bold text-primary">
+            <p className="flex items-center gap-2 text-caption font-bold text-primary">
               <Clock className="size-[18px]" aria-hidden="true" />
               Próximo atendimento
             </p>
@@ -286,7 +292,7 @@ export function Painel() {
                   </Avatar>
                   <div>
                     <p className="text-lg font-bold">{proxima.nome ?? 'Paciente'}</p>
-                    <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                    <p className="flex items-center gap-1.5 text-caption text-muted-foreground">
                       <CalendarDays className="size-3.5" aria-hidden="true" />
                       Hoje, {hora(proxima.data)}
                     </p>
@@ -325,13 +331,13 @@ export function Painel() {
                     key={p.id}
                     state={{ workspace, plan: p.id, patient: p.paciente_id }}
                     to="/dietas"
-                    className="flex items-center gap-3.5 rounded-[14px] bg-muted px-3.5 py-3 transition-colors hover:bg-accent"
+                    className="flex items-center gap-3.5 rounded-lg bg-muted px-3.5 py-3 transition-colors hover:bg-accent"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="text-[15px] font-semibold">{p.paciente}</p>
-                      <p className="text-[13px] text-muted-foreground">{p.titulo}</p>
+                      <p className="text-body font-semibold">{p.paciente}</p>
+                      <p className="text-caption text-muted-foreground">{p.titulo}</p>
                     </div>
-                    <span className="text-[13px] text-muted-foreground">v{p.versao}</span>
+                    <span className="text-caption text-muted-foreground">v{p.versao}</span>
                   </Link>
                 ))
               )}
@@ -343,7 +349,7 @@ export function Painel() {
               <Link
                 to="/clinica"
                 state={{ workspace, action: 'book' }}
-                className="flex flex-col gap-2.5 rounded-[18px] bg-secondary p-[18px] text-[15px] font-bold text-secondary-foreground transition-transform hover:-translate-y-0.5"
+                className="flex flex-col gap-2.5 rounded-xl bg-secondary p-[18px] text-body font-bold text-secondary-foreground transition-transform hover:-translate-y-0.5"
               >
                 <Plus className="size-6" aria-hidden="true" />
                 Nova consulta
@@ -351,7 +357,7 @@ export function Painel() {
               <Link
                 to="/dietas"
                 state={{ workspace, action: 'create' }}
-                className="flex flex-col gap-2.5 rounded-[18px] nw-warning p-[18px] text-[15px] font-bold  transition-transform hover:-translate-y-0.5"
+                className="flex flex-col gap-2.5 rounded-xl nw-warning p-[18px] text-body font-bold  transition-transform hover:-translate-y-0.5"
               >
                 <Utensils className="size-6" aria-hidden="true" />
                 Novo plano
