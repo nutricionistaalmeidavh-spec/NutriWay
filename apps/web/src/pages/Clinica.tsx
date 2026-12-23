@@ -1190,19 +1190,13 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       }}
                     >
                       <strong className="hover:text-primary">{c.nome}</strong>
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted-foreground">
-                        <span className="tabular-nums">{displayDateTime(c.data)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{c.estado}</span>
-                        <span aria-hidden="true">·</span>
+                      <p className="text-caption text-muted-foreground tabular-nums">
                         <span
-                          className={
-                            'rounded-full px-2 py-px text-xs font-semibold ' +
-                            (c.confirmation === 'confirmada' ? 'nw-mint' : 'nw-warning')
-                          }
-                        >
-                          {c.confirmation ?? 'pendente'}
-                        </span>
+                          aria-hidden="true"
+                          className="nw-dot"
+                          data-off={c.confirmation !== 'confirmada'}
+                        />
+                        {displayDateTime(c.data)} · {c.estado} · {c.confirmation ?? 'pendente'}
                       </p>
                     </button>
                     {write && c.estado === 'rascunho' && (
