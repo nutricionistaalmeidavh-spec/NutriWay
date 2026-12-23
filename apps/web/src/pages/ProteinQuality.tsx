@@ -1,3 +1,4 @@
+import { origin } from '@/lib/food-source';
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -286,7 +287,7 @@ export function ProteinQuality({ snapshot }: { snapshot: Snapshot }) {
             <strong>{i.name}</strong>
             <p className="text-sm">
               {fmt(i.grams)} g · proteína {i.proteinG === null ? 'desconhecida' : fmt(i.proteinG) + ' g'} ·{' '}
-              {i.source} {i.code}
+              {origin(i)}
             </p>
             {i.proteinG === 0 ? (
               <p className="text-xs">Sem proteína quantificada neste item.</p>

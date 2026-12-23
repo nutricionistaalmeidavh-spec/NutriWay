@@ -44,6 +44,16 @@ type Journal = {
   adherence: { percent: number | null; completeDays: number };
 };
 type Week = { shopping: { name: string; grams: number; source: string; edition: string }[] };
+const specialtyLabel: Record<string, string> = {
+  geral: 'Geral',
+  esportiva: 'Esportiva',
+  gestante: 'Gestante',
+  bariatrica: 'Bariátrica',
+  gastrointestinal: 'Gastrointestinal',
+  pediatria: 'Pediatria',
+  vegetariana: 'Vegetariana',
+  geriatria: 'Geriatria',
+};
 const css = 'nw-field w-full min-w-0';
 const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const today = () => {
@@ -417,7 +427,7 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
           >
             {Object.keys(specialties).map((k) => (
               <option key={k} value={k}>
-                {k}
+                {specialtyLabel[k] ?? k}
               </option>
             ))}
           </select>

@@ -435,7 +435,7 @@ try {
     // Reconnecting sends the queued entry automatically. Wait for delivery before manual refresh.
     await patient.getByText('Registros enviados e plano atualizado.', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Atualizar registros' }).click();
-    await page.getByText('ml: 250', { exact: true }).waitFor();
+    await page.getByText('250 ml', { exact: true }).waitFor();
     page.once('dialog', (d) => d.accept());
     await page.getByRole('button', { name: 'Revogar', exact: true }).click();
     await patient.getByRole('button', { name: 'Enviar pendências (0)' }).click();

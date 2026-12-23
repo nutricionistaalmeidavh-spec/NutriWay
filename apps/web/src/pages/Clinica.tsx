@@ -20,6 +20,7 @@ import { EstimateComparison } from './EstimateComparison';
 import { PatientAttachments } from './PatientAttachments';
 import { useResetOnChange } from '@/lib/hooks';
 import { Link } from 'react-router-dom';
+import { ArrowLeft, Check, LogOut, Users, X } from 'lucide-react';
 import { preferredWorkspace, rememberWorkspace, notifyWorkspaceMembership } from '@/lib/workspace-preference';
 import { AnatomyMap } from '@/components/ui/anatomy-map';
 import { measurementScope } from '@/lib/anatomy';
@@ -83,6 +84,12 @@ const emptyDetails = (): Details => ({
   recall: [],
   exams: [],
 });
+const roles: Record<string, string> = {
+  owner: 'Proprietário',
+  professional: 'Profissional',
+  viewer: 'Somente leitura',
+};
+const visitState = (estado: string) => (estado === 'concluida' ? 'concluída' : estado);
 const localDay = () => {
   const d = new Date();
   return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -99,6 +106,7 @@ function Field({
   type = 'text',
   required = false,
   id,
+  autoComplete,
 }: {
   label: string;
   id?: string;
@@ -106,6 +114,7 @@ function Field({
   onChange: (v: string) => void;
   type?: string;
   required?: boolean;
+  autoComplete?: string;
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
@@ -115,6 +124,7 @@ function Field({
         type={type}
         value={value}
         required={required}
+        autoComplete={autoComplete}
         onChange={(e) => onChange(e.target.value)}
       />
     </label>
@@ -161,7 +171,6 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     setProfileTab('overview');
     if (!selected) {
       setPatientId(id);
-      setEvolution([]);
       rememberPatient(workspace, id);
     }
   }
@@ -184,8 +193,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   const [invite, setInvite] = useState(''),
     [inviteRole, setInviteRole] = useState<'professional' | 'viewer'>('professional'),
     [members, setMembers] = useState<{ id: string; nome: string; papel: string; ativo: number }[]>([]),
-    [team, setTeam] = useState(false),
-    [evolution, setEvolution] = useState<AssessmentRow[]>([]);
+    [team, setTeam] = useState(false);
   const active = workspaces.find((w) => w.id === workspace),
     write = active?.papel !== 'viewer',
     base = '/w/' + workspace;
@@ -284,7 +292,6 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     setPhone('');
     setContact('');
     setTeam(false);
-    setEvolution([]);
     setQuery(target ? '' : (prior?.query ?? ''));
     setPeriod(target ? 'day' : (prior?.period ?? 'day'));
     setAgendaDate(
@@ -392,6 +399,33 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
       setBusy(false);
     }
   }
+  const toggleConfirmation = (c: Consult) =>
+    void run(async () => {
+      await api(base + '/consultations/' + c.id + '/confirmation', 'POST', {
+        status: c.confirmation === 'confirmada' ? 'pendente' : 'confirmada',
+      });
+      await refresh();
+    });
+  const leave = () =>
+    void run(async () => {
+      if ((dirty || assessmentDirty || examEdit) && !confirm('Descartar alterações do atendimento e sair?'))
+        return;
+      forgetFilters();
+      await api('/logout', 'POST', {});
+      setMode('login');
+      setPassword('');
+      setKey('');
+      setInvite('');
+      setWorkspaces([]);
+      setWorkspace('');
+      rememberWorkspace('');
+      notifyWorkspaceMembership();
+      setRecovery('');
+      setSelected(null);
+      setDraft(emptyDetails());
+      setPatients([]);
+      setConsults([]);
+    });
   const authSubmit = (e: FormEvent) => {
     e.preventDefault();
     void run(async () => {
@@ -412,7 +446,6 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     setRetry(false);
     setLastSaved('');
     setExamEdit(null);
-    setEvolution([]);
     setSelected(c);
     setDraft(c.details ?? emptyDetails());
     setStep(0);
@@ -445,6 +478,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
       setNotice('Avaliação registrada.');
     });
   }
+  const visitRow = consults.find((c) => c.id === selected?.id);
   const editable = write && selected?.estado === 'rascunho' && (!busy || autosaving);
   const steps = [
     'Anamnese',
@@ -475,14 +509,64 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   ) => setDraft((d) => ({ ...d, [k]: v }));
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <header>
-        <h1 className="nw-page-title">{agendaOnly ? 'Agenda de atendimentos' : 'Consultório NutriWay'}</h1>
-        <p className="text-sm text-muted-foreground">
-          {agendaOnly
-            ? 'Filtre por período ou abra um atendimento para continuar.'
-            : 'Abra o nome do paciente para consultar o histórico, os planos e os anexos.'}
-        </p>
-      </header>
+      {!selected && (
+        <header
+          className={
+            active
+              ? 'flex flex-wrap items-end justify-between gap-x-4 gap-y-2'
+              : 'mx-auto w-full max-w-md text-center'
+          }
+        >
+          <div className="min-w-0">
+            <h1 className="nw-page-title">
+              {!active && !loading
+                ? 'Consultório NutriWay'
+                : agendaOnly
+                  ? 'Agenda de atendimentos'
+                  : 'Pacientes e consultas'}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {!active && !loading
+                ? 'Agenda, prontuário e planos alimentares num só lugar.'
+                : agendaOnly
+                  ? 'Filtre por período ou abra um atendimento para continuar.'
+                  : 'Abra o nome do paciente para consultar o histórico, os planos e os anexos.'}
+            </p>
+          </div>
+          {active && (
+            <div className="flex flex-wrap gap-1">
+              {!agendaOnly && (
+                <>
+                  <Button asChild size="sm" variant="ghost" className="max-md:hidden">
+                    <Link to="/alimentos">Alimentos e receitas</Link>
+                  </Button>
+                  <Button asChild size="sm" variant="ghost" className="max-md:hidden">
+                    <Link to="/dietas">Editor de planos</Link>
+                  </Button>
+                </>
+              )}
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-expanded={team}
+                onClick={() =>
+                  void run(async () => {
+                    setTeam(!team);
+                    if (!team) setMembers((await api<{ items: typeof members }>(base + '/members')).items);
+                  })
+                }
+              >
+                <Users size={16} aria-hidden="true" /> Equipe
+              </Button>
+              {!document.documentElement.hasAttribute('data-artisys') && (
+                <Button size="sm" variant="ghost" disabled={busy} onClick={leave}>
+                  <LogOut size={16} aria-hidden="true" /> Sair
+                </Button>
+              )}
+            </div>
+          )}
+        </header>
+      )}
       {error && (
         <p role="alert" className="rounded-xl border border-destructive bg-card p-3 text-sm text-destructive">
           {error}
@@ -506,7 +590,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
       {loading ? (
         <p role="status">Carregando acesso…</p>
       ) : !active ? (
-        <Card tone="feature" className="mx-auto w-full max-w-xl gap-4">
+        <Card className="mx-auto w-full max-w-md gap-4">
           <CardTitle>
             {mode === 'login' ? 'Entrar' : mode === 'register' ? 'Criar conta de teste' : 'Recuperar acesso'}
           </CardTitle>
@@ -514,7 +598,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
             {mode === 'register' && (
               <Field label="Nome profissional" value={name} onChange={setName} required />
             )}
-            <Field label="E-mail" type="email" value={email} onChange={setEmail} required />
+            <Field
+              label="E-mail"
+              type="email"
+              autoComplete="username"
+              value={email}
+              onChange={setEmail}
+              required
+            />
             {(mode === 'recover' || mode === 'email-reset') && (
               <Field label="Código de recuperação" value={key} onChange={setKey} required />
             )}
@@ -523,6 +614,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 mode === 'recover' || mode === 'email-reset' ? 'Nova senha' : 'Senha (mínimo 12 caracteres)'
               }
               type="password"
+              autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
               value={password}
               onChange={setPassword}
               required
@@ -544,18 +636,24 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               {mode === 'email-reset' && ' Verifique o spam e use o código da mensagem mais recente.'}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setMode('login')}>
-              Entrar com conta
-            </Button>
-            <Button variant="outline" onClick={() => setMode('register')}>
-              Criar conta de teste
-            </Button>
-            <Button variant="outline" onClick={() => setMode('recover')}>
-              Esqueci a senha
-            </Button>
-            {mailEnabled && (
+          <div className="flex flex-wrap justify-between gap-2 border-t pt-3">
+            {mode === 'login' ? (
+              <>
+                <Button size="sm" variant="ghost" onClick={() => setMode('register')}>
+                  Criar conta de teste
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setMode('recover')}>
+                  Esqueci a senha
+                </Button>
+              </>
+            ) : (
+              <Button size="sm" variant="ghost" onClick={() => setMode('login')}>
+                <ArrowLeft size={16} aria-hidden="true" /> Voltar para o acesso
+              </Button>
+            )}
+            {mailEnabled && mode !== 'login' && mode !== 'register' && (
               <Button
+                size="sm"
                 variant="outline"
                 disabled={busy || !email}
                 onClick={() =>
@@ -573,138 +671,77 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
         </Card>
       ) : (
         <>
-          {!agendaOnly && (
-            <div className="hidden md:flex flex-wrap gap-2">
-              <Button asChild variant="outline">
-                <Link to="/alimentos">Alimentos e receitas</Link>
-              </Button>
-              <Button asChild>
-                <Link to="/dietas">Editor de planos</Link>
-              </Button>
-            </div>
-          )}
-          <Card className={agendaOnly ? 'order-last gap-3' : 'gap-3 max-md:order-last'}>
-            <div className="flex flex-wrap items-end gap-3">
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-muted-foreground">Consultório ativo</p>
-                <p className="font-semibold">{active.nome}</p>
-              </div>
-              {!document.documentElement.hasAttribute('data-artisys') && (
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      if (
-                        (dirty || assessmentDirty || examEdit) &&
-                        !confirm('Descartar alterações do atendimento e sair?')
-                      )
-                        return;
-                      forgetFilters();
-                      await api('/logout', 'POST', {});
-                      setMode('login');
-                      setPassword('');
-                      setKey('');
-                      setInvite('');
-                      setWorkspaces([]);
-                      setWorkspace('');
-                      rememberWorkspace('');
-                      notifyWorkspaceMembership();
-                      setRecovery('');
-                      setSelected(null);
-                      setDraft(emptyDetails());
-                      setPatients([]);
-                      setConsults([]);
-                    })
-                  }
-                >
-                  Sair
-                </Button>
+          {team && !selected && (
+            <Card className="flex flex-col gap-3">
+              <CardTitle>Membros e convites</CardTitle>
+              {members.map((m) => (
+                <div className="flex flex-wrap items-center gap-2" key={m.id}>
+                  <span>
+                    {m.nome} · {roles[m.papel] ?? m.papel} · {m.ativo ? 'Ativo' : 'Revogado'}
+                  </span>
+                  {active.papel === 'owner' && m.papel !== 'owner' && Boolean(m.ativo) && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        if (confirm(`Revogar o acesso de ${m.nome} a este consultório?`))
+                          void run(async () => {
+                            await api(base + '/members/' + m.id, 'PUT', {});
+                            setMembers((await api<{ items: typeof members }>(base + '/members')).items);
+                          });
+                      }}
+                    >
+                      Revogar
+                    </Button>
+                  )}
+                </div>
+              ))}
+              {active.papel === 'owner' && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="text-sm">
+                    Papel do convite
+                    <select
+                      className={fieldClass}
+                      value={inviteRole}
+                      onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}
+                    >
+                      <option value="professional">Profissional</option>
+                      <option value="viewer">Somente leitura</option>
+                    </select>
+                  </label>
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        const r = await api<{ code: string }>(base + '/invites', 'POST', {
+                          role: inviteRole,
+                        });
+                        setNotice('Convite válido por 24h: ' + r.code);
+                      })
+                    }
+                  >
+                    Gerar convite
+                  </Button>
+                </div>
               )}
+              <Field label="Código de convite recebido" value={invite} onChange={setInvite} />
               <Button
-                variant="outline"
+                disabled={busy || !invite}
                 onClick={() =>
                   void run(async () => {
-                    setTeam(!team);
-                    if (!team) setMembers((await api<{ items: typeof members }>(base + '/members')).items);
+                    await api('/accept-invite', 'POST', { code: invite });
+                    setInvite('');
+                    await refreshIdentity();
+                    setNotice('Convite aceito.');
                   })
                 }
               >
-                Equipe
+                Aceitar convite
               </Button>
-            </div>
-            {team && (
-              <div className="flex flex-col gap-3">
-                <h2 className="font-semibold">Membros e convites</h2>
-                {members.map((m) => (
-                  <div className="flex flex-wrap items-center gap-2" key={m.id}>
-                    <span>
-                      {m.nome} · {m.papel} · {m.ativo ? 'Ativo' : 'Revogado'}
-                    </span>
-                    {active.papel === 'owner' && m.papel !== 'owner' && Boolean(m.ativo) && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() => {
-                          if (confirm(`Revogar o acesso de ${m.nome} a este consultório?`))
-                            void run(async () => {
-                              await api(base + '/members/' + m.id, 'PUT', {});
-                              setMembers((await api<{ items: typeof members }>(base + '/members')).items);
-                            });
-                        }}
-                      >
-                        Revogar
-                      </Button>
-                    )}
-                  </div>
-                ))}
-                {active.papel === 'owner' && (
-                  <div className="flex flex-wrap items-end gap-2">
-                    <label className="text-sm">
-                      Papel do convite
-                      <select
-                        className={fieldClass}
-                        value={inviteRole}
-                        onChange={(e) => setInviteRole(e.target.value as typeof inviteRole)}
-                      >
-                        <option value="professional">Profissional</option>
-                        <option value="viewer">Somente leitura</option>
-                      </select>
-                    </label>
-                    <Button
-                      disabled={busy}
-                      onClick={() =>
-                        void run(async () => {
-                          const r = await api<{ code: string }>(base + '/invites', 'POST', {
-                            role: inviteRole,
-                          });
-                          setNotice('Convite válido por 24h: ' + r.code);
-                        })
-                      }
-                    >
-                      Gerar convite
-                    </Button>
-                  </div>
-                )}
-                <Field label="Código de convite recebido" value={invite} onChange={setInvite} />
-                <Button
-                  disabled={busy || !invite}
-                  onClick={() =>
-                    void run(async () => {
-                      await api('/accept-invite', 'POST', { code: invite });
-                      setInvite('');
-                      await refreshIdentity();
-                      setNotice('Convite aceito.');
-                    })
-                  }
-                >
-                  Aceitar convite
-                </Button>
-              </div>
-            )}
-          </Card>
-          {!agendaOnly && (
+            </Card>
+          )}
+          {!agendaOnly && !selected && (
             <div className="hidden gap-4 md:grid md:grid-cols-3">
               {[
                 ['Pacientes ativos', patients.filter((p) => !p.arquivado).length],
@@ -810,7 +847,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                             void run(() => openConsult(c.id));
                           }}
                         >
-                          {displayDateTime(c.data)} · {c.estado}
+                          {displayDateTime(c.data)} · {visitState(c.estado)}
                         </Button>
                       ))}
                   {profileTab === 'evolution' && (
@@ -834,81 +871,213 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 </ClinicalDialog>
               );
             })()}
-          <div className={agendaOnly ? 'grid min-w-0 gap-4' : 'grid min-w-0 gap-4 lg:grid-cols-2'}>
-            {!agendaOnly && (
-              <Card className="gap-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <CardTitle>Pacientes</CardTitle>
-                  {write && (
-                    <Button
-                      onClick={() => {
-                        setEditingPatient(null);
-                        setPatientName('');
-                        setBirth('');
-                        setSex('');
-                        setPhone('');
-                        setContact('');
-                        setPatientDialog(true);
-                      }}
-                    >
-                      Novo paciente
-                    </Button>
-                  )}
-                </div>
-                <Field label="Buscar paciente" value={query} onChange={setQuery} />
-                <div className="max-h-80 overflow-y-auto">
-                  {directory.failed && (
-                    <p role="status">Busca remota indisponível. Exibindo os dados carregados.</p>
-                  )}
-                  {patientPage.items.map((p) => (
-                    <div className="nw-row" key={p.id}>
-                      <span
-                        aria-hidden="true"
-                        className={
-                          'nw-initials ' + (p.arquivado ? 'bg-muted text-muted-foreground' : 'nw-mint')
-                        }
+          {reschedule && (
+            <ClinicalDialog
+              protect
+              title="Reagendar consulta"
+              busy={busy}
+              onClose={() => setReschedule(null)}
+            >
+              <p>
+                <strong>{reschedule.nome}</strong> · atual: {displayDateTime(reschedule.data)}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                O prontuário e as avaliações serão preservados. A confirmação retorna para pendente ao alterar
+                o horário.
+              </p>
+              {error && (
+                <p role="alert" className="text-destructive">
+                  {error}
+                </p>
+              )}
+              <form
+                className="flex flex-col gap-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void run(async () => {
+                    const result = await api<{ version: number; date: string }>(
+                      base + '/consultations/' + reschedule.id + '/reschedule',
+                      'POST',
+                      { version: reschedule.versao, date: newDate },
+                    );
+                    setSelected((current) =>
+                      current?.id === reschedule.id
+                        ? { ...current, data: result.date, versao: result.version }
+                        : current,
+                    );
+                    setAgendaDate('');
+                    await refresh();
+                    setReschedule(null);
+                    setNotice('Consulta reagendada.');
+                  });
+                }}
+              >
+                <Field
+                  label="Nova data e hora"
+                  type="datetime-local"
+                  value={newDate}
+                  onChange={setNewDate}
+                  required
+                />
+                <Button disabled={busy || !newDate || newDate === reschedule.data}>
+                  Confirmar reagendamento
+                </Button>
+              </form>
+            </ClinicalDialog>
+          )}
+          {!selected && (
+            <div className={agendaOnly ? 'grid min-w-0 gap-4' : 'grid min-w-0 gap-4 lg:grid-cols-2'}>
+              {!agendaOnly && (
+                <Card className="gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <CardTitle>Pacientes</CardTitle>
+                    {write && (
+                      <Button
+                        onClick={() => {
+                          setEditingPatient(null);
+                          setPatientName('');
+                          setBirth('');
+                          setSex('');
+                          setPhone('');
+                          setContact('');
+                          setPatientDialog(true);
+                        }}
                       >
-                        {p.nome
-                          .replace(/\(.*?\)/g, '')
-                          .trim()
-                          .split(/\s+/)
-                          .filter(Boolean)
-                          .slice(0, 2)
-                          .map((w) => w[0]?.toUpperCase())
-                          .join('')}
-                      </span>
-                      <button
-                        disabled={busy}
-                        className="min-w-0 flex-[1_1_10rem] text-left font-semibold text-foreground hover:text-primary hover:underline"
-                        onClick={() => openProfile(p.id)}
-                      >
-                        {p.nome}
-                        {p.arquivado ? ' · Arquivado' : ''}
-                      </button>
-                      {write && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={busy}
-                          onClick={() => {
-                            setPatientDialog(true);
-                            setEditingPatient(p);
-                            setPatientName(p.nome);
-                            setBirth(p.data_nascimento ?? '');
-                            setSex(p.sexo ?? '');
-                            setPhone(p.telefone ?? '');
-                            setContact(p.email ?? '');
-                          }}
+                        Novo paciente
+                      </Button>
+                    )}
+                  </div>
+                  <Field label="Buscar paciente" value={query} onChange={setQuery} />
+                  <div className="max-h-[27rem] overflow-y-auto">
+                    {directory.failed && (
+                      <p role="status">Busca remota indisponível. Exibindo os dados carregados.</p>
+                    )}
+                    {patientPage.items.map((p) => (
+                      <div className="nw-row" key={p.id}>
+                        <span
+                          aria-hidden="true"
+                          className={
+                            'nw-initials ' + (p.arquivado ? 'bg-muted text-muted-foreground' : 'nw-mint')
+                          }
                         >
-                          Editar
-                        </Button>
+                          {p.nome
+                            .replace(/\(.*?\)/g, '')
+                            .trim()
+                            .split(/\s+/)
+                            .filter(Boolean)
+                            .slice(0, 2)
+                            .map((w) => w[0]?.toUpperCase())
+                            .join('')}
+                        </span>
+                        <button
+                          disabled={busy}
+                          className="min-w-0 flex-[1_1_10rem] text-left font-semibold text-foreground hover:text-primary hover:underline"
+                          onClick={() => openProfile(p.id)}
+                        >
+                          {p.nome}
+                          {p.arquivado ? ' · Arquivado' : ''}
+                        </button>
+                        {write && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={busy}
+                            onClick={() => {
+                              setPatientDialog(true);
+                              setEditingPatient(p);
+                              setPatientName(p.nome);
+                              setBirth(p.data_nascimento ?? '');
+                              setSex(p.sexo ?? '');
+                              setPhone(p.telefone ?? '');
+                              setContact(p.email ?? '');
+                            }}
+                          >
+                            Editar
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                    {!directory.rows.length && (
+                      <p role="status">{query ? 'Nenhum resultado.' : 'Nenhum paciente cadastrado.'}</p>
+                    )}
+                  </div>
+                  {patientPage.controls}
+                  {write && patientDialog && (
+                    <ClinicalDialog
+                      protect
+                      title={editingPatient ? 'Editar paciente' : 'Novo paciente'}
+                      onClose={() => setPatientDialog(false)}
+                      busy={busy}
+                    >
+                      {error && (
+                        <p role="alert" className="text-destructive">
+                          {error}
+                        </p>
                       )}
-                      {write && (
+                      <form
+                        className="flex flex-col gap-3"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void run(async () => {
+                            await api(
+                              base + '/patients' + (editingPatient ? '/' + editingPatient.id : ''),
+                              editingPatient ? 'PUT' : 'POST',
+                              {
+                                name: patientName,
+                                birthDate: birth,
+                                sex,
+                                phone,
+                                email: contact,
+                                ...(editingPatient ? { version: editingPatient.versao } : {}),
+                              },
+                            );
+                            setEditingPatient(null);
+                            setPatientName('');
+                            setBirth('');
+                            setSex('');
+                            setPhone('');
+                            setContact('');
+                            await refresh();
+                            setNotice('Paciente salvo.');
+                            setPatientDialog(false);
+                          });
+                        }}
+                      >
+                        <Field
+                          label="Nome do paciente"
+                          value={patientName}
+                          onChange={setPatientName}
+                          required
+                        />
+                        <Field label="Nascimento" type="date" value={birth} onChange={setBirth} />
+                        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+                          Sexo informado
+                          <select className={fieldClass} value={sex} onChange={(e) => setSex(e.target.value)}>
+                            <option value="">Não informado</option>
+                            <option value="F">Feminino</option>
+                            <option value="M">Masculino</option>
+                            <option value="outro">Outro</option>
+                          </select>
+                        </label>
+                        <Field label="Telefone" value={phone} onChange={setPhone} />
+                        <Field
+                          label="E-mail do paciente"
+                          type="email"
+                          value={contact}
+                          onChange={setContact}
+                        />
+                        <Button disabled={busy}>
+                          {editingPatient ? 'Salvar paciente' : 'Cadastrar paciente'}
+                        </Button>
+                      </form>
+                      {editingPatient && (
                         <Button
-                          size="sm"
                           variant="ghost"
+                          size="sm"
+                          className="self-start"
                           disabled={busy}
                           onClick={() => {
+                            const p = editingPatient;
                             if (
                               confirm(
                                 p.arquivado
@@ -922,24 +1091,42 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                                   archived: !p.arquivado,
                                 });
                                 await refresh();
+                                setPatientDialog(false);
+                                setNotice(p.arquivado ? 'Cadastro reativado.' : 'Cadastro arquivado.');
                               });
                           }}
                         >
-                          {p.arquivado ? 'Reativar' : 'Arquivar'}
+                          {editingPatient.arquivado ? 'Reativar cadastro' : 'Arquivar cadastro'}
                         </Button>
                       )}
-                    </div>
-                  ))}
-                  {!directory.rows.length && (
-                    <p role="status">{query ? 'Nenhum resultado.' : 'Nenhum paciente cadastrado.'}</p>
+                    </ClinicalDialog>
+                  )}
+                </Card>
+              )}
+              <Card className="gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle>Agenda e prontuário</CardTitle>
+                  {write && (
+                    <Button
+                      onClick={() => {
+                        if (mayLeave()) {
+                          setSelected(null);
+                          setAssessmentDirty(false);
+                          setExamEdit(null);
+                          setAppointment('');
+                          setAppointmentDialog(true);
+                        }
+                      }}
+                    >
+                      Novo atendimento
+                    </Button>
                   )}
                 </div>
-                {patientPage.controls}
-                {write && patientDialog && (
+                {write && appointmentDialog && (
                   <ClinicalDialog
                     protect
-                    title={editingPatient ? 'Editar paciente' : 'Novo paciente'}
-                    onClose={() => setPatientDialog(false)}
+                    title="Agendar atendimento"
+                    onClose={() => setAppointmentDialog(false)}
                     busy={busy}
                   >
                     {error && (
@@ -952,331 +1139,211 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       onSubmit={(e) => {
                         e.preventDefault();
                         void run(async () => {
-                          await api(
-                            base + '/patients' + (editingPatient ? '/' + editingPatient.id : ''),
-                            editingPatient ? 'PUT' : 'POST',
-                            {
-                              name: patientName,
-                              birthDate: birth,
-                              sex,
-                              phone,
-                              email: contact,
-                              ...(editingPatient ? { version: editingPatient.versao } : {}),
-                            },
-                          );
-                          setEditingPatient(null);
-                          setPatientName('');
-                          setBirth('');
-                          setSex('');
-                          setPhone('');
-                          setContact('');
+                          const r = await api<{ id: string }>(base + '/consultations', 'POST', {
+                            patientId,
+                            date: appointment,
+                          });
                           await refresh();
-                          setNotice('Paciente salvo.');
-                          setPatientDialog(false);
+                          await openConsult(r.id);
+                          setNotice('Consulta criada.');
+                          setAppointmentDialog(false);
                         });
                       }}
                     >
-                      <Field
-                        label="Nome do paciente"
-                        value={patientName}
-                        onChange={setPatientName}
-                        required
-                      />
-                      <Field label="Nascimento" type="date" value={birth} onChange={setBirth} />
-                      <label className="text-sm font-semibold">
-                        Sexo informado
-                        <select className={fieldClass} value={sex} onChange={(e) => setSex(e.target.value)}>
-                          <option value="">Não informado</option>
-                          <option value="F">Feminino</option>
-                          <option value="M">Masculino</option>
-                          <option value="outro">Outro</option>
+                      <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+                        Paciente para atendimento
+                        <select
+                          required
+                          className={fieldClass}
+                          value={patientId}
+                          onChange={(e) => {
+                            setPatientId(e.target.value);
+                            setSelected(null);
+                          }}
+                        >
+                          <option value="">Selecionar</option>
+                          {patients
+                            .filter((p) => !p.arquivado)
+                            .map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.nome}
+                              </option>
+                            ))}
                         </select>
                       </label>
-                      <Field label="Telefone" value={phone} onChange={setPhone} />
-                      <Field label="E-mail do paciente" type="email" value={contact} onChange={setContact} />
-                      <Button disabled={busy}>
-                        {editingPatient ? 'Salvar paciente' : 'Cadastrar paciente'}
-                      </Button>
+                      <Field
+                        label="Data e hora"
+                        type="datetime-local"
+                        value={appointment}
+                        onChange={setAppointment}
+                        required
+                      />
+                      <Button disabled={busy || !patientId}>Agendar consulta</Button>
                     </form>
                   </ClinicalDialog>
                 )}
-              </Card>
-            )}
-            <Card className="gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle>Agenda e prontuário</CardTitle>
-                {write && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <label className="flex flex-col gap-1 text-sm font-semibold">
+                    Período
+                    <select
+                      className={fieldClass}
+                      value={period}
+                      onChange={(e) => setPeriod(e.target.value as Period)}
+                    >
+                      <option value="day">Dia</option>
+                      <option value="week">Semana</option>
+                      <option value="month">Mês</option>
+                    </select>
+                  </label>
+                  <Field label="Filtrar por data" type="date" value={agendaDate} onChange={setAgendaDate} />
                   <Button
+                    variant="ghost"
+                    disabled={!pendingOnly && !agendaDate && !patientId}
+                    onClick={() => {
+                      setPendingOnly(false);
+                      setAgendaDate('');
+                      setPatientId('');
+                    }}
+                  >
+                    Limpar filtros
+                  </Button>
+                </div>
+                {patientId && (
+                  <p className="text-sm" role="status">
+                    Agenda de <strong>{patients.find((p) => p.id === patientId)?.nome}</strong> ·{' '}
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => {
+                        setPatientId('');
+                      }}
+                    >
+                      Mostrar todos os pacientes
+                    </button>
+                  </p>
+                )}
+                {pendingOnly && (
+                  <p role="status">Somente consultas em aberto · use Limpar filtros para mostrar todas.</p>
+                )}
+                <div className="max-h-[27rem] overflow-y-auto">
+                  {schedule.items.map((c) => (
+                    <div key={c.id} className="nw-row">
+                      <button
+                        className="min-w-0 flex-[1_1_17.5rem] text-left"
+                        onClick={() => {
+                          if (mayLeave()) void run(() => openConsult(c.id));
+                        }}
+                      >
+                        <strong className="hover:text-primary">{c.nome}</strong>
+                        <p className="text-caption text-muted-foreground tabular-nums">
+                          <span
+                            aria-hidden="true"
+                            className="nw-dot"
+                            data-off={c.confirmation !== 'confirmada'}
+                          />
+                          {displayDateTime(c.data)} · {visitState(c.estado)} · {c.confirmation ?? 'pendente'}
+                        </p>
+                      </button>
+                      {write && c.estado === 'rascunho' && (
+                        <span className="flex shrink-0 flex-wrap gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => {
+                              setNewDate(c.data.slice(0, 16));
+                              setReschedule(c);
+                            }}
+                          >
+                            Reagendar consulta
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => toggleConfirmation(c)}
+                          >
+                            {c.confirmation === 'confirmada' ? 'Desconfirmar' : 'Confirmar'}
+                          </Button>
+                        </span>
+                      )}
+                    </div>
+                  ))}
+                  {!schedule.items.length && <p role="status">Nenhum atendimento.</p>}
+                </div>
+                {schedule.controls}
+              </Card>
+            </div>
+          )}
+          {selected && (
+            <section
+              id="nw-visit"
+              tabIndex={-1}
+              aria-label="Atendimento"
+              className="flex min-w-0 flex-col gap-4"
+            >
+              <div className="nw-editor-header nw-visit-header">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Voltar para a lista"
                     onClick={() => {
                       if (mayLeave()) {
                         setSelected(null);
                         setAssessmentDirty(false);
                         setExamEdit(null);
-                        setAppointment('');
-                        setAppointmentDialog(true);
                       }
                     }}
                   >
-                    Novo atendimento
+                    <ArrowLeft size={20} aria-hidden="true" />
                   </Button>
-                )}
-              </div>
-              {write && appointmentDialog && (
-                <ClinicalDialog
-                  protect
-                  title="Agendar atendimento"
-                  onClose={() => setAppointmentDialog(false)}
-                  busy={busy}
-                >
-                  {error && (
-                    <p role="alert" className="text-destructive">
-                      {error}
-                    </p>
-                  )}
-                  <form
-                    className="flex flex-col gap-3"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void run(async () => {
-                        const r = await api<{ id: string }>(base + '/consultations', 'POST', {
-                          patientId,
-                          date: appointment,
-                        });
-                        await refresh();
-                        await openConsult(r.id);
-                        setNotice('Consulta criada.');
-                        setAppointmentDialog(false);
-                      });
-                    }}
-                  >
-                    <label className="text-sm font-semibold">
-                      Paciente para atendimento
-                      <select
-                        required
-                        className={fieldClass}
-                        value={patientId}
-                        onChange={(e) => {
-                          setPatientId(e.target.value);
-                          setSelected(null);
-                          setEvolution([]);
-                        }}
+                  <div className="min-w-0 flex-[1_1_12rem]">
+                    <h1 className="text-title font-bold leading-tight">
+                      <button
+                        type="button"
+                        className="text-left hover:underline"
+                        onClick={() => openProfile(selected.paciente_id)}
                       >
-                        <option value="">Selecionar</option>
-                        {patients
-                          .filter((p) => !p.arquivado)
-                          .map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.nome}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                    <Field
-                      label="Data e hora"
-                      type="datetime-local"
-                      value={appointment}
-                      onChange={setAppointment}
-                      required
-                    />
-                    <Button disabled={busy || !patientId}>Agendar consulta</Button>
-                  </form>
-                </ClinicalDialog>
-              )}
-              <div className="flex flex-wrap items-end gap-2">
-                <label className="text-sm">
-                  Período
-                  <select
-                    className={fieldClass}
-                    value={period}
-                    onChange={(e) => setPeriod(e.target.value as Period)}
-                  >
-                    <option value="day">Dia</option>
-                    <option value="week">Semana</option>
-                    <option value="month">Mês</option>
-                  </select>
-                </label>
-                <Field label="Filtrar por data" type="date" value={agendaDate} onChange={setAgendaDate} />
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setPendingOnly(false);
-                    setAgendaDate('');
-                    setPatientId('');
-                    setEvolution([]);
-                  }}
-                >
-                  Limpar filtros
-                </Button>
-              </div>
-              {patientId && (
-                <p className="text-sm" role="status">
-                  Agenda de <strong>{patients.find((p) => p.id === patientId)?.nome}</strong> ·{' '}
-                  <button
-                    type="button"
-                    className="underline"
-                    onClick={() => {
-                      setPatientId('');
-                      setEvolution([]);
-                    }}
-                  >
-                    Mostrar todos os pacientes
-                  </button>
-                </p>
-              )}
-              {pendingOnly && (
-                <p role="status">Somente consultas em aberto · use Limpar filtros para mostrar todas.</p>
-              )}
-              {reschedule && (
-                <ClinicalDialog
-                  protect
-                  title="Reagendar consulta"
-                  busy={busy}
-                  onClose={() => setReschedule(null)}
-                >
-                  <p>
-                    <strong>{reschedule.nome}</strong> · atual: {displayDateTime(reschedule.data)}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    O prontuário e as avaliações serão preservados. A confirmação retorna para pendente ao
-                    alterar o horário.
-                  </p>
-                  {error && (
-                    <p role="alert" className="text-destructive">
-                      {error}
+                        {patientLabel ?? 'Paciente'}
+                      </button>
+                    </h1>
+                    <p className="text-caption text-muted-foreground tabular-nums">
+                      {displayDateTime(selected.data)} · {visitState(selected.estado)} ·{' '}
+                      {visitRow?.confirmation ?? 'pendente'}
                     </p>
-                  )}
-                  <form
-                    className="flex flex-col gap-3"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void run(async () => {
-                        const result = await api<{ version: number; date: string }>(
-                          base + '/consultations/' + reschedule.id + '/reschedule',
-                          'POST',
-                          { version: reschedule.versao, date: newDate },
-                        );
-                        setSelected((current) =>
-                          current?.id === reschedule.id
-                            ? { ...current, data: result.date, versao: result.version }
-                            : current,
-                        );
-                        setAgendaDate('');
-                        await refresh();
-                        setReschedule(null);
-                        setNotice('Consulta reagendada.');
-                      });
-                    }}
-                  >
-                    <Field
-                      label="Nova data e hora"
-                      type="datetime-local"
-                      value={newDate}
-                      onChange={setNewDate}
-                      required
-                    />
-                    <Button disabled={busy || !newDate || newDate === reschedule.data}>
-                      Confirmar reagendamento
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="outline" onClick={() => openProfile(selected.paciente_id)}>
+                      Ver prontuário
                     </Button>
-                  </form>
-                </ClinicalDialog>
-              )}
-              <div className="max-h-96 overflow-y-auto">
-                {schedule.items.map((c) => (
-                  <div key={c.id} className="nw-row">
-                    <button
-                      className="min-w-0 flex-[1_1_14rem] text-left"
-                      onClick={() => {
-                        if (mayLeave()) void run(() => openConsult(c.id));
-                      }}
-                    >
-                      <strong className="hover:text-primary">{c.nome}</strong>
-                      <p className="text-caption text-muted-foreground tabular-nums">
-                        <span
-                          aria-hidden="true"
-                          className="nw-dot"
-                          data-off={c.confirmation !== 'confirmada'}
-                        />
-                        {displayDateTime(c.data)} · {c.estado} · {c.confirmation ?? 'pendente'}
-                      </p>
-                    </button>
-                    {write && c.estado === 'rascunho' && (
-                      <span className="flex shrink-0 flex-wrap gap-1.5">
+                    {write && visitRow && selected.estado === 'rascunho' && (
+                      <>
                         <Button
                           size="sm"
-                          variant="outline"
+                          variant="ghost"
                           disabled={busy}
                           onClick={() => {
-                            setNewDate(c.data.slice(0, 16));
-                            setReschedule(c);
+                            setNewDate(visitRow.data.slice(0, 16));
+                            setReschedule(visitRow);
                           }}
                         >
                           Reagendar consulta
                         </Button>
                         <Button
-                          variant="outline"
                           size="sm"
+                          variant="ghost"
                           disabled={busy}
-                          onClick={() =>
-                            void run(async () => {
-                              await api(base + '/consultations/' + c.id + '/confirmation', 'POST', {
-                                status: c.confirmation === 'confirmada' ? 'pendente' : 'confirmada',
-                              });
-                              await refresh();
-                            })
-                          }
+                          onClick={() => toggleConfirmation(visitRow)}
                         >
-                          {c.confirmation === 'confirmada' ? 'Desconfirmar' : 'Confirmar'}
+                          {visitRow.confirmation === 'confirmada' ? 'Desconfirmar' : 'Confirmar'}
                         </Button>
-                      </span>
+                      </>
                     )}
                   </div>
-                ))}
-                {!schedule.items.length && <p role="status">Nenhum atendimento.</p>}
-              </div>
-              {schedule.controls}
-              {patientId && (
-                <>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      void run(async () =>
-                        setEvolution(
-                          (await api<{ items: AssessmentRow[] }>(base + '/evolution/' + patientId)).items,
-                        ),
-                      )
-                    }
-                  >
-                    Ver evolução do paciente
-                  </Button>
-                  <Evolution rows={evolution} />
-                </>
-              )}
-            </Card>
-          </div>
-          {selected && (
-            <Card id="nw-visit" tabIndex={-1} className="gap-4">
-              <div className="nw-editor-header flex flex-wrap justify-between gap-2">
-                <CardTitle>
-                  Atendimento · {patients.find((p) => p.id === selected.paciente_id)?.nome} ·{' '}
-                  {selected.estado}
-                </CardTitle>
-                <Button variant="outline" onClick={() => openProfile(selected.paciente_id)}>
-                  Ver prontuário
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    if (mayLeave()) {
-                      setSelected(null);
-                      setAssessmentDirty(false);
-                      setExamEdit(null);
-                    }
-                  }}
-                >
-                  Fechar
-                </Button>
-                <div className="flex w-full items-center justify-between gap-3 text-sm max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
-                  <span role="status" className="min-w-0 max-sm:min-h-10">
+                </div>
+                <div className="nw-visit-status">
+                  <span role="status">
                     {autosaving
                       ? 'Salvando rascunho…'
                       : busy
@@ -1284,7 +1351,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         : retry
                           ? 'Falha ao salvar. Tente salvar novamente.'
                           : dirty
-                            ? 'Aguardando salvamento automático'
+                            ? 'Alterações a salvar…'
                             : lastSaved
                               ? lastSaved
                               : selected.estado === 'concluida'
@@ -1294,296 +1361,308 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                     {examEdit ? ' · Exame em edição' : ''}
                   </span>
                   {write && selected.estado === 'rascunho' && (
-                    <Button disabled={busy} size="sm" onClick={() => void run(saveDraft)}>
+                    <Button disabled={busy} size="sm" variant="outline" onClick={() => void run(saveDraft)}>
                       Salvar rascunho
                     </Button>
                   )}
                 </div>
               </div>
-              <nav aria-label="Etapas do atendimento" className="nw-steps flex flex-wrap gap-2">
+              <nav aria-label="Etapas do atendimento" className="nw-stepper">
                 {steps.map((s, i) => (
-                  <Button
+                  <button
                     key={s}
-                    variant={i === step ? 'default' : 'outline'}
+                    type="button"
                     aria-current={i === step ? 'step' : undefined}
                     aria-label={i + 1 + '. ' + s}
-                    title={progress[i] ? 'Com registros' : 'Sem registros'}
+                    title={s + (progress[i] ? ' · com registros' : ' · sem registros')}
+                    data-done={progress[i]}
                     onClick={() => changeStep(i)}
                   >
-                    {i + 1}. {s}
-                    {progress[i] && <span aria-hidden="true">✓</span>}
-                  </Button>
+                    <span aria-hidden="true">{progress[i] ? <Check size={14} /> : i + 1}</span>
+                    <em>{s}</em>
+                  </button>
                 ))}
               </nav>
-              <fieldset
-                data-step={step}
-                disabled={!editable}
-                className="nw-step-content min-w-0 flex flex-col gap-3"
-              >
-                {step === 0 && (
-                  <>
-                    <label className="text-sm font-semibold">
-                      Modelo de anamnese
-                      <select
-                        className={fieldClass}
-                        value=""
-                        onChange={(e) => {
-                          const model = anamnesisTemplates.find((t) => t.id === e.target.value);
-                          if (
-                            model &&
-                            confirm(
-                              'Inserir perguntas do modelo nos campos vazios, sem substituir o conteúdo já digitado?',
+              <Card className="gap-4">
+                <h2 className="text-title font-bold">
+                  <span className="text-muted-foreground md:hidden">
+                    {step + 1} de {steps.length} ·{' '}
+                  </span>
+                  {steps[step]}
+                </h2>
+                <fieldset
+                  data-step={step}
+                  disabled={!editable}
+                  className="nw-step-content min-w-0 flex flex-col gap-3"
+                >
+                  {step === 0 && (
+                    <>
+                      <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+                        Modelo de anamnese
+                        <select
+                          className={fieldClass}
+                          value=""
+                          onChange={(e) => {
+                            const model = anamnesisTemplates.find((t) => t.id === e.target.value);
+                            if (
+                              model &&
+                              confirm(
+                                'Inserir perguntas do modelo nos campos vazios, sem substituir o conteúdo já digitado?',
+                              )
                             )
-                          )
-                            setDraft((old) => ({
-                              ...old,
-                              ...Object.fromEntries(
-                                Object.entries(model.fields).filter(([key]) => !old[key as keyof Details]),
-                              ),
-                            }));
-                        }}
-                      >
-                        <option value="">Selecionar modelo</option>
-                        {anamnesisTemplates.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <Area
-                      label="Queixa e objetivos"
-                      value={draft.complaint}
-                      onChange={(v) => setDetail('complaint', v)}
-                    />
-                    <Area
-                      label="História clínica"
-                      value={draft.history}
-                      onChange={(v) => setDetail('history', v)}
-                    />
-                    <Area
-                      label="Rotina, sono e atividade"
-                      value={draft.routine}
-                      onChange={(v) => setDetail('routine', v)}
-                    />
-                    <Area
-                      label="Medicamentos e suplementos"
-                      value={draft.medications}
-                      onChange={(v) => setDetail('medications', v)}
-                    />
-                  </>
-                )}
-                {step === 1 && (
-                  <>
-                    <Area
-                      label="Alergias e restrições clínicas"
-                      value={draft.allergies}
-                      onChange={(v) => setDetail('allergies', v)}
-                    />
-                    <Area
-                      label="Preferências e aversões"
-                      value={draft.preferences}
-                      onChange={(v) => setDetail('preferences', v)}
-                    />
-                    {draft.recall.map((r, i) => (
-                      <div key={i} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2 lg:grid-cols-4">
-                        {(['meal', 'food', 'unit'] as const).map((k) => (
+                              setDraft((old) => ({
+                                ...old,
+                                ...Object.fromEntries(
+                                  Object.entries(model.fields).filter(([key]) => !old[key as keyof Details]),
+                                ),
+                              }));
+                          }}
+                        >
+                          <option value="">Selecionar modelo</option>
+                          {anamnesisTemplates.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <Area
+                        label="Queixa e objetivos"
+                        value={draft.complaint}
+                        onChange={(v) => setDetail('complaint', v)}
+                      />
+                      <Area
+                        label="História clínica"
+                        value={draft.history}
+                        onChange={(v) => setDetail('history', v)}
+                      />
+                      <Area
+                        label="Rotina, sono e atividade"
+                        value={draft.routine}
+                        onChange={(v) => setDetail('routine', v)}
+                      />
+                      <Area
+                        label="Medicamentos e suplementos"
+                        value={draft.medications}
+                        onChange={(v) => setDetail('medications', v)}
+                      />
+                    </>
+                  )}
+                  {step === 1 && (
+                    <>
+                      <Area
+                        label="Alergias e restrições clínicas"
+                        value={draft.allergies}
+                        onChange={(v) => setDetail('allergies', v)}
+                      />
+                      <Area
+                        label="Preferências e aversões"
+                        value={draft.preferences}
+                        onChange={(v) => setDetail('preferences', v)}
+                      />
+                      {draft.recall.map((r, i) => (
+                        <div key={i} className="nw-recall">
+                          {(['meal', 'food', 'unit'] as const).map((k) => (
+                            <Field
+                              key={k}
+                              label={{ meal: 'Refeição', food: 'Alimento', unit: 'Unidade' }[k]}
+                              value={r[k]}
+                              onChange={(v) =>
+                                setDraft((d) => ({
+                                  ...d,
+                                  recall: d.recall.map((row, j) => (i === j ? { ...row, [k]: v } : row)),
+                                }))
+                              }
+                            />
+                          ))}
                           <Field
-                            key={k}
-                            label={{ meal: 'Refeição', food: 'Alimento', unit: 'Unidade' }[k]}
-                            value={r[k]}
+                            label="Quantidade"
+                            type="number"
+                            value={r.quantity === null ? '' : String(r.quantity)}
                             onChange={(v) =>
                               setDraft((d) => ({
                                 ...d,
-                                recall: d.recall.map((row, j) => (i === j ? { ...row, [k]: v } : row)),
+                                recall: d.recall.map((row, j) =>
+                                  i === j ? { ...row, quantity: v ? Number(v) : null } : row,
+                                ),
                               }))
                             }
                           />
-                        ))}
-                        <Field
-                          label="Quantidade"
-                          type="number"
-                          value={r.quantity === null ? '' : String(r.quantity)}
-                          onChange={(v) =>
-                            setDraft((d) => ({
-                              ...d,
-                              recall: d.recall.map((row, j) =>
-                                i === j ? { ...row, quantity: v ? Number(v) : null } : row,
-                              ),
-                            }))
-                          }
-                        />
-                        <Button
-                          variant="outline"
-                          onClick={() =>
-                            setDraft((d) => ({ ...d, recall: d.recall.filter((_, j) => i !== j) }))
-                          }
-                        >
-                          Remover alimento
-                        </Button>
-                      </div>
-                    ))}
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        setDraft((d) => ({
-                          ...d,
-                          recall: [...d.recall, { meal: '', food: '', quantity: null, unit: 'g' }],
-                        }))
-                      }
-                    >
-                      Adicionar alimento relatado
-                    </Button>
-                  </>
-                )}
-                {assessmentOpen && (
-                  <div
-                    key={selected.id}
-                    hidden={step !== 2 && step !== 4}
-                    onChangeCapture={() => setAssessmentDirty(true)}
-                  >
-                    <label className="text-sm font-semibold">
-                      Protocolo de avaliação
-                      <select
-                        className={fieldClass}
-                        value={assessmentKind}
-                        onChange={(e) => {
-                          if (
-                            !assessmentDirty ||
-                            confirm('Descartar as medidas ainda não registradas e trocar o protocolo?')
-                          ) {
-                            setAssessmentKind(e.target.value as 'adult' | 'pediatric');
-                            setAssessmentDirty(false);
-                          }
-                        }}
-                      >
-                        <option value="adult">Adulto</option>
-                        <option value="pediatric">Pediatria e adolescência — OMS</option>
-                      </select>
-                    </label>
-                    {assessmentKind === 'adult' ? (
-                      <Assessment key={selected.id} onSave={saveAssessment} />
-                    ) : (
-                      <Suspense
-                        fallback={
-                          <p role="status" className="text-sm text-muted-foreground">
-                            Carregando…
-                          </p>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={'Remover ' + (r.food || 'alimento')}
+                            onClick={() =>
+                              setDraft((d) => ({ ...d, recall: d.recall.filter((_, j) => i !== j) }))
+                            }
+                          >
+                            <X size={18} aria-hidden="true" />
+                          </Button>
+                        </div>
+                      ))}
+                      <Button
+                        variant="outline"
+                        onClick={() =>
+                          setDraft((d) => ({
+                            ...d,
+                            recall: [...d.recall, { meal: '', food: '', quantity: null, unit: 'g' }],
+                          }))
                         }
                       >
-                        <Pediatric key={selected.id} onSave={saveAssessment} />
-                      </Suspense>
-                    )}
-                  </div>
-                )}
-                {step === 3 && (
-                  <>
-                    <p className="text-sm text-muted-foreground">
-                      Exames opcionais, sem interpretação automática.
-                    </p>
-                    {draft.exams.map((r, i) => (
-                      <div
-                        key={i}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
-                      >
-                        <div>
-                          <strong>{r.marker || 'Marcador não informado'}</strong>
-                          <p className="text-sm">
-                            {r.value} {r.unit} · {r.date}
-                          </p>
-                          <p className="text-xs text-muted-foreground">{r.reference}</p>
-                        </div>
-                        <div className="flex gap-2">
-                          <Button
-                            variant="outline"
-                            onClick={() => setExamEdit({ index: i, value: { ...r } })}
-                          >
-                            Editar exame
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            onClick={() =>
-                              setDraft((d) => ({ ...d, exams: d.exams.filter((_, j) => i !== j) }))
-                            }
-                          >
-                            Remover exame
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        setExamEdit({
-                          index: -1,
-                          value: { marker: '', value: '', unit: '', reference: '', date: '' },
-                        })
-                      }
+                        Adicionar alimento relatado
+                      </Button>
+                    </>
+                  )}
+                  {assessmentOpen && (
+                    <div
+                      key={selected.id}
+                      className="nw-assessment"
+                      hidden={step !== 2 && step !== 4}
+                      onChangeCapture={() => setAssessmentDirty(true)}
                     >
-                      Adicionar exame
-                    </Button>
-                    {examEdit && (
-                      <ClinicalDialog
-                        protect
-                        title={examEdit.index < 0 ? 'Adicionar exame' : 'Editar exame'}
-                        onClose={() => setExamEdit(null)}
-                      >
-                        {(['marker', 'value', 'unit', 'reference', 'date'] as const).map((k) => (
-                          <Field
-                            key={k}
-                            label={
-                              {
-                                marker: 'Marcador',
-                                value: 'Resultado',
-                                unit: 'Unidade',
-                                reference: 'Referência do laboratório',
-                                date: 'Data do exame',
-                              }[k]
+                      <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+                        Protocolo de avaliação
+                        <select
+                          className={fieldClass}
+                          value={assessmentKind}
+                          onChange={(e) => {
+                            if (
+                              !assessmentDirty ||
+                              confirm('Descartar as medidas ainda não registradas e trocar o protocolo?')
+                            ) {
+                              setAssessmentKind(e.target.value as 'adult' | 'pediatric');
+                              setAssessmentDirty(false);
                             }
-                            type={k === 'date' ? 'date' : 'text'}
-                            value={examEdit.value[k]}
-                            onChange={(v) =>
-                              setExamEdit((old) => (old ? { ...old, value: { ...old.value, [k]: v } } : null))
-                            }
-                          />
-                        ))}
-                        <Button
-                          disabled={!examEdit.value.marker.trim() || !examEdit.value.value.trim()}
-                          onClick={() => {
-                            setDraft((d) => ({
-                              ...d,
-                              exams:
-                                examEdit.index < 0
-                                  ? [...d.exams, examEdit.value]
-                                  : d.exams.map((r, i) => (i === examEdit.index ? examEdit.value : r)),
-                            }));
-                            setExamEdit(null);
                           }}
                         >
-                          Salvar exame no rascunho
-                        </Button>
-                      </ClinicalDialog>
-                    )}
-                  </>
-                )}
+                          <option value="adult">Adulto</option>
+                          <option value="pediatric">Pediatria e adolescência — OMS</option>
+                        </select>
+                      </label>
+                      {assessmentKind === 'adult' ? (
+                        <Assessment key={selected.id} onSave={saveAssessment} />
+                      ) : (
+                        <Suspense
+                          fallback={
+                            <p role="status" className="text-sm text-muted-foreground">
+                              Carregando…
+                            </p>
+                          }
+                        >
+                          <Pediatric key={selected.id} onSave={saveAssessment} />
+                        </Suspense>
+                      )}
+                    </div>
+                  )}
+                  {step === 3 && (
+                    <>
+                      <p className="text-sm text-muted-foreground">
+                        Exames opcionais, sem interpretação automática.
+                      </p>
+                      {draft.exams.map((r, i) => (
+                        <div
+                          key={i}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
+                        >
+                          <div>
+                            <strong>{r.marker || 'Marcador não informado'}</strong>
+                            <p className="text-sm">
+                              {r.value} {r.unit} · {displayDate(r.date)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">{r.reference}</p>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              onClick={() => setExamEdit({ index: i, value: { ...r } })}
+                            >
+                              Editar exame
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              onClick={() =>
+                                setDraft((d) => ({ ...d, exams: d.exams.filter((_, j) => i !== j) }))
+                              }
+                            >
+                              Remover exame
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                      <Button
+                        variant="outline"
+                        onClick={() =>
+                          setExamEdit({
+                            index: -1,
+                            value: { marker: '', value: '', unit: '', reference: '', date: '' },
+                          })
+                        }
+                      >
+                        Adicionar exame
+                      </Button>
+                      {examEdit && (
+                        <ClinicalDialog
+                          protect
+                          title={examEdit.index < 0 ? 'Adicionar exame' : 'Editar exame'}
+                          onClose={() => setExamEdit(null)}
+                        >
+                          {(['marker', 'value', 'unit', 'reference', 'date'] as const).map((k) => (
+                            <Field
+                              key={k}
+                              label={
+                                {
+                                  marker: 'Marcador',
+                                  value: 'Resultado',
+                                  unit: 'Unidade',
+                                  reference: 'Referência do laboratório',
+                                  date: 'Data do exame',
+                                }[k]
+                              }
+                              type={k === 'date' ? 'date' : 'text'}
+                              value={examEdit.value[k]}
+                              onChange={(v) =>
+                                setExamEdit((old) =>
+                                  old ? { ...old, value: { ...old.value, [k]: v } } : null,
+                                )
+                              }
+                            />
+                          ))}
+                          <Button
+                            disabled={!examEdit.value.marker.trim() || !examEdit.value.value.trim()}
+                            onClick={() => {
+                              setDraft((d) => ({
+                                ...d,
+                                exams:
+                                  examEdit.index < 0
+                                    ? [...d.exams, examEdit.value]
+                                    : d.exams.map((r, i) => (i === examEdit.index ? examEdit.value : r)),
+                              }));
+                              setExamEdit(null);
+                            }}
+                          >
+                            Salvar exame no rascunho
+                          </Button>
+                        </ClinicalDialog>
+                      )}
+                    </>
+                  )}
+                  {step === 5 && (
+                    <>
+                      <Area
+                        label="Orientações e observações"
+                        value={draft.notes}
+                        onChange={(v) => setDetail('notes', v)}
+                      />
+                      <p className="text-sm">
+                        Salve o rascunho antes de preparar o plano e revisar o documento.
+                      </p>
+                    </>
+                  )}
+                </fieldset>
+                {(step === 2 || step === 4) && <Evolution rows={selected.assessments ?? []} />}
                 {step === 5 && (
-                  <>
-                    <Area
-                      label="Orientações e observações"
-                      value={draft.notes}
-                      onChange={(v) => setDetail('notes', v)}
-                    />
-                    <p className="text-sm">
-                      Salve o rascunho antes de preparar o plano e revisar o documento.
-                    </p>
-                  </>
-                )}
-              </fieldset>
-              <Evolution rows={selected.assessments ?? []} />
-              <div className="flex flex-wrap gap-2">
-                {step === 5 && (
-                  <>
-                    <Button asChild>
+                  <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" asChild>
                       <Link
                         to="/dietas"
                         state={{
@@ -1601,19 +1680,20 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         Preparar documento
                       </Link>
                     </Button>
-                  </>
+                  </div>
                 )}
+              </Card>
+              <div className="flex flex-wrap gap-2">
                 <Button variant="outline" disabled={step === 0} onClick={() => changeStep(step - 1)}>
                   Anterior
                 </Button>
-                <Button variant="outline" disabled={step === 5} onClick={() => changeStep(step + 1)}>
-                  Próxima
-                </Button>
+                {step < 5 && <Button onClick={() => changeStep(step + 1)}>Próxima</Button>}
                 {editable && (
                   <>
                     <Button
                       disabled={busy}
-                      variant="outline"
+                      variant={step === 5 ? 'default' : 'ghost'}
+                      className="ml-auto"
                       onClick={() => {
                         if (
                           confirm(
@@ -1657,7 +1737,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   </>
                 )}
               </div>
-            </Card>
+            </section>
           )}
         </>
       )}
@@ -1697,7 +1777,7 @@ function Evolution({ rows }: { rows: AssessmentRow[] }) {
               };
             return (
               <tr key={row.id} className="border-b">
-                <td>{row.created_at.slice(0, 10)}</td>
+                <td>{displayDate(row.created_at)}</td>
                 <td>{fmt(i.weight)}</td>
                 <td>{fmt(r.bmi)}</td>
                 <td>{fmt(r.bodyFat)}</td>
@@ -1760,14 +1840,14 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
         <Field label="Peso (kg)" value={weight} type="number" onChange={setWeight} />
         <Field label="Altura (cm)" value={height} type="number" onChange={setHeight} />
         <Field label="Idade (anos)" value={age} type="number" onChange={setAge} />
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Sexo de referência da equação
           <select className={fieldClass} value={sex} onChange={(e) => setSex(e.target.value as 'F' | 'M')}>
             <option value="F">Feminino</option>
             <option value="M">Masculino</option>
           </select>
         </label>
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Fórmula energética
           <select
             className={fieldClass}
@@ -1786,7 +1866,7 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
             <Field label="Quadril (cm)" value={hip} type="number" onChange={setHip} />
           </>
         )}
-        <label className="text-sm font-semibold">
+        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Protocolo de dobras
           <select
             className={fieldClass}
@@ -1897,7 +1977,7 @@ function PatientHistory({
             ...f.items.map((x) => ({ date: x.created_at, text: 'Anexo · ' + x.name })),
             ...visits
               .filter((x) => x.paciente_id === id)
-              .map((x) => ({ date: x.data, text: 'Consulta · ' + x.estado, visit: x.id })),
+              .map((x) => ({ date: x.data, text: 'Consulta · ' + visitState(x.estado), visit: x.id })),
           ].sort((a, b) => b.date.localeCompare(a.date)),
         );
         setStatus('');

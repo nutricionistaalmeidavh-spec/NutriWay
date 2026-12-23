@@ -25,7 +25,7 @@ import { ClinicalDialog } from '@/components/ui/clinical-surfaces';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-import { api, type Workspace } from '@/lib/api';
+import { api, ApiError, type Workspace } from '@/lib/api';
 import { preferredWorkspace, rememberWorkspace, WORKSPACES_CHANGED } from '@/lib/workspace-preference';
 
 const itens: { to: string; label: string; icon: LucideIcon }[] = [
@@ -103,6 +103,7 @@ export function Layout() {
   const location = useLocation();
   const [spaces, setSpaces] = useState<Workspace[]>([]);
   const [active, setActive] = useState('');
+  const [signedOut, setSignedOut] = useState(false);
   const [switchRevision, setSwitchRevision] = useState(0);
   useEffect(() => {
     let live = true;
@@ -113,11 +114,13 @@ export function Layout() {
         const { items } = await api<{ items: Workspace[] }>('/workspaces');
         if (!live || current !== sequence) return;
         setSpaces(items);
+        setSignedOut(!items.length);
         const id = preferredWorkspace(items)?.id ?? '';
         rememberWorkspace(id);
         setActive(id);
-      } catch {
+      } catch (error) {
         if (live && current === sequence) {
+          setSignedOut(error instanceof ApiError && [401, 404].includes(error.status));
           forgetFilters();
           setSpaces([]);
           setActive('');
@@ -175,187 +178,220 @@ export function Layout() {
       window.removeEventListener('offline', update);
     };
   }, []);
+  // Sem conta, só a tela de acesso: o menu volta assim que o consultório carrega.
+  const access = signedOut && ['/', '/clinica', '/agenda'].includes(location.pathname);
+  const page = itens.find((i) => i.to === location.pathname)?.label ?? 'Demonstração';
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <div className="nw-mobile-bar">
-        <strong>
-          Nutri<span className="text-primary">Way</span>
-        </strong>
-        <Button
-          aria-controls="nw-main-nav"
-          aria-expanded={menu}
-          variant="outline"
-          onClick={() => setMenu((v) => !v)}
+      {!access && (
+        <div className="nw-mobile-bar">
+          <strong>
+            Nutri<span className="text-primary">Way</span>
+          </strong>
+          <div className="flex items-center gap-1">
+            <Button size="icon" variant="ghost" aria-label="Buscar" onClick={() => setSearch(true)}>
+              <Search size={20} aria-hidden="true" />
+            </Button>
+            <Button size="icon" variant="ghost" aria-label="Ajuda" onClick={() => setTips(true)}>
+              <CircleHelp size={20} aria-hidden="true" />
+            </Button>
+            <Button
+              size="sm"
+              aria-controls="nw-main-nav"
+              aria-expanded={menu}
+              variant="outline"
+              onClick={() => setMenu((v) => !v)}
+            >
+              {menu ? <X size={18} /> : <Menu size={18} />} Menu
+            </Button>
+          </div>
+        </div>
+      )}
+      {!access && (
+        <nav
+          id="nw-main-nav"
+          data-open={menu}
+          aria-label="Menu principal"
+          className={cn(
+            'nw-nav flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar px-3 py-2.5 md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-6',
+            collapsed ? 'md:w-[76px]' : 'md:w-[256px]',
+          )}
         >
-          {menu ? <X /> : <Menu />} Menu
-        </Button>
-      </div>
-      <nav
-        id="nw-main-nav"
-        data-open={menu}
-        aria-label="Menu principal"
+          <div
+            className={cn(
+              'flex items-center justify-between gap-2 md:px-2 md:pb-4',
+              collapsed && 'md:flex-col',
+            )}
+          >
+            <Brand compact={collapsed} />
+            <button
+              type="button"
+              onClick={() => {
+                remember('collapsed', !collapsed);
+                setCollapsed(!collapsed);
+              }}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+              className="hidden size-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-accent md:flex"
+            >
+              {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+            </button>
+          </div>
+          {spaces.length === 1 && (
+            <p className="nw-nav-space">
+              {spaces[0].nome} ·{' '}
+              {{ owner: 'Proprietário', professional: 'Profissional' }[spaces[0].papel as string] ??
+                'Somente leitura'}
+            </p>
+          )}
+          {itens.map(({ to, label, icon: Icon }, index) => (
+            <div key={to} className="contents">
+              {[0, 3, 6, 8].includes(index) && !collapsed && (
+                <p className="mt-3 hidden px-3.5 pb-0.5 text-xs font-semibold text-muted-foreground md:block">
+                  {
+                    (
+                      { 0: 'Atendimento', 3: 'Nutrição', 6: 'Clínica', 8: 'Administração' } as Record<
+                        number,
+                        string
+                      >
+                    )[index]
+                  }
+                </p>
+              )}
+              <NavLink
+                key={to}
+                onClick={() => setMenu(false)}
+                to={to}
+                end
+                aria-label={label}
+                title={label}
+                className={({ isActive }) =>
+                  cn(
+                    'group flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-body text-muted-foreground transition-colors hover:bg-accent md:px-3.5 md:py-3',
+                    isActive && 'bg-primary font-semibold text-primary-foreground hover:bg-primary',
+                  )
+                }
+              >
+                {() => (
+                  <>
+                    <Icon className="size-5" aria-hidden="true" />
+                    <span className={cn('inline', collapsed && 'md:hidden')}>{label}</span>
+                  </>
+                )}
+              </NavLink>
+            </div>
+          ))}
+        </nav>
+      )}
+      <main
         className={cn(
-          'nw-nav flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto border-b border-sidebar-border bg-sidebar px-3 py-2.5 md:sticky md:top-0 md:h-dvh md:flex-col md:items-stretch md:overflow-y-auto md:border-r md:border-b-0 md:px-3 md:py-6',
-          collapsed ? 'md:w-[76px]' : 'md:w-[256px]',
+          'flex min-w-0 flex-1 flex-col gap-4 p-4 md:gap-[22px] md:px-8 md:py-6',
+          access && 'justify-center gap-6 py-10',
         )}
       >
-        <div className="flex items-center gap-2.5 px-1 text-[21px] font-extrabold tracking-tight md:px-2.5 md:pb-6">
-          <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-            <path d="M16 29c0-9 4-17 13-22-1 11-6 19-13 22z" fill="#4CAF6E" />
-            <path d="M16 29C16 21 12 14 4 10c0 10 5 17 12 19z" fill="#2F7D4F" />
-          </svg>
-          <span className={collapsed ? 'md:hidden' : undefined}>
-            Nutri<span className="text-primary">Way</span>
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            remember('collapsed', !collapsed);
-            setCollapsed(!collapsed);
-          }}
-          aria-expanded={!collapsed}
-          aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
-          className="hidden min-h-10 items-center justify-center rounded-xl hover:bg-accent md:flex"
-        >
-          {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
-        </button>
-        {itens.map(({ to, label, icon: Icon }, index) => (
-          <div key={to} className="contents">
-            {[0, 3, 6, 8].includes(index) && !collapsed && (
-              <p className="mt-3 hidden px-3 text-[11px] font-bold uppercase tracking-[0.12em] text-muted-foreground md:block">
-                {
-                  (
-                    { 0: 'Atendimento', 3: 'Nutrição', 6: 'Clínica', 8: 'Administração' } as Record<
-                      number,
-                      string
-                    >
-                  )[index]
-                }
-              </p>
+        {access && (
+          <div className="flex justify-center">
+            <Brand />
+          </div>
+        )}
+        {!access && (
+          <div
+            className={cn(
+              'nw-topbar flex flex-wrap items-center justify-between gap-x-3 gap-y-2',
+              spaces.length < 2 && 'max-md:hidden',
             )}
-            <NavLink
-              key={to}
-              onClick={() => setMenu(false)}
-              to={to}
-              end
-              aria-label={label}
-              title={label}
-              className={({ isActive }) =>
-                cn(
-                  'group flex items-center gap-3 whitespace-nowrap rounded-xl px-3 py-2.5 text-body text-muted-foreground transition-colors hover:bg-accent md:px-3.5 md:py-3',
-                  isActive && 'bg-primary font-semibold text-primary-foreground hover:bg-primary',
-                )
-              }
-            >
-              {() => (
+          >
+            <nav aria-label="Caminho de navegação" className="nw-breadcrumb max-md:hidden">
+              <Link to="/" aria-label="NutriWay · Voltar ao painel">
+                NutriWay
+              </Link>
+              <span aria-hidden="true">/</span>
+              {trail ? (
                 <>
-                  <Icon className="size-5" aria-hidden="true" />
-                  <span className={cn('inline', collapsed && 'md:hidden')}>{label}</span>
+                  <Link to={location.pathname} aria-label={page + ' · Voltar à lista'}>
+                    {page}
+                  </Link>
+                  <span aria-hidden="true">/</span>
                 </>
-              )}
-            </NavLink>
-          </div>
-        ))}
-      </nav>
-      <main className="flex min-w-0 flex-1 flex-col gap-[22px] p-4 md:px-8 md:py-6">
-        <div className="nw-topbar flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <nav aria-label="Caminho de navegação" className="nw-breadcrumb">
-            <Link to="/" aria-label="NutriWay · Voltar ao painel">
-              NutriWay
-            </Link>
-            <span aria-hidden="true">/</span>
-            {trail ? (
-              <>
-                <Link
-                  to={location.pathname}
-                  aria-label={itens.find((i) => i.to === location.pathname)?.label + ' · Voltar à lista'}
-                >
-                  {itens.find((i) => i.to === location.pathname)?.label}
-                </Link>
-                <span aria-hidden="true">/</span>
-              </>
-            ) : null}
-            <span aria-current="page">
-              {trail || itens.find((i) => i.to === location.pathname)?.label || 'Demonstração'}
-            </span>
-          </nav>
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSearch(true)}
-              aria-keyshortcuts="Control+k Meta+k"
-            >
-              <Search size={16} /> Buscar <kbd className="hidden lg:inline">Ctrl K</kbd>
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setTips(true)}>
-              Ajuda
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setHelp(true)}>
-              <CircleHelp size={17} /> Guia
-            </Button>
-          </div>
-          {tips && (
-            <ClinicalDialog
-              title={'Ajuda · ' + (itens.find((i) => i.to === location.pathname)?.label ?? 'Demonstração')}
-              onClose={() => setTips(false)}
-            >
-              <p>
-                {guidance[location.pathname] ??
-                  'Explore o fluxo com dados fictícios. Volte a Hoje para usar o consultório ativo.'}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Use Tab e Shift + Tab para navegar, Enter para abrir e Esc para fechar uma janela.
-              </p>
+              ) : null}
+              <span aria-current="page">{trail || page}</span>
+            </nav>
+            <div className="ml-auto flex items-center gap-1 max-md:hidden">
               <Button
                 variant="outline"
-                onClick={() => {
-                  setTips(false);
-                  setHelp(true);
-                }}
+                size="sm"
+                onClick={() => setSearch(true)}
+                aria-keyshortcuts="Control+k Meta+k"
               >
-                Ver primeiros passos
+                <Search size={16} /> Buscar <kbd className="hidden lg:inline">Ctrl K</kbd>
               </Button>
-            </ClinicalDialog>
-          )}
-          {search && <QuickFind key={active} workspace={active} close={() => setSearch(false)} />}
-          {help && <Tour close={() => setHelp(false)} workspace={active} />}
-          {spaces.length > 0 && (
-            <label className="flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold max-md:w-full">
-              <span className="shrink-0 whitespace-nowrap text-caption text-muted-foreground">
-                Consultório
-              </span>
-              <select
-                aria-label="Consultório global"
-                className="nw-field min-w-0 py-1.5 text-sm max-md:flex-1"
-                value={active}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  if (id === active || !spaces.some((s) => s.id === id)) return;
-                  if (!mayLeave('Trocar consultório? Alterações não salvas nesta tela serão descartadas.'))
-                    return;
-                  forgetFilters();
-                  rememberWorkspace(id);
-                  setActive(id);
-                  setSwitchRevision((v) => v + 1);
-                }}
+              <Button size="sm" variant="ghost" onClick={() => setTips(true)}>
+                <CircleHelp size={17} aria-hidden="true" /> Ajuda
+              </Button>
+            </div>
+            {spaces.length > 0 && (
+              <label
+                className={cn(
+                  'flex min-w-0 max-w-full items-center gap-2 text-sm font-semibold max-md:w-full',
+                  spaces.length < 2 && 'max-md:hidden',
+                )}
               >
-                {spaces.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.nome} ·{' '}
-                    {s.papel === 'owner'
-                      ? 'Proprietário'
-                      : s.papel === 'professional'
-                        ? 'Profissional'
-                        : 'Somente leitura'}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-        <div role="status" className="nw-env">
+                <span className="shrink-0 whitespace-nowrap text-caption text-muted-foreground">
+                  Consultório
+                </span>
+                <select
+                  aria-label="Consultório global"
+                  className="nw-field min-w-0 py-1.5 text-sm max-md:flex-1"
+                  value={active}
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    if (id === active || !spaces.some((s) => s.id === id)) return;
+                    if (!mayLeave('Trocar consultório? Alterações não salvas nesta tela serão descartadas.'))
+                      return;
+                    forgetFilters();
+                    rememberWorkspace(id);
+                    setActive(id);
+                    setSwitchRevision((v) => v + 1);
+                  }}
+                >
+                  {spaces.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.nome} ·{' '}
+                      {s.papel === 'owner'
+                        ? 'Proprietário'
+                        : s.papel === 'professional'
+                          ? 'Profissional'
+                          : 'Somente leitura'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+        )}
+        {tips && (
+          <ClinicalDialog title={'Ajuda · ' + page} onClose={() => setTips(false)}>
+            <p>
+              {guidance[location.pathname] ??
+                'Explore o fluxo com dados fictícios. Volte a Hoje para usar o consultório ativo.'}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Use Tab e Shift + Tab para navegar, Enter para abrir e Esc para fechar uma janela.
+            </p>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setTips(false);
+                setHelp(true);
+              }}
+            >
+              Ver primeiros passos
+            </Button>
+          </ClinicalDialog>
+        )}
+        {search && <QuickFind key={active} workspace={active} close={() => setSearch(false)} />}
+        {help && <Tour close={() => setHelp(false)} workspace={active} />}
+        <div role="status" className="nw-env" data-center={access}>
           <strong>
             {location.pathname.startsWith('/demo')
               ? 'Demonstração · dados fictícios'
@@ -365,7 +401,11 @@ export function Layout() {
           </strong>
           <span>
             <span className="nw-dot" data-off={!online} aria-hidden="true" />
-            {window.nutriwayDesktop ? 'Desktop local' : 'Web'} · {online ? 'Rede disponível' : 'Sem conexão'}
+            <span className="max-md:hidden">
+              {window.nutriwayDesktop ? 'Desktop local' : 'Web'} ·{' '}
+              {online ? 'Rede disponível' : 'Sem conexão'}
+            </span>
+            <span className="md:hidden">{online ? 'Conectado' : 'Sem conexão'}</span>
             {window.nutriwayDesktop?.syncRequest ? ' · ' + sync : ''}
           </span>
         </div>
@@ -376,11 +416,37 @@ export function Layout() {
         >
           <Outlet context={setTrail} key={switchRevision + location.key} />
         </Suspense>
+        {access && (
+          <div className="flex flex-wrap justify-center gap-1">
+            <Button size="sm" variant="ghost" onClick={() => setTips(true)}>
+              Ajuda
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/demo">Demonstração</Link>
+            </Button>
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/config">Configurações</Link>
+            </Button>
+          </div>
+        )}
       </main>
     </div>
   );
 }
 
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5 text-[21px] font-extrabold tracking-tight">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M16 29c0-9 4-17 13-22-1 11-6 19-13 22z" fill="#4CAF6E" />
+        <path d="M16 29C16 21 12 14 4 10c0 10 5 17 12 19z" fill="#2F7D4F" />
+      </svg>
+      <span className={compact ? 'md:hidden' : undefined}>
+        Nutri<span className="text-primary">Way</span>
+      </span>
+    </div>
+  );
+}
 function QuickFind({ workspace, close }: { workspace: string; close: () => void }) {
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<{ id: string; nome: string; data_nascimento?: string }[]>([]);

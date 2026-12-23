@@ -35,6 +35,8 @@ const hora = (data: string) => (data.length >= 16 ? data.slice(11, 16) : '—');
 const dataLonga = () =>
   new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 
+const saudacao = (hour: number) => (hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite');
+
 function statusDa(c: ConsultationRow, agora: string) {
   if (c.estado === 'concluida') return { label: 'Concluída', variant: 'muted' as const, feita: true };
   if (c.estado === 'cancelada' || c.confirmation === 'cancelada')
@@ -92,7 +94,7 @@ export function Painel() {
 
   if (state.kind !== 'ready')
     return (
-      <Card className="max-w-xl gap-3">
+      <Card className={cn('w-full gap-3', state.kind === 'error' ? 'max-w-xl' : 'mx-auto max-w-md')}>
         <CardTitle>
           {state.kind === 'signed-out'
             ? 'Entre para ver o seu dia'
@@ -109,7 +111,7 @@ export function Painel() {
           <Button asChild>
             <Link to="/clinica">
               <LogIn aria-hidden="true" />
-              Ir para Pacientes e consultas
+              {state.kind === 'signed-out' ? 'Entrar' : 'Ir para Pacientes e consultas'}
             </Link>
           </Button>
           <Button asChild variant="outline">
@@ -136,8 +138,11 @@ export function Painel() {
     <>
       <section className="flex md:min-h-[150px] flex-wrap overflow-hidden rounded-xl bg-salvia">
         <div className="flex flex-col justify-center gap-1 px-4 py-4 md:px-7 md:py-5">
-          <p className="text-caption  first-letter:uppercase">{dataLonga()}</p>
-          <h1 className="nw-page-title">{state.workspace.nome}</h1>
+          <p className="text-caption">
+            <span className="inline-block first-letter:uppercase">{dataLonga()}</span> ·{' '}
+            {state.workspace.nome}
+          </p>
+          <h1 className="nw-page-title">{saudacao(now.getHours())}</h1>
           <p className="text-body ">
             {doDia.length === 1 ? '1 consulta hoje' : `${doDia.length} consultas hoje`} e{' '}
             {rascunhos.length === 1 ? '1 plano em rascunho' : `${rascunhos.length} planos em rascunho`}.
@@ -252,21 +257,19 @@ export function Painel() {
                       to="/clinica"
                       state={{ workspace, visit: c.id, patient: c.paciente_id }}
                       className={cn(
-                        'flex flex-wrap items-center gap-3 rounded-lg px-2.5 py-3',
+                        'flex items-center gap-3 rounded-lg px-2.5 py-3',
                         c.id === proxima?.id && 'bg-accent',
                         s.feita && 'text-muted-foreground',
                         'hover:bg-accent',
                       )}
                     >
                       <span className="w-[46px] text-sm font-bold text-muted-foreground">{hora(c.data)}</span>
-                      <Avatar>
+                      <Avatar className="max-sm:hidden">
                         <AvatarFallback className={avatares[i % avatares.length]}>
                           {iniciais(c.nome)}
                         </AvatarFallback>
                       </Avatar>
-                      <p className="min-w-0 flex-[1_1_140px] text-body font-semibold">
-                        {c.nome ?? 'Paciente'}
-                      </p>
+                      <p className="min-w-0 flex-1 text-body font-semibold">{c.nome ?? 'Paciente'}</p>
                       <Badge variant={c.id === proxima?.id ? 'default' : s.variant}>
                         {c.id === proxima?.id ? 'Próxima' : s.label}
                       </Badge>
@@ -305,15 +308,22 @@ export function Painel() {
                 </Button>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                {pending.length ? (
-                  <Link to="/agenda" state={{ workspace, action: 'pending' }} className="underline">
-                    Ver atendimentos em aberto de hoje ({pending.length})
-                  </Link>
-                ) : (
-                  'Nenhum atendimento pendente para hoje.'
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {pending.length
+                    ? pending.length === 1
+                      ? 'Nenhum horário à frente hoje. 1 atendimento ainda não foi concluído.'
+                      : `Nenhum horário à frente hoje. ${pending.length} atendimentos ainda não foram concluídos.`
+                    : 'Nenhum atendimento pendente para hoje.'}
+                </p>
+                {pending.length > 0 && (
+                  <Button asChild size="sm" variant="outline" className="self-start">
+                    <Link to="/agenda" state={{ workspace, action: 'pending' }}>
+                      Ver atendimentos em aberto
+                    </Link>
+                  </Button>
                 )}
-              </p>
+              </>
             )}
           </Card>
 
