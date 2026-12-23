@@ -5,10 +5,12 @@ import {
   useDestination,
   useDraftGuard,
   mayLeave,
+  displayDate,
 } from '@/lib/journey';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
+import { localInstant } from '@/lib/instant';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
 import { Button } from '@/components/ui/button';
@@ -370,7 +372,7 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
           {journal?.adherence.completeDays ?? 'indisponível'}
         </p>
         {reviewSupport(input).map((r) => (
-          <div className="rounded-lg border p-3" key={r.id}>
+          <div className="border-t pt-3" key={r.id}>
             <strong>
               {r.title} ·{' '}
               {r.status === 'review'
@@ -389,7 +391,7 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
           Transcreva resultado e intervalo do laudo. Não há limites universais nem interpretação diagnóstica
           automática.
         </p>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {(Object.keys(marker) as (keyof typeof marker)[]).map((k) => (
             <Field
               key={k}
@@ -448,7 +450,14 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
           {protocolSources[specialty].review}
           <br />
           <strong>Fonte:</strong> {protocolSources[specialty].source} ·{' '}
-          <span className="break-all">{protocolSources[specialty].url}</span>
+          <a
+            className="break-all text-primary underline"
+            href={protocolSources[specialty].url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {protocolSources[specialty].url}
+          </a>
         </p>
         <p className="text-sm text-muted-foreground">
           Lista de revisão; salve para conservar a seleção. Não substitui protocolo clínico validado.
@@ -632,7 +641,7 @@ function Documents({
             lines.unshift('Peso registrado: ' + fmt(inputs.weight) + ' kg');
           if (typeof values.limitations === 'string') lines.push(values.limitations);
           sections.push({
-            title: item.created_at,
+            title: displayDate(localInstant(item.created_at)),
             lines: lines.length ? lines : ['Sem indicadores compatíveis neste protocolo.'],
           });
         }

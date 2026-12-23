@@ -12,10 +12,12 @@ import {
   displayDate,
   displayDateTime,
 } from '@/lib/journey';
-import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useDirectory, useWindowedRows } from './ClinicalLists';
 import { inPeriod, type Period } from '@/lib/schedule';
 import { api } from '@/lib/api';
+import { ageAt } from '@/lib/age';
+import { localInstant } from '@/lib/instant';
 import { EstimateComparison } from './EstimateComparison';
 import { PatientAttachments } from './PatientAttachments';
 import { useResetOnChange } from '@/lib/hooks';
@@ -73,6 +75,23 @@ type Consult = {
   details?: Details;
   assessments?: AssessmentRow[];
 };
+type LastMeasure = { value: number; date: string };
+type LastMeasures = { weight?: LastMeasure; height?: LastMeasure };
+/** Último peso e última altura registrados, vindos das avaliações já salvas do paciente. */
+function lastMeasures(rows: AssessmentRow[]): LastMeasures {
+  const last: LastMeasures = {};
+  for (const row of [...rows].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+    const input = JSON.parse(row.input_json) as { weight?: unknown; height?: unknown };
+    for (const key of ['weight', 'height'] as const) {
+      const value = input[key];
+      if (typeof value === 'number' && Number.isFinite(value))
+        last[key] = { value, date: localInstant(row.created_at) };
+    }
+  }
+  return last;
+}
+const lastHint = (measure: LastMeasure | undefined, unit: string) =>
+  measure && 'Última: ' + fmt(measure.value, 2) + ' ' + unit + ', registrada em ' + displayDate(measure.date);
 const emptyDetails = (): Details => ({
   complaint: '',
   history: '',
@@ -107,8 +126,10 @@ function Field({
   required = false,
   id,
   autoComplete,
+  hint,
 }: {
   label: string;
+  hint?: ReactNode;
   id?: string;
   value: string;
   onChange: (v: string) => void;
@@ -116,7 +137,8 @@ function Field({
   required?: boolean;
   autoComplete?: string;
 }) {
-  return (
+  const hintId = useId();
+  const field = (
     <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
       {label}
       <Input
@@ -125,9 +147,19 @@ function Field({
         value={value}
         required={required}
         autoComplete={autoComplete}
+        aria-describedby={hint ? hintId : undefined}
         onChange={(e) => onChange(e.target.value)}
       />
     </label>
+  );
+  if (!hint) return field;
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      {field}
+      <p id={hintId} className="nw-hint">
+        {hint}
+      </p>
+    </div>
   );
 }
 function Area({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -204,6 +236,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   const [pendingOnly, setPendingOnly] = useState(false);
   const [assessmentOpen, setAssessmentOpen] = useState(false);
   const [assessmentDirty, setAssessmentDirty] = useState(false);
+  const [previous, setPrevious] = useState<{ patient: string; rows: AssessmentRow[] }>({
+    patient: '',
+    rows: [],
+  });
   const [lastSaved, setLastSaved] = useState('');
   const [retry, setRetry] = useState(false);
   const [autosaving, setAutosaving] = useState(false);
@@ -368,6 +404,25 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
       section?.scrollIntoView({ block: 'start' });
     }
   }, [selected?.id]);
+  const visitPatient = patients.find((p) => p.id === selected?.paciente_id);
+  const visitAge = selected ? ageAt(visitPatient?.data_nascimento, selected.data) : null;
+  const measured = selected?.assessments?.length ?? 0;
+  useEffect(() => {
+    if (!assessmentOpen || !selected?.paciente_id) return;
+    let live = true;
+    const patient = selected.paciente_id;
+    api<{ items: AssessmentRow[] }>(base + '/evolution/' + patient)
+      .then(({ items }) => {
+        if (live) setPrevious({ patient, rows: items });
+      })
+      .catch(() => {
+        // Referência opcional: sem ela, a avaliação segue normalmente.
+      });
+    return () => {
+      live = false;
+    };
+  }, [assessmentOpen, selected?.paciente_id, base, measured]);
+  const last = lastMeasures(previous.patient === selected?.paciente_id ? previous.rows : []);
   useEffect(() => {
     if (!dirty || busy || retry || !selected || !write || examEdit) return;
     const timer = setTimeout(() => {
@@ -497,7 +552,10 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     !!draft.notes.trim(),
   ];
   const changeStep = (i: number) => {
-    if (i === 2 || i === 4) setAssessmentOpen(true);
+    if (i === 2 || i === 4) {
+      if (!assessmentOpen && visitAge && visitAge.years < 18) setAssessmentKind('pediatric');
+      setAssessmentOpen(true);
+    }
     setStep(i);
   };
   const setDetail = (
@@ -1328,7 +1386,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                             setReschedule(visitRow);
                           }}
                         >
-                          Reagendar consulta
+                          Reagendar <span className="max-md:hidden">consulta</span>
                         </Button>
                         <Button
                           size="sm"
@@ -1540,7 +1598,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         </select>
                       </label>
                       {assessmentKind === 'adult' ? (
-                        <Assessment key={selected.id} onSave={saveAssessment} />
+                        <Assessment
+                          key={selected.id}
+                          onSave={saveAssessment}
+                          onEdit={() => setAssessmentDirty(true)}
+                          patient={visitPatient}
+                          age={visitAge?.years ?? null}
+                          last={last}
+                        />
                       ) : (
                         <Suspense
                           fallback={
@@ -1549,7 +1614,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                             </p>
                           }
                         >
-                          <Pediatric key={selected.id} onSave={saveAssessment} />
+                          <Pediatric
+                            key={selected.id}
+                            onSave={saveAssessment}
+                            sex={visitPatient?.sexo}
+                            age={visitAge}
+                            weightHint={lastHint(last.weight, 'kg')}
+                            heightHint={lastHint(last.height, 'cm')}
+                          />
                         </Suspense>
                       )}
                     </div>
@@ -1562,7 +1634,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       {draft.exams.map((r, i) => (
                         <div
                           key={i}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
+                          className="flex flex-wrap items-center justify-between gap-2 border-b pb-3"
                         >
                           <div>
                             <strong>{r.marker || 'Marcador não informado'}</strong>
@@ -1749,7 +1821,7 @@ function Evolution({ rows }: { rows: AssessmentRow[] }) {
     .flatMap((row) => {
       const input = JSON.parse(row.input_json) as { weight?: number };
       return typeof input.weight === 'number' && Number.isFinite(input.weight)
-        ? [{ date: row.created_at.slice(0, 10), value: input.weight }]
+        ? [{ date: localInstant(row.created_at).slice(0, 10), value: input.weight }]
         : [];
     })
     .sort((a, b) => a.date.localeCompare(b.date));
@@ -1777,7 +1849,7 @@ function Evolution({ rows }: { rows: AssessmentRow[] }) {
               };
             return (
               <tr key={row.id} className="border-b">
-                <td>{displayDate(row.created_at)}</td>
+                <td>{displayDate(localInstant(row.created_at))}</td>
                 <td>{fmt(i.weight)}</td>
                 <td>{fmt(r.bmi)}</td>
                 <td>{fmt(r.bodyFat)}</td>
@@ -1793,11 +1865,24 @@ function Evolution({ rows }: { rows: AssessmentRow[] }) {
     <p className="text-sm text-muted-foreground">Nenhuma avaliação registrada.</p>
   );
 }
-function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> }) {
+function Assessment({
+  onSave,
+  onEdit,
+  patient,
+  age: registeredAge,
+  last,
+}: {
+  onSave: (x: AssessmentInput) => Promise<void>;
+  onEdit: () => void;
+  patient?: Patient;
+  age: number | null;
+  last: LastMeasures;
+}) {
+  const registeredSex = patient?.sexo === 'F' || patient?.sexo === 'M' ? patient.sexo : null;
   const [weight, setWeight] = useState(''),
     [height, setHeight] = useState(''),
-    [age, setAge] = useState(''),
-    [sex, setSex] = useState<'F' | 'M'>('F'),
+    [age, setAge] = useState(registeredAge === null ? '' : String(registeredAge)),
+    [sex, setSex] = useState<'F' | 'M'>(registeredSex ?? 'F'),
     [formula, setFormula] = useState<AssessmentInput['formula']>('mifflin'),
     [activity, setActivity] = useState('1.4'),
     [protocol, setProtocol] = useState<AssessmentInput['protocol']>('none'),
@@ -1837,16 +1922,71 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
         Confirmo adulto elegível para o protocolo, sem gestação ou condição que invalide a estimativa.
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Peso (kg)" value={weight} type="number" onChange={setWeight} />
-        <Field label="Altura (cm)" value={height} type="number" onChange={setHeight} />
-        <Field label="Idade (anos)" value={age} type="number" onChange={setAge} />
-        <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
-          Sexo de referência da equação
-          <select className={fieldClass} value={sex} onChange={(e) => setSex(e.target.value as 'F' | 'M')}>
-            <option value="F">Feminino</option>
-            <option value="M">Masculino</option>
-          </select>
-        </label>
+        <Field
+          label="Peso (kg)"
+          value={weight}
+          type="number"
+          onChange={setWeight}
+          hint={lastHint(last.weight, 'kg')}
+        />
+        <Field
+          label="Altura (cm)"
+          value={height}
+          type="number"
+          onChange={setHeight}
+          hint={
+            last.height && (
+              <>
+                {lastHint(last.height, 'cm')}{' '}
+                {!height && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeight(String(last.height?.value ?? ''));
+                      onEdit();
+                    }}
+                  >
+                    Usar esta altura
+                  </button>
+                )}
+              </>
+            )
+          }
+        />
+        <Field
+          label="Idade (anos)"
+          value={age}
+          type="number"
+          onChange={setAge}
+          hint={
+            registeredAge === null
+              ? 'Sem data de nascimento no cadastro.'
+              : age === String(registeredAge)
+                ? 'Calculada pelo cadastro, na data da consulta.'
+                : 'O cadastro indica ' + registeredAge + ' anos na data da consulta.'
+          }
+        />
+        <div className="flex min-w-0 flex-col gap-1">
+          <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
+            Sexo de referência da equação
+            <select
+              aria-describedby="nw-sex-hint"
+              className={fieldClass}
+              value={sex}
+              onChange={(e) => setSex(e.target.value as 'F' | 'M')}
+            >
+              <option value="F">Feminino</option>
+              <option value="M">Masculino</option>
+            </select>
+          </label>
+          <p id="nw-sex-hint" className="nw-hint">
+            {registeredSex === null
+              ? 'Cadastro sem sexo feminino ou masculino: confira a escolha.'
+              : sex === registeredSex
+                ? 'Conforme o cadastro.'
+                : 'Diferente do cadastro.'}
+          </p>
+        </div>
         <label className="flex min-w-0 flex-col gap-1 text-sm font-semibold">
           Fórmula energética
           <select
@@ -1968,13 +2108,13 @@ function PatientHistory({
         setRows(a.items);
         setEvents(
           [
-            ...a.items.map((x) => ({ date: x.created_at, text: 'Avaliação registrada' })),
+            ...a.items.map((x) => ({ date: localInstant(x.created_at), text: 'Avaliação registrada' })),
             ...p.items.map((x) => ({
-              date: x.criado_em,
+              date: localInstant(x.criado_em),
               text: x.titulo + ' · v' + x.versao + ' · ' + x.estado,
               plan: x.id,
             })),
-            ...f.items.map((x) => ({ date: x.created_at, text: 'Anexo · ' + x.name })),
+            ...f.items.map((x) => ({ date: localInstant(x.created_at), text: 'Anexo · ' + x.name })),
             ...visits
               .filter((x) => x.paciente_id === id)
               .map((x) => ({ date: x.data, text: 'Consulta · ' + visitState(x.estado), visit: x.id })),

@@ -10,6 +10,7 @@ import {
 } from '@/lib/journey';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
+import { AnamnesisNotes, useAnamnesisNotes } from './AnamnesisNotes';
 import { moveItem } from '@/lib/reorder';
 import { origin, sourceLabel } from '@/lib/food-source';
 import { Link } from 'react-router-dom';
@@ -295,7 +296,9 @@ function FoodSearch({ w, onPick }: { w: string; onPick: (f: Food) => void }) {
               </span>
             </button>
           ))}
-          {!c.items.length && <p className="text-sm">Nenhum alimento encontrado.</p>}
+          {!c.items.length && (
+            <p className="text-sm">{c.q.trim() ? 'Nenhum alimento encontrado.' : 'Buscando alimentos…'}</p>
+          )}
         </div>
       )}
       <div className="flex items-center justify-between gap-2 text-xs">
@@ -738,7 +741,8 @@ function Recipe({ w, busy, onSave }: { w: string; busy: boolean; onSave: (data: 
     <Card className="gap-4">
       <CardTitle>Ficha técnica de preparação</CardTitle>
       <p className="text-sm text-muted-foreground">
-        {ingredients.length} ingredientes · {servings ?? '—'} porções ·{' '}
+        {ingredients.length} {ingredients.length === 1 ? 'ingrediente' : 'ingredientes'} · {servings ?? '—'}{' '}
+        {servings === 1 ? 'porção' : 'porções'} ·{' '}
         {yieldGrams && servings
           ? fmt(yieldGrams / servings) + ' g por porção'
           : 'Informe o rendimento e as porções'}
@@ -1228,7 +1232,10 @@ function PlanEditor({
         ),
     ),
     [history, setHistory] = useState<Draft[]>([]),
-    [dirty, setDirty] = useState(false),
+    [saved, setSaved] = useState(detail.draft),
+    [autosaving, setAutosaving] = useState(false),
+    [lastSaved, setLastSaved] = useState(''),
+    [retry, setRetry] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
@@ -1240,6 +1247,8 @@ function PlanEditor({
   const [collapsedMeals, setCollapsedMeals] = useState<number[]>([]);
   const [dragMeal, setDragMeal] = useState<number | null>(null);
   const editable = write && detail.status === 'rascunho';
+  const dirty = draft !== saved;
+  const anamnesis = useAnamnesisNotes('/w/' + w, detail.patientId);
   useDraftGuard(dirty, 'Há alterações não salvas no plano de ' + patientName + '.', busy);
   const [dragFood, setDragFood] = useState<{ meal: number; item: number } | null>(null);
   const remember = (f: Food) => setFoods((old) => new Map(old).set(f.id, f));
@@ -1248,7 +1257,6 @@ function PlanEditor({
     setHistory((old) => [...old.slice(-39), draft]);
     setDraft(fn(draft));
     setPicker(null);
-    setDirty(true);
     setIncomplete(false);
     setTargets(false);
   };
@@ -1285,6 +1293,7 @@ function PlanEditor({
     }
   }
   async function save() {
+    const sent = draft;
     const r = await api<Summary & { revision: number }>(path, 'PUT', {
       revision,
       draft: {
@@ -1295,10 +1304,38 @@ function PlanEditor({
     });
     setRevision(r.revision);
     setSummarySaved(r);
-    setDirty(false);
-    setNotice('Rascunho salvo.');
+    setSaved(sent);
+    setRetry(false);
+    setLastSaved('Salvo às ' + new Date().toLocaleTimeString('pt-BR'));
     return r.revision;
   }
+  // Título, refeições e quantidades incompletos ficam na tela até o profissional terminar de preencher.
+  const complete = !!current && !!draft.title.trim() && draft.meals.every((m) => m.name.trim());
+  useEffect(() => {
+    if (!editable || !dirty || busy || retry || !complete) return;
+    const timer = setTimeout(() => {
+      setBusy(true);
+      setAutosaving(true);
+      void save()
+        .catch(() => setRetry(true))
+        .finally(() => {
+          setAutosaving(false);
+          setBusy(false);
+        });
+    }, 2500);
+    return () => clearTimeout(timer);
+  });
+  const saveStatus = !editable
+    ? ''
+    : autosaving
+      ? 'Salvando…'
+      : retry
+        ? 'Não foi possível salvar. Use Salvar rascunho.'
+        : dirty
+          ? complete
+            ? 'Alterações a salvar…'
+            : 'Complete título, refeições e quantidades para salvar'
+          : lastSaved;
   function pick(f: Food) {
     if (!picker) return;
     remember(f);
@@ -1342,7 +1379,9 @@ function PlanEditor({
             <h1 className="text-xl font-semibold">{draft.title}</h1>
             <p className="text-sm text-muted-foreground">
               Versão {detail.version} · revisão {revision} · {detail.status}
-              {dirty ? ' · alterações não salvas' : ''}
+            </p>
+            <p role="status" className="nw-quiet nw-save-status" data-failed={retry}>
+              {saveStatus}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1360,6 +1399,7 @@ function PlanEditor({
                 onClick={() =>
                   void run(async () => {
                     await save();
+                    setNotice('Rascunho salvo.');
                   })
                 }
               >
@@ -1380,7 +1420,6 @@ function PlanEditor({
                 onClick={() => {
                   setDraft(history[history.length - 1]);
                   setHistory((h) => h.slice(0, -1));
-                  setDirty(true);
                   setIncomplete(false);
                   setTargets(false);
                 }}
@@ -1462,7 +1501,7 @@ function PlanEditor({
         </p>
       )}
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_310px]">
-        <fieldset disabled={!editable || busy} className="flex min-w-0 flex-col gap-4">
+        <fieldset disabled={!editable || (busy && !autosaving)} className="flex min-w-0 flex-col gap-4">
           <Card className="gap-3">
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_170px]">
               <TextField
@@ -1494,6 +1533,20 @@ function PlanEditor({
                 />
               </Field>
             </div>
+            <AnamnesisNotes
+              state={anamnesis}
+              restrictions={draft.restrictions}
+              onAdd={
+                editable
+                  ? (term) =>
+                      update((d) => ({
+                        ...d,
+                        reviewed: false,
+                        restrictions: [...split(d.restrictions.join(';')), term],
+                      }))
+                  : undefined
+              }
+            />
             <Field label="Orientações">
               <textarea
                 className={css}
@@ -2097,6 +2150,7 @@ function PlanEditor({
                   <p>
                     A versão publicada ficará bloqueada para edição. Confirme somente após revisão clínica.
                   </p>
+                  <AnamnesisNotes state={anamnesis} restrictions={draft.restrictions} />
                   {error && <p role="alert">{error}</p>}
                   <Button
                     disabled={busy}

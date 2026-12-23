@@ -471,7 +471,7 @@ input:not([type='checkbox']):not([type='radio']) {
   border: 2px solid #2f7d4f;
   border-radius: 50%;
   background: #fff;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   box-shadow: 0 2px 5px #143c3028;
 }
@@ -556,7 +556,7 @@ input:not([type='checkbox']):not([type='radio']) {
   pointer-events: none;
   text-align: center;
   color: #315641;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 4px;
 }
@@ -1359,6 +1359,7 @@ main :is(th, td).nw-num {
   [data-slot='card'] > [data-slot='button'],
   .nw-dialog-content > [data-slot='button'],
   .nw-step-content > [data-slot='button'],
+  main fieldset > [data-slot='button'],
   .nw-step-content > div > div > [data-slot='button'] {
     align-self: flex-start;
   }
@@ -1681,14 +1682,28 @@ main :is(th, td) {
 /* Planejamento */
 .nw-solver-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 8rem;
   align-items: center;
-  gap: 8px 16px;
+  gap: 6px 16px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
-.nw-solver-row > div {
+.nw-solver-row > ul {
   grid-column: 1 / -1;
+  display: grid;
+  gap: 4px;
+}
+.nw-solver-row li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 16px;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.nw-solver-row li label {
+  color: var(--foreground);
 }
 .nw-week-row {
   display: grid;
@@ -1702,12 +1717,6 @@ main :is(th, td) {
   gap: 8px;
 }
 @media (min-width: 640px) {
-  .nw-solver-row {
-    grid-template-columns: minmax(0, 1fr) 9rem auto;
-  }
-  .nw-solver-row > div {
-    grid-column: auto;
-  }
   .nw-month {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1796,4 +1805,90 @@ header:has(+ div .nw-plan-tools) {
 
 .nw-assessment > * + * {
   margin-top: 16px;
+}
+
+/* Referência curta logo abaixo do campo */
+.nw-hint {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.nw-hint button {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.nw-save-status {
+  min-height: 1.3rem;
+}
+@media screen {
+  p[role='status'].nw-save-status[data-failed='true'] {
+    color: var(--destructive);
+    font-weight: 600;
+  }
+}
+
+/* Relato da anamnese dentro do plano */
+.nw-anamnesis {
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--nw-r-control);
+  background: var(--muted);
+  font-size: 0.875rem;
+}
+.nw-anamnesis small {
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+}
+.nw-anamnesis .text-xs {
+  margin-top: 6px;
+  color: var(--muted-foreground);
+}
+.nw-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.nw-terms :is(button, span) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.nw-terms button {
+  border: 1px solid var(--input);
+  background: var(--card);
+}
+.nw-terms button:hover {
+  border-color: var(--primary);
+}
+.nw-terms span {
+  background: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+/* Escolha de arquivo com a mesma cara dos botões */
+input[type='file']::file-selector-button {
+  min-height: 2.5rem;
+  margin-right: 12px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--nw-r-control);
+  background: var(--card);
+  color: var(--foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (max-width: 767px) {
+  .nw-terms :is(button, span) {
+    min-height: 44px;
+  }
 }
