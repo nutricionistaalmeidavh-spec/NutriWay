@@ -1,3 +1,11 @@
+import {
+  currentPatient,
+  rememberPatient,
+  useTrail,
+  useDestination,
+  useDraftGuard,
+  mayLeave,
+} from '@/lib/journey';
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
@@ -116,12 +124,17 @@ export function SupportDocuments({ mode }: { mode: 'support' | 'documents' }) {
   );
 }
 function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
+  const destination = useDestination(w);
   const base = '/w/' + w;
   const [patients, setPatients] = useState<Patient[]>([]),
     [plans, setPlans] = useState<Plan[]>([]),
     [consults, setConsults] = useState<Consult[]>([]),
     [patient, setPatient] = useState(''),
     [error, setError] = useState('');
+  useTrail(patients.find((p) => p.id === patient)?.nome ?? '');
+  useEffect(() => {
+    if (patient) rememberPatient(w, patient);
+  }, [patient, w]);
   useEffect(() => {
     let live = true;
     Promise.all([
@@ -132,6 +145,10 @@ function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
       .then(([p, d, c]) => {
         if (live) {
           setPatients(p.items);
+          const last = currentPatient(w);
+          if (!destination?.patient && p.items.some((x) => x.id === last && !x.arquivado)) setPatient(last);
+          if (destination?.patient && p.items.some((x) => x.id === destination.patient && !x.arquivado))
+            setPatient(destination.patient);
           setPlans(d.items);
           setConsults(c.items);
         }
@@ -142,7 +159,7 @@ function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
     return () => {
       live = false;
     };
-  }, [base]);
+  }, [base, destination, w]);
   const selected = patients.find((p) => p.id === patient && !p.arquivado);
   const rows = plans.filter((p) => p.paciente_id === patient && p.estado === 'publicado');
   const visits = consults.filter((c) => c.paciente_id === patient);
@@ -154,7 +171,12 @@ function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
           aria-label="Paciente"
           className={css}
           value={patient}
-          onChange={(e) => setPatient(e.target.value)}
+          onChange={(e) => {
+            if (mayLeave()) {
+              setPatient(e.target.value);
+              rememberPatient(w, e.target.value);
+            }
+          }}
         >
           <option value="">Selecionar paciente</option>
           {patients
@@ -171,7 +193,17 @@ function Workspace({ w, mode }: { w: string; mode: 'support' | 'documents' }) {
           {mode === 'support' ? (
             <Support base={base} patient={selected} visits={visits} />
           ) : (
-            <Documents base={base} patient={selected} plans={rows} visits={visits} />
+            <Documents
+              initialPlan={
+                destination?.patient === patient && rows.some((p) => p.id === destination.plan)
+                  ? destination.plan
+                  : undefined
+              }
+              base={base}
+              patient={selected}
+              plans={rows}
+              visits={visits}
+            />
           )}
         </div>
       )}
@@ -234,6 +266,8 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
   const [savedRevision, setSavedRevision] = useState<number | null>(null),
     [saveBusy, setSaveBusy] = useState(false),
     [notice, setNotice] = useState('');
+  const [modified, setModified] = useState(false);
+  useDraftGuard(modified, 'Há alterações não salvas no acompanhamento.', saveBusy);
   const supportPath = base + '/support/' + patient.id;
   useEffect(() => {
     let live = true;
@@ -276,6 +310,7 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
         },
       });
       setSavedRevision(r.revision);
+      setModified(false);
       setNotice('Acompanhamento salvo.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Falha');
@@ -300,7 +335,11 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
     comparison = compareTraining(number(training), number(rest));
   } catch {}
   return (
-    <div className="flex flex-col gap-4">
+    <fieldset
+      disabled={saveBusy || savedRevision === null}
+      onChangeCapture={() => setModified(true)}
+      className="flex min-w-0 flex-col gap-4"
+    >
       <Card className="gap-3">
         <CardTitle>Acompanhamento</CardTitle>
         {error && <p role="alert">{error}</p>}
@@ -425,11 +464,16 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
       <Button disabled={savedRevision === null || saveBusy} onClick={() => void persist()}>
         Salvar acompanhamento
       </Button>
-      {notice && <p role="status">{notice}</p>}
-    </div>
+      {notice && (
+        <p role="status" data-tone="success">
+          {notice}
+        </p>
+      )}
+    </fieldset>
   );
 }
 function Documents({
+  initialPlan,
   base,
   patient,
   plans,
@@ -439,9 +483,10 @@ function Documents({
   patient: Patient;
   plans: Plan[];
   visits: Consult[];
+  initialPlan?: string;
 }) {
   const [kind, setKind] = useState('plan'),
-    [plan, setPlan] = useState(''),
+    [plan, setPlan] = useState(initialPlan ?? ''),
     [visit, setVisit] = useState(''),
     [start, setStart] = useState(''),
     [professional, setProfessional] = useState(''),
@@ -453,7 +498,10 @@ function Documents({
   const [brand, setBrand] = useState<Brand>({ name: '', logo: '' }),
     [brandRevision, setBrandRevision] = useState<number | null>(null),
     [brandNotice, setBrandNotice] = useState('');
+  const [storedBrand, setStoredBrand] = useState<Brand>({ name: '', logo: '' });
+  const [brandBusy, setBrandBusy] = useState(false);
   const [brandOpen, setBrandOpen] = useState(false);
+  useDraftGuard(!!notes && !review, 'Há orientações ainda não conferidas no documento.', busy);
   const brandPath = base + '/document-brand';
   useEffect(() => {
     let live = true;
@@ -461,7 +509,10 @@ function Documents({
       .then((r) => {
         if (live) {
           setBrandRevision(r.revision);
-          if (r.value) setBrand(r.value);
+          if (r.value) {
+            setBrand(r.value);
+            setStoredBrand(r.value);
+          }
         }
       })
       .catch((e) => {
@@ -472,6 +523,8 @@ function Documents({
     };
   }, [brandPath]);
   async function uploadLogo(file: File) {
+    if (brandBusy) return;
+    setBrandBusy(true);
     try {
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5000000)
         throw Error('Use JPG, PNG ou WebP até 5 MB');
@@ -493,16 +546,22 @@ function Documents({
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Falha');
+    } finally {
+      setBrandBusy(false);
     }
   }
   async function saveBrand() {
-    if (brandRevision === null) return;
+    if (brandRevision === null || brandBusy) return;
+    setBrandBusy(true);
     try {
       const r = await api<Versioned<Brand>>(brandPath, 'PUT', { revision: brandRevision, value: brand });
       setBrandRevision(r.revision);
+      setStoredBrand(brand);
       setBrandNotice('Identidade visual salva.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Falha');
+    } finally {
+      setBrandBusy(false);
     }
   }
   useResetOnChange([kind, plan, visit, start, professional, notes, brand], () => {
@@ -626,7 +685,17 @@ function Documents({
           </Button>
         </div>
         {brandOpen && (
-          <ClinicalDialog title="Identidade visual" variant="drawer" onClose={() => setBrandOpen(false)}>
+          <ClinicalDialog
+            title="Identidade visual"
+            variant="drawer"
+            busy={brandBusy}
+            dirty={brand.name !== storedBrand.name || brand.logo !== storedBrand.logo}
+            onClose={() => {
+              setBrand(storedBrand);
+              setBrandOpen(false);
+              setBrandNotice('');
+            }}
+          >
             {error && (
               <p role="alert" className="text-destructive">
                 {error}
@@ -634,6 +703,7 @@ function Documents({
             )}
             <Field label="Nome da marca">
               <Input
+                disabled={brandBusy || brandRevision === null}
                 value={brand.name}
                 maxLength={160}
                 onChange={(e) => setBrand((old) => ({ ...old, name: e.target.value }))}
@@ -642,6 +712,7 @@ function Documents({
             <Field label="Logotipo">
               <input
                 type="file"
+                disabled={brandBusy || brandRevision === null}
                 accept="image/jpeg,image/png,image/webp"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
@@ -656,15 +727,27 @@ function Documents({
                   alt="Logotipo do consultório"
                   className="max-h-24 max-w-40 object-contain"
                 />
-                <Button variant="outline" onClick={() => setBrand((old) => ({ ...old, logo: '' }))}>
+                <Button
+                  variant="outline"
+                  disabled={brandBusy}
+                  onClick={() => setBrand((old) => ({ ...old, logo: '' }))}
+                >
                   Remover logotipo
                 </Button>
               </>
             )}
-            <Button variant="outline" disabled={brandRevision === null} onClick={() => void saveBrand()}>
+            <Button
+              variant="outline"
+              disabled={brandBusy || brandRevision === null}
+              onClick={() => void saveBrand()}
+            >
               Salvar identidade visual
             </Button>
-            {brandNotice && <p role="status">{brandNotice}</p>}
+            {brandNotice && (
+              <p role="status" data-tone="success">
+                {brandNotice}
+              </p>
+            )}
           </ClinicalDialog>
         )}
         <fieldset disabled={busy} className="flex flex-col gap-3">

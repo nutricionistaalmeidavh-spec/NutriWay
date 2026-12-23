@@ -155,7 +155,7 @@ export function Anatomy3D({ sex, protocol, selected, zoom, values, onPick, onZoo
       );
     }
     function resize() {
-      if (disposed || !node) return;
+      if (disposed || !node || !node.clientWidth || !node.clientHeight) return;
       width = Math.max(1, node.clientWidth);
       height = Math.max(1, node.clientHeight);
       renderer.setSize(width, height, false);
@@ -242,7 +242,26 @@ export function Anatomy3D({ sex, protocol, selected, zoom, values, onPick, onZoo
           Posterior 3D
         </Button>
       </div>
-      <div ref={host} className="nw-anatomy-3d-stage" data-testid="anatomy-3d">
+      <p role="status" className="text-sm font-semibold">
+        Ponto selecionado · {pointLabel(selected, protocol, sex)}
+      </p>
+      <div
+        tabIndex={0}
+        role="group"
+        aria-label="Modelo 3D. Use as setas para girar e mais ou menos para ajustar o zoom."
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
+            runtime.current?.turn(((event.key === 'ArrowLeft' ? -1 : 1) * Math.PI) / 6);
+          else if (['+', '=', '-'].includes(event.key))
+            runtime.current?.scale(event.key === '-' ? 1.25 : 0.8);
+          else return;
+          event.preventDefault();
+        }}
+        ref={host}
+        className="nw-anatomy-3d-stage"
+        data-testid="anatomy-3d"
+      >
         <div className="nw-anatomy-3d-hint">Arraste para girar · pinça ou roda para aproximar</div>
         {keys.map((k, i) => {
           const value = values[k] ?? '';

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { preference, remember } from '@/lib/appearance';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { CalendarDays, Clock, LogIn, Plus, Utensils } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -18,14 +18,7 @@ type State =
   | { kind: 'no-workspace' }
   | { kind: 'ready'; workspace: Workspace; consultations: ConsultationRow[]; plans: DietPlanRow[] };
 
-const avatares = [
-  'bg-[#DCEBFF] text-[#1E4E8C]',
-  'bg-[#FDE7C8] text-[#9A5B0B]',
-  'bg-[#F6DDE8] text-[#8C2453]',
-  'bg-[#E4F2E8] text-[#1F5C38]',
-  'bg-[#E9E3FA] text-[#4B3191]',
-  'bg-[#DDF1F3] text-[#165A62]',
-];
+const avatares = ['nw-info', 'nw-warning', 'nw-berry', 'nw-mint', 'nw-lilac', 'nw-aqua'];
 const iniciais = (nome = '?') =>
   nome
     .split(' ')
@@ -52,10 +45,13 @@ function statusDa(c: ConsultationRow, agora: string) {
 }
 
 export function Painel() {
+  const [guideSeen, setGuideSeen] = useState(() => preference('guideSeen'));
   const [compact, setCompact] = useState(() => preference('compact'));
-  const [day, setDay] = useState(hojeISO);
+  const [now, setNow] = useState(() => new Date());
+  const day = hojeISO();
+  const reduced = useReducedMotion();
   useEffect(() => {
-    const timer = setInterval(() => setDay(hojeISO()), 30000);
+    const timer = setInterval(() => setNow(new Date()), 30000);
     return () => clearInterval(timer);
   }, []);
   const [state, setState] = useState<State>({ kind: 'loading' });
@@ -124,27 +120,30 @@ export function Painel() {
     );
 
   const hoje = hojeISO();
-  const agora = hoje + 'T' + new Date().toTimeString().slice(0, 5);
+  const agora = hoje + 'T' + now.toTimeString().slice(0, 5);
   const doDia = state.consultations
     .filter((c) => c.data.startsWith(hoje))
     .sort((a, b) => (a.data < b.data ? -1 : 1));
   const proxima = doDia.find(
     (c) => c.estado === 'rascunho' && c.confirmation !== 'cancelada' && c.data >= agora,
   );
+  const workspace = state.workspace.id;
+  const write = state.workspace.papel !== 'viewer';
+  const pending = doDia.filter((c) => c.estado === 'rascunho' && c.confirmation !== 'cancelada');
   const rascunhos = state.plans.filter((p) => p.estado === 'rascunho');
 
   return (
     <>
-      <section className="flex min-h-[150px] flex-wrap overflow-hidden rounded-[20px] bg-salvia">
-        <div className="flex flex-col justify-center gap-1 px-7 py-5">
-          <p className="text-[13px] text-[#2E4A36] first-letter:uppercase">{dataLonga()}</p>
-          <h1 className="text-[26px] font-extrabold tracking-tight">{state.workspace.nome}</h1>
-          <p className="text-[15px] text-[#22382A]">
+      <section className="flex md:min-h-[150px] flex-wrap overflow-hidden rounded-[20px] bg-salvia">
+        <div className="flex flex-col justify-center gap-1 px-4 py-4 md:px-7 md:py-5">
+          <p className="text-[13px]  first-letter:uppercase">{dataLonga()}</p>
+          <h1 className="text-[21px] md:text-[26px] font-extrabold tracking-tight">{state.workspace.nome}</h1>
+          <p className="text-[15px] ">
             {doDia.length === 1 ? '1 consulta hoje' : `${doDia.length} consultas hoje`} e{' '}
             {rascunhos.length === 1 ? '1 plano em rascunho' : `${rascunhos.length} planos em rascunho`}.
           </p>
         </div>
-        <div className="flex flex-[1_1_200px] justify-center md:justify-end">
+        <div className="hidden md:flex flex-[1_1_160px] justify-end">
           <img
             src={`${import.meta.env.BASE_URL}hero-bowl.jpg`}
             alt=""
@@ -153,6 +152,33 @@ export function Painel() {
         </div>
       </section>
 
+      {write && !doDia.length && !rascunhos.length && (
+        <div className="flex flex-wrap gap-2">
+          {!guideSeen && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                setGuideSeen(true);
+                remember('guideSeen', true);
+                window.dispatchEvent(new Event('nw-guide'));
+              }}
+            >
+              Ver guia de primeiros passos
+            </Button>
+          )}
+          <Button asChild>
+            <Link to="/clinica" state={{ workspace, action: 'register' }}>
+              <Plus size={16} />
+              Cadastrar paciente
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/agenda" state={{ workspace, action: 'book' }}>
+              Agendar atendimento
+            </Link>
+          </Button>
+        </div>
+      )}
       <label className="text-sm">
         <input
           type="checkbox"
@@ -162,10 +188,10 @@ export function Painel() {
             remember('compact', e.target.checked);
           }}
         />{' '}
-        Painel compacto · ocultar cartões de indicadores
+        Painel compacto<span className="hidden sm:inline"> · ocultar cartões de indicadores</span>
       </label>
       {!compact && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="nw-today-metrics grid grid-cols-3 gap-2 sm:gap-3">
           {[
             ['Consultas hoje', doDia.length],
             [
@@ -173,11 +199,18 @@ export function Painel() {
               doDia.filter((c) => c.estado === 'rascunho' && c.confirmation !== 'cancelada').length,
             ],
             ['Planos em rascunho', rascunhos.length],
-          ].map(([label, value]) => (
-            <Card key={label} tone="metric">
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <strong className="text-3xl tabular-nums">{value}</strong>
-            </Card>
+          ].map(([label, value], index) => (
+            <Link
+              key={label}
+              to={index === 2 ? '/dietas' : '/agenda'}
+              state={{ workspace, action: ['today', 'pending', 'drafts'][index] }}
+              className="nw-metric"
+            >
+              <Card tone="metric">
+                <p className="text-sm text-muted-foreground">{label}</p>
+                <strong className="text-3xl tabular-nums">{value}</strong>
+              </Card>
+            </Link>
           ))}
         </div>
       )}
@@ -186,7 +219,9 @@ export function Painel() {
           <CardHeader>
             <CardTitle>Agenda de hoje</CardTitle>
             <Button asChild variant="link" size="sm">
-              <Link to="/agenda">Agendar consulta</Link>
+              <Link to="/agenda" state={{ workspace, action: write ? 'book' : 'today' }}>
+                {write ? 'Agendar consulta' : 'Ver agenda'}
+              </Link>
             </Button>
           </CardHeader>
           {doDia.length === 0 ? (
@@ -196,7 +231,7 @@ export function Painel() {
           ) : (
             <motion.ul
               className="flex flex-col"
-              initial="hidden"
+              initial={reduced || doDia.length > 8 ? false : 'hidden'}
               animate="show"
               variants={{ show: { transition: { staggerChildren: 0.05 } } }}
             >
@@ -206,24 +241,30 @@ export function Painel() {
                   <motion.li
                     key={c.id}
                     variants={{ hidden: { opacity: 0, x: -6 }, show: { opacity: 1, x: 0 } }}
-                    className={cn(
-                      'flex flex-wrap items-center gap-3 rounded-[14px] px-2.5 py-3',
-                      c.id === proxima?.id && 'bg-accent',
-                      s.feita && 'opacity-60',
-                    )}
                   >
-                    <span className="w-[46px] text-sm font-bold text-muted-foreground">{hora(c.data)}</span>
-                    <Avatar>
-                      <AvatarFallback className={avatares[i % avatares.length]}>
-                        {iniciais(c.nome)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <p className="min-w-0 flex-[1_1_140px] text-[15px] font-semibold">
-                      {c.nome ?? 'Paciente'}
-                    </p>
-                    <Badge variant={c.id === proxima?.id ? 'default' : s.variant}>
-                      {c.id === proxima?.id ? 'Próxima' : s.label}
-                    </Badge>
+                    <Link
+                      to="/clinica"
+                      state={{ workspace, visit: c.id, patient: c.paciente_id }}
+                      className={cn(
+                        'flex flex-wrap items-center gap-3 rounded-[14px] px-2.5 py-3',
+                        c.id === proxima?.id && 'bg-accent',
+                        s.feita && 'text-muted-foreground',
+                        'hover:bg-accent',
+                      )}
+                    >
+                      <span className="w-[46px] text-sm font-bold text-muted-foreground">{hora(c.data)}</span>
+                      <Avatar>
+                        <AvatarFallback className={avatares[i % avatares.length]}>
+                          {iniciais(c.nome)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <p className="min-w-0 flex-[1_1_140px] text-[15px] font-semibold">
+                        {c.nome ?? 'Paciente'}
+                      </p>
+                      <Badge variant={c.id === proxima?.id ? 'default' : s.variant}>
+                        {c.id === proxima?.id ? 'Próxima' : s.label}
+                      </Badge>
+                    </Link>
                   </motion.li>
                 );
               })}
@@ -231,7 +272,7 @@ export function Painel() {
           )}
         </Card>
 
-        <div className="flex min-w-0 flex-[2_1_330px] flex-col gap-[22px]">
+        <div className="flex min-w-0 flex-[2_1_330px] flex-col gap-[22px] max-md:order-first">
           <Card tone="feature">
             <p className="flex items-center gap-2 text-[13px] font-bold text-primary">
               <Clock className="size-[18px]" aria-hidden="true" />
@@ -241,9 +282,7 @@ export function Painel() {
               <>
                 <div className="flex items-center gap-3.5">
                   <Avatar className="size-[52px] rounded-2xl">
-                    <AvatarFallback className="bg-[#FDE7C8] text-lg text-[#9A5B0B]">
-                      {iniciais(proxima.nome)}
-                    </AvatarFallback>
+                    <AvatarFallback className="nw-warning text-lg">{iniciais(proxima.nome)}</AvatarFallback>
                   </Avatar>
                   <div>
                     <p className="text-lg font-bold">{proxima.nome ?? 'Paciente'}</p>
@@ -254,11 +293,21 @@ export function Painel() {
                   </div>
                 </div>
                 <Button asChild>
-                  <Link to="/clinica">Abrir consulta</Link>
+                  <Link to="/clinica" state={{ workspace, visit: proxima.id, patient: proxima.paciente_id }}>
+                    Abrir consulta
+                  </Link>
                 </Button>
               </>
             ) : (
-              <p className="text-sm text-muted-foreground">Nenhum atendimento pendente para hoje.</p>
+              <p className="text-sm text-muted-foreground">
+                {pending.length ? (
+                  <Link to="/agenda" state={{ workspace, action: 'pending' }} className="underline">
+                    Ver atendimentos em aberto de hoje ({pending.length})
+                  </Link>
+                ) : (
+                  'Nenhum atendimento pendente para hoje.'
+                )}
+              </p>
             )}
           </Card>
 
@@ -274,6 +323,7 @@ export function Painel() {
                 rascunhos.slice(0, 6).map((p) => (
                   <Link
                     key={p.id}
+                    state={{ workspace, plan: p.id, patient: p.paciente_id }}
                     to="/dietas"
                     className="flex items-center gap-3.5 rounded-[14px] bg-muted px-3.5 py-3 transition-colors hover:bg-accent"
                   >
@@ -288,22 +338,26 @@ export function Painel() {
             </CardContent>
           </Card>
 
-          <div className="grid grid-cols-2 gap-3">
-            <Link
-              to="/clinica"
-              className="flex flex-col gap-2.5 rounded-[18px] bg-secondary p-[18px] text-[15px] font-bold text-secondary-foreground transition-transform hover:-translate-y-0.5"
-            >
-              <Plus className="size-6" aria-hidden="true" />
-              Nova consulta
-            </Link>
-            <Link
-              to="/dietas"
-              className="flex flex-col gap-2.5 rounded-[18px] bg-[#FFF1DC] p-[18px] text-[15px] font-bold text-[#8A4B06] transition-transform hover:-translate-y-0.5"
-            >
-              <Utensils className="size-6" aria-hidden="true" />
-              Novo plano
-            </Link>
-          </div>
+          {write && (
+            <div className="grid grid-cols-2 gap-3">
+              <Link
+                to="/clinica"
+                state={{ workspace, action: 'book' }}
+                className="flex flex-col gap-2.5 rounded-[18px] bg-secondary p-[18px] text-[15px] font-bold text-secondary-foreground transition-transform hover:-translate-y-0.5"
+              >
+                <Plus className="size-6" aria-hidden="true" />
+                Nova consulta
+              </Link>
+              <Link
+                to="/dietas"
+                state={{ workspace, action: 'create' }}
+                className="flex flex-col gap-2.5 rounded-[18px] nw-warning p-[18px] text-[15px] font-bold  transition-transform hover:-translate-y-0.5"
+              >
+                <Utensils className="size-6" aria-hidden="true" />
+                Novo plano
+              </Link>
+            </div>
+          )}
         </div>
       </div>
     </>

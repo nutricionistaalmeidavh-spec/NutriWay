@@ -1,3 +1,17 @@
+import {
+  useDestination,
+  useTrail,
+  currentPatient,
+  rememberPatient,
+  discardChanges,
+  useDraftGuard,
+  mayLeave,
+  useFilters,
+  readFilters,
+  forgetFilters,
+  displayDate,
+  displayDateTime,
+} from '@/lib/journey';
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
 import { useDirectory, useWindowedRows } from './ClinicalLists';
 import { inPeriod, type Period } from '@/lib/schedule';
@@ -69,6 +83,10 @@ const emptyDetails = (): Details => ({
   recall: [],
   exams: [],
 });
+const localDay = () => {
+  const d = new Date();
+  return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
 const fieldClass = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
 const fmt = (n: number | null | undefined, d = 1) =>
   n == null || !Number.isFinite(n)
@@ -136,7 +154,21 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     [phone, setPhone] = useState(''),
     [contact, setContact] = useState('');
   const [patientDialog, setPatientDialog] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
+  const [profileId, setProfileId] = useState('');
+  const [attachment, setAttachment] = useState<'clean' | 'pending' | 'busy'>('clean');
+  function openProfile(id: string) {
+    setProfileId(id);
+    setProfileTab('overview');
+    if (!selected) {
+      setPatientId(id);
+      setEvolution([]);
+      rememberPatient(workspace, id);
+    }
+  }
+  function closeProfile() {
+    setProfileId('');
+    setAttachment('clean');
+  }
   const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'evolution' | 'attachments'>(
     'overview',
   );
@@ -158,11 +190,35 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     write = active?.papel !== 'viewer',
     base = '/w/' + workspace;
   const [period, setPeriod] = useState<Period>('day');
+  const target = useDestination(workspace);
+  const patientLabel = patients.find((p) => p.id === (selected?.paciente_id || patientId))?.nome;
+  useTrail(selected ? 'Consulta · ' + (patientLabel ?? 'Atendimento') : (patientLabel ?? ''));
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const [assessmentOpen, setAssessmentOpen] = useState(false);
+  const [assessmentDirty, setAssessmentDirty] = useState(false);
+  const [lastSaved, setLastSaved] = useState('');
+  const [retry, setRetry] = useState(false);
+  const [autosaving, setAutosaving] = useState(false);
+  const dirty =
+    !!selected &&
+    selected.estado === 'rascunho' &&
+    JSON.stringify(draft) !== JSON.stringify(selected.details ?? emptyDetails());
+  useDraftGuard(
+    dirty || assessmentDirty || !!examEdit,
+    assessmentDirty ? 'Há medidas ainda não registradas.' : 'Há alterações não salvas no atendimento.',
+    !!selected && busy,
+  );
+  const filterKey = workspace ? workspace + (agendaOnly ? ':agenda' : ':patients') : '';
+  const prior = readFilters(filterKey);
+  useFilters(filterKey, query, agendaDate, period);
   const directory = useDirectory(base, query, patients);
   const patientPage = useWindowedRows(directory.rows, base + ':' + query);
   const schedule = useWindowedRows(
     consults.filter(
-      (c) => (!patientId || c.paciente_id === patientId) && inPeriod(c.data, agendaDate, period),
+      (c) =>
+        (!pendingOnly || (c.estado === 'rascunho' && c.confirmation !== 'cancelada')) &&
+        (!patientId || c.paciente_id === patientId) &&
+        inPeriod(c.data, agendaDate, period),
     ),
     [base, patientId, agendaDate, period].join(':'),
   );
@@ -218,8 +274,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     setPatientDialog(false);
     setAppointmentDialog(false);
     setReschedule(null);
-    setProfileOpen(false);
-    setExamEdit(null);
+    closeProfile();
     setSelected(null);
     setPatientId('');
     setEditingPatient(null);
@@ -230,8 +285,21 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     setContact('');
     setTeam(false);
     setEvolution([]);
-    setQuery('');
-    setAgendaDate('');
+    setQuery(target ? '' : (prior?.query ?? ''));
+    setPeriod(target ? 'day' : (prior?.period ?? 'day'));
+    setAgendaDate(
+      target?.action === 'pending' || target?.action === 'today'
+        ? localDay()
+        : target
+          ? ''
+          : (prior?.date ?? ''),
+    );
+    setPendingOnly(target?.action === 'pending');
+    setAssessmentOpen(false);
+    setAssessmentDirty(false);
+    setExamEdit(null);
+    setRetry(false);
+    setLastSaved('');
     setPatients([]);
     setConsults([]);
   });
@@ -242,10 +310,40 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
         api<{ items: Patient[] }>(base + '/patients'),
         api<{ items: Consult[] }>(base + '/consultations'),
       ])
-        .then(([p, c]) => {
+        .then(async ([p, c]) => {
           if (live) {
             setPatients(p.items);
             setConsults(c.items);
+            if (!target) {
+              const last = currentPatient(workspace);
+              if (p.items.some((x) => x.id === last && !x.arquivado)) setPatientId(last);
+              return;
+            }
+            const patient = p.items.find((x) => x.id === target.patient);
+            if (target.patient && !patient) {
+              setError('Paciente indisponível neste consultório.');
+              return;
+            }
+            if (target.visit) {
+              const row = c.items.find((x) => x.id === target.visit && x.paciente_id === patient?.id);
+              if (!row) {
+                setError('Atendimento indisponível. Confira a agenda.');
+                return;
+              }
+              const record = await api<Consult>(base + '/consultations/' + row.id);
+              if (!live || record.paciente_id !== patient?.id) return;
+              setSelected(record);
+              setPatientId(record.paciente_id);
+              rememberPatient(workspace, record.paciente_id);
+              setDraft(record.details ?? emptyDetails());
+            } else if (target.action === 'profile' && patient) {
+              setPatientId(patient.id);
+              setProfileId(patient.id);
+              rememberPatient(workspace, patient.id);
+            } else if (write && target.action === 'book') {
+              setPatientId(patient?.id ?? '');
+              setAppointmentDialog(true);
+            } else if (write && target.action === 'register') setPatientDialog(true);
           }
         })
         .catch((e) => {
@@ -255,7 +353,32 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
         live = false;
       };
     }
-  }, [workspace, base]);
+  }, [workspace, base, target, write]);
+  useEffect(() => {
+    if (selected?.id) {
+      const section = document.getElementById('nw-visit');
+      section?.focus({ preventScroll: true });
+      section?.scrollIntoView({ block: 'start' });
+    }
+  }, [selected?.id]);
+  useEffect(() => {
+    if (!dirty || busy || retry || !selected || !write || examEdit) return;
+    const timer = setTimeout(() => {
+      setAutosaving(true);
+      void run(async () => {
+        try {
+          await saveDraft(true);
+        } catch (e) {
+          setRetry(true);
+          throw e;
+        } finally {
+          setAutosaving(false);
+        }
+      });
+    }, 2500);
+    return () => clearTimeout(timer);
+  });
+
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -284,21 +407,29 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
   };
   async function openConsult(id: string) {
     const c = await api<Consult>(base + '/consultations/' + id);
+    setAssessmentDirty(false);
+    setAssessmentOpen(false);
+    setRetry(false);
+    setLastSaved('');
+    setExamEdit(null);
+    setEvolution([]);
     setSelected(c);
     setDraft(c.details ?? emptyDetails());
     setStep(0);
     setPatientId(c.paciente_id);
+    rememberPatient(workspace, c.paciente_id);
     setAssessmentKind('adult');
   }
-  async function saveDraft() {
+  async function saveDraft(automatic = false) {
     if (!selected) return;
     const r = await api<{ version: number }>(base + '/consultations/' + selected.id, 'PUT', {
       version: selected.versao,
       details: draft,
     });
     setSelected({ ...selected, versao: r.version, details: draft });
-    await refresh();
-    setNotice('Rascunho salvo.');
+    setRetry(false);
+    setLastSaved(automatic ? 'Salvo às ' + new Date().toLocaleTimeString('pt-BR') : 'Rascunho salvo.');
+    setConsults((rows) => rows.map((c) => (c.id === selected.id ? { ...c, versao: r.version } : c)));
   }
   async function saveAssessment(input: AssessmentInput | GrowthInput) {
     if (!selected) return;
@@ -310,10 +441,11 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
       });
       const c = await api<Consult>(base + '/consultations/' + selected.id);
       setSelected((old) => (old ? { ...old, assessments: c.assessments } : old));
+      setAssessmentDirty(false);
       setNotice('Avaliação registrada.');
     });
   }
-  const editable = write && selected?.estado === 'rascunho' && !busy;
+  const editable = write && selected?.estado === 'rascunho' && (!busy || autosaving);
   const steps = [
     'Anamnese',
     'Recordatório e preferências',
@@ -322,6 +454,18 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
     'Gasto energético',
     'Entrega',
   ];
+  const progress = [
+    !!(draft.complaint.trim() || draft.history.trim() || draft.routine.trim() || draft.medications.trim()),
+    !!(draft.recall.length || draft.allergies.trim() || draft.preferences.trim()),
+    !!selected?.assessments?.length,
+    !!draft.exams.length,
+    !!selected?.assessments?.some((a) => JSON.parse(a.result_json).expenditure != null),
+    !!draft.notes.trim(),
+  ];
+  const changeStep = (i: number) => {
+    if (i === 2 || i === 4) setAssessmentOpen(true);
+    setStep(i);
+  };
   const setDetail = (
     k: keyof Pick<
       Details,
@@ -336,7 +480,9 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
           {agendaOnly ? 'Agenda de atendimentos' : 'Consultório NutriWay'}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Homologação clínica · use exclusivamente dados fictícios.
+          {agendaOnly
+            ? 'Filtre por período ou abra um atendimento para continuar.'
+            : 'Abra o nome do paciente para consultar o histórico, os planos e os anexos.'}
         </p>
       </header>
       {error && (
@@ -345,7 +491,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
         </p>
       )}
       {notice && (
-        <p role="status" className="rounded-xl border bg-card p-3 text-sm">
+        <p role="status" data-tone="success" className="rounded-xl border bg-card p-3 text-sm">
           {notice}
         </p>
       )}
@@ -387,6 +533,19 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               {mode === 'login' ? 'Entrar' : mode === 'register' ? 'Criar conta' : 'Redefinir senha'}
             </Button>
           </form>
+          {(mode === 'recover' || mode === 'email-reset') && (
+            <p className="text-sm text-muted-foreground">
+              {mode === 'email-reset'
+                ? 'Informe o código enviado ao seu e-mail.'
+                : 'Use o código de emergência guardado ao criar sua conta.'}{' '}
+              A nova senha exige pelo menos 12 caracteres.
+              {mode === 'recover' &&
+                (mailEnabled
+                  ? ' Sem o código de emergência? Preencha o e-mail e escolha “Enviar código por e-mail”.'
+                  : ' O envio de e-mail está desativado neste servidor. Se perdeu o código, procure o responsável pelo consultório.')}
+              {mode === 'email-reset' && ' Verifique o spam e use o código da mensagem mais recente.'}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setMode('login')}>
               Entrar com conta
@@ -416,15 +575,17 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
         </Card>
       ) : (
         <>
-          <div className="flex flex-wrap gap-2">
-            <Button asChild variant="outline">
-              <Link to="/alimentos">Alimentos e receitas</Link>
-            </Button>
-            <Button asChild>
-              <Link to="/dietas">Editor de planos</Link>
-            </Button>
-          </div>
-          <Card className="gap-3">
+          {!agendaOnly && (
+            <div className="hidden md:flex flex-wrap gap-2">
+              <Button asChild variant="outline">
+                <Link to="/alimentos">Alimentos e receitas</Link>
+              </Button>
+              <Button asChild>
+                <Link to="/dietas">Editor de planos</Link>
+              </Button>
+            </div>
+          )}
+          <Card className={agendaOnly ? 'order-last gap-3' : 'gap-3 max-md:order-last'}>
             <div className="flex flex-wrap items-end gap-3">
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-muted-foreground">Consultório ativo</p>
@@ -436,6 +597,12 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   disabled={busy}
                   onClick={() =>
                     void run(async () => {
+                      if (
+                        (dirty || assessmentDirty || examEdit) &&
+                        !confirm('Descartar alterações do atendimento e sair?')
+                      )
+                        return;
+                      forgetFilters();
                       await api('/logout', 'POST', {});
                       setMode('login');
                       setPassword('');
@@ -482,7 +649,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         variant="outline"
                         disabled={busy}
                         onClick={() => {
-                          if (confirm('Revogar acesso?'))
+                          if (confirm(`Revogar o acesso de ${m.nome} a este consultório?`))
                             void run(async () => {
                               await api(base + '/members/' + m.id, 'PUT', {});
                               setMembers((await api<{ items: typeof members }>(base + '/members')).items);
@@ -539,25 +706,32 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
               </div>
             )}
           </Card>
-          <div className="grid gap-4 md:grid-cols-3">
-            {[
-              ['Pacientes ativos', patients.filter((p) => !p.arquivado).length],
-              ['Consultas em aberto', consults.filter((c) => c.estado === 'rascunho').length],
-              ['Consultas concluídas', consults.filter((c) => c.estado === 'concluida').length],
-            ].map(([k, v]) => (
-              <Card key={k} tone="metric">
-                <p className="text-sm text-muted-foreground">{k}</p>
-                <p className="text-2xl font-bold">{v}</p>
-              </Card>
-            ))}
-          </div>
-          {profileOpen &&
-            patientId &&
+          {!agendaOnly && (
+            <div className="hidden gap-4 md:grid md:grid-cols-3">
+              {[
+                ['Pacientes ativos', patients.filter((p) => !p.arquivado).length],
+                ['Consultas em aberto', consults.filter((c) => c.estado === 'rascunho').length],
+                ['Consultas concluídas', consults.filter((c) => c.estado === 'concluida').length],
+              ].map(([k, v]) => (
+                <Card key={k} tone="metric">
+                  <p className="text-sm text-muted-foreground">{k}</p>
+                  <p className="text-2xl font-bold">{v}</p>
+                </Card>
+              ))}
+            </div>
+          )}
+          {profileId &&
             (() => {
-              const patient = patients.find((p) => p.id === patientId);
+              const patient = patients.find((p) => p.id === profileId);
               if (!patient) return null;
               return (
-                <ClinicalDialog title={patient.nome} variant="drawer" onClose={() => setProfileOpen(false)}>
+                <ClinicalDialog
+                  title={patient.nome}
+                  variant="drawer"
+                  busy={attachment === 'busy'}
+                  dirty={attachment === 'pending'}
+                  onClose={closeProfile}
+                >
                   <nav aria-label="Prontuário do paciente" className="nw-steps flex flex-wrap gap-2">
                     {(['overview', 'visits', 'evolution', 'attachments'] as const).map((t) => (
                       <Button
@@ -565,7 +739,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         size="sm"
                         variant={profileTab === t ? 'default' : 'outline'}
                         aria-pressed={profileTab === t}
-                        onClick={() => setProfileTab(t)}
+                        disabled={attachment === 'busy'}
+                        onClick={() => {
+                          if (t === profileTab) return;
+                          if (attachment === 'pending' && !discardChanges('O anexo ainda não foi salvo.'))
+                            return;
+                          setAttachment('clean');
+                          setProfileTab(t);
+                        }}
                       >
                         {
                           {
@@ -581,43 +762,74 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   {profileTab === 'overview' && (
                     <Card tone="feature">
                       <p>{patient.arquivado ? 'Arquivado' : 'Paciente ativo'}</p>
-                      <p>Nascimento: {patient.data_nascimento ?? 'Não informado'}</p>
+                      <p>
+                        Nascimento:{' '}
+                        {patient.data_nascimento ? displayDate(patient.data_nascimento) : 'Não informado'}
+                      </p>
                       <p>
                         {patient.email ?? 'Sem e-mail'} · {patient.telefone ?? 'Sem telefone'}
                       </p>
                       <p>
-                        {consults.filter((c) => c.paciente_id === patientId).length} consultas registradas
+                        Consultas registradas · {consults.filter((c) => c.paciente_id === profileId).length}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         <Button asChild variant="outline">
-                          <Link to="/dietas">Planos</Link>
+                          <Link to="/dietas" state={{ workspace, patient: patient.id }}>
+                            Planos
+                          </Link>
                         </Button>
                         <Button asChild variant="outline">
-                          <Link to="/documentos">Documentos</Link>
+                          <Link to="/documentos" state={{ workspace, patient: patient.id }}>
+                            Documentos
+                          </Link>
                         </Button>
                       </div>
                     </Card>
                   )}
+                  {profileTab === 'overview' && (
+                    <PatientHistory
+                      base={base}
+                      id={patient.id}
+                      visits={consults}
+                      workspace={workspace}
+                      write={write && !patient.arquivado}
+                    />
+                  )}
                   {profileTab === 'visits' &&
                     consults
-                      .filter((c) => c.paciente_id === patientId)
+                      .filter((c) => c.paciente_id === profileId)
                       .map((c) => (
                         <Button
                           key={c.id}
                           variant="outline"
                           onClick={() => {
-                            setProfileOpen(false);
+                            if (selected?.id === c.id) {
+                              closeProfile();
+                              return;
+                            }
+                            if (!mayLeave()) return;
+                            closeProfile();
                             void run(() => openConsult(c.id));
                           }}
                         >
-                          {c.data.replace('T', ' ')} · {c.estado}
+                          {displayDateTime(c.data)} · {c.estado}
                         </Button>
                       ))}
-                  {profileTab === 'evolution' && <Evolution rows={evolution} />}
+                  {profileTab === 'evolution' && (
+                    <PatientHistory
+                      base={base}
+                      id={patient.id}
+                      visits={consults}
+                      workspace={workspace}
+                      write={false}
+                      evolutionOnly
+                    />
+                  )}
                   {profileTab === 'attachments' && (
                     <PatientAttachments
-                      key={base + patientId}
-                      path={base + '/attachments/' + patientId}
+                      onState={setAttachment}
+                      key={base + profileId}
+                      path={base + '/attachments/' + profileId}
                       write={write}
                     />
                   )}
@@ -653,18 +865,9 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                   {patientPage.items.map((p) => (
                     <div className="flex flex-wrap items-center gap-2 border-b py-2" key={p.id}>
                       <button
-                        className="min-w-0 flex-1 text-left font-semibold"
-                        onClick={() =>
-                          void run(async () => {
-                            setPatientId(p.id);
-                            setSelected(null);
-                            setProfileTab('overview');
-                            setProfileOpen(true);
-                            setEvolution(
-                              (await api<{ items: AssessmentRow[] }>(base + '/evolution/' + p.id)).items,
-                            );
-                          })
-                        }
+                        disabled={busy}
+                        className="min-w-0 flex-[1_1_12rem] text-left font-semibold text-primary hover:underline"
+                        onClick={() => openProfile(p.id)}
                       >
                         {p.nome}
                         {p.arquivado ? ' · Arquivado' : ''}
@@ -693,7 +896,13 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                           variant="outline"
                           disabled={busy}
                           onClick={() => {
-                            if (confirm(p.arquivado ? 'Reativar paciente?' : 'Arquivar paciente?'))
+                            if (
+                              confirm(
+                                p.arquivado
+                                  ? `Reativar o cadastro de ${p.nome}?`
+                                  : `Arquivar o cadastro de ${p.nome}? Você poderá reativá-lo depois.`,
+                              )
+                            )
                               void run(async () => {
                                 await api(base + '/patients/' + p.id, 'PUT', {
                                   version: p.versao,
@@ -715,6 +924,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 {patientPage.controls}
                 {write && patientDialog && (
                   <ClinicalDialog
+                    protect
                     title={editingPatient ? 'Editar paciente' : 'Novo paciente'}
                     onClose={() => setPatientDialog(false)}
                     busy={busy}
@@ -774,22 +984,6 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       <Button disabled={busy}>
                         {editingPatient ? 'Salvar paciente' : 'Cadastrar paciente'}
                       </Button>
-                      {editingPatient && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingPatient(null);
-                            setPatientName('');
-                            setBirth('');
-                            setSex('');
-                            setPhone('');
-                            setContact('');
-                          }}
-                        >
-                          Cancelar edição
-                        </Button>
-                      )}
                     </form>
                   </ClinicalDialog>
                 )}
@@ -798,10 +992,25 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
             <Card className="gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <CardTitle>Agenda e prontuário</CardTitle>
-                {write && <Button onClick={() => setAppointmentDialog(true)}>Novo atendimento</Button>}
+                {write && (
+                  <Button
+                    onClick={() => {
+                      if (mayLeave()) {
+                        setSelected(null);
+                        setAssessmentDirty(false);
+                        setExamEdit(null);
+                        setAppointment('');
+                        setAppointmentDialog(true);
+                      }
+                    }}
+                  >
+                    Novo atendimento
+                  </Button>
+                )}
               </div>
               {write && appointmentDialog && (
                 <ClinicalDialog
+                  protect
                   title="Agendar atendimento"
                   onClose={() => setAppointmentDialog(false)}
                   busy={busy}
@@ -877,17 +1086,42 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 <Button
                   variant="outline"
                   onClick={() => {
+                    setPendingOnly(false);
                     setAgendaDate('');
                     setPatientId('');
+                    setEvolution([]);
                   }}
                 >
                   Limpar filtros
                 </Button>
               </div>
+              {patientId && (
+                <p className="text-sm" role="status">
+                  Agenda de <strong>{patients.find((p) => p.id === patientId)?.nome}</strong> ·{' '}
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => {
+                      setPatientId('');
+                      setEvolution([]);
+                    }}
+                  >
+                    Mostrar todos os pacientes
+                  </button>
+                </p>
+              )}
+              {pendingOnly && (
+                <p role="status">Somente consultas em aberto · use Limpar filtros para mostrar todas.</p>
+              )}
               {reschedule && (
-                <ClinicalDialog title="Reagendar consulta" busy={busy} onClose={() => setReschedule(null)}>
+                <ClinicalDialog
+                  protect
+                  title="Reagendar consulta"
+                  busy={busy}
+                  onClose={() => setReschedule(null)}
+                >
                   <p>
-                    <strong>{reschedule.nome}</strong> · atual: {reschedule.data.replace('T', ' ')}
+                    <strong>{reschedule.nome}</strong> · atual: {displayDateTime(reschedule.data)}
                   </p>
                   <p className="text-sm text-muted-foreground">
                     O prontuário e as avaliações serão preservados. A confirmação retorna para pendente ao
@@ -937,12 +1171,14 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                 {schedule.items.map((c) => (
                   <div key={c.id} className="flex flex-wrap items-center gap-2 border-b p-2">
                     <button
-                      className="min-w-0 flex-1 rounded-lg p-2 text-left hover:bg-accent"
-                      onClick={() => void run(() => openConsult(c.id))}
+                      className="min-w-0 flex-[1_1_16rem] rounded-lg p-2 text-left hover:bg-accent"
+                      onClick={() => {
+                        if (mayLeave()) void run(() => openConsult(c.id));
+                      }}
                     >
                       <strong>{c.nome}</strong>
                       <p className="text-sm">
-                        {c.data.replace('T', ' ')} · {c.estado} · {c.confirmation ?? 'pendente'}
+                        {displayDateTime(c.data)} · {c.estado} · {c.confirmation ?? 'pendente'}
                       </p>
                     </button>
                     {write && c.estado === 'rascunho' && (
@@ -1000,21 +1236,51 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
             </Card>
           </div>
           {selected && (
-            <Card tone="feature" className="gap-4">
+            <Card id="nw-visit" tabIndex={-1} className="gap-4">
               <div className="nw-editor-header flex flex-wrap justify-between gap-2">
                 <CardTitle>
                   Atendimento · {patients.find((p) => p.id === selected.paciente_id)?.nome} ·{' '}
                   {selected.estado}
                 </CardTitle>
+                <Button variant="outline" onClick={() => openProfile(selected.paciente_id)}>
+                  Ver prontuário
+                </Button>
                 <Button
                   variant="outline"
                   onClick={() => {
-                    if (confirm('Fechar atendimento? Alterações não salvas serão descartadas.'))
+                    if (mayLeave()) {
                       setSelected(null);
+                      setAssessmentDirty(false);
+                      setExamEdit(null);
+                    }
                   }}
                 >
                   Fechar
                 </Button>
+                <div className="flex w-full items-center justify-between gap-3 text-sm max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
+                  <span role="status" className="min-w-0 max-sm:min-h-10">
+                    {autosaving
+                      ? 'Salvando rascunho…'
+                      : busy
+                        ? 'Processando…'
+                        : retry
+                          ? 'Falha ao salvar. Tente salvar novamente.'
+                          : dirty
+                            ? 'Aguardando salvamento automático'
+                            : lastSaved
+                              ? lastSaved
+                              : selected.estado === 'concluida'
+                                ? 'Registro concluído'
+                                : 'Sem alterações pendentes'}
+                    {assessmentDirty ? ' · Avaliação ainda não registrada' : ''}
+                    {examEdit ? ' · Exame em edição' : ''}
+                  </span>
+                  {write && selected.estado === 'rascunho' && (
+                    <Button disabled={busy} size="sm" onClick={() => void run(saveDraft)}>
+                      Salvar rascunho
+                    </Button>
+                  )}
+                </div>
               </div>
               <nav aria-label="Etapas do atendimento" className="nw-steps flex flex-wrap gap-2">
                 {steps.map((s, i) => (
@@ -1022,13 +1288,20 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                     key={s}
                     variant={i === step ? 'default' : 'outline'}
                     aria-current={i === step ? 'step' : undefined}
-                    onClick={() => setStep(i)}
+                    aria-label={i + 1 + '. ' + s}
+                    title={progress[i] ? 'Com registros' : 'Sem registros'}
+                    onClick={() => changeStep(i)}
                   >
                     {i + 1}. {s}
+                    {progress[i] && <span aria-hidden="true">✓</span>}
                   </Button>
                 ))}
               </nav>
-              <fieldset disabled={!editable} className="min-w-0 flex flex-col gap-3">
+              <fieldset
+                data-step={step}
+                disabled={!editable}
+                className="nw-step-content min-w-0 flex flex-col gap-3"
+              >
                 {step === 0 && (
                   <>
                     <label className="text-sm font-semibold">
@@ -1145,14 +1418,26 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                     </Button>
                   </>
                 )}
-                {(step === 2 || step === 4) && (
-                  <>
+                {assessmentOpen && (
+                  <div
+                    key={selected.id}
+                    hidden={step !== 2 && step !== 4}
+                    onChangeCapture={() => setAssessmentDirty(true)}
+                  >
                     <label className="text-sm font-semibold">
                       Protocolo de avaliação
                       <select
                         className={fieldClass}
                         value={assessmentKind}
-                        onChange={(e) => setAssessmentKind(e.target.value as 'adult' | 'pediatric')}
+                        onChange={(e) => {
+                          if (
+                            !assessmentDirty ||
+                            confirm('Descartar as medidas ainda não registradas e trocar o protocolo?')
+                          ) {
+                            setAssessmentKind(e.target.value as 'adult' | 'pediatric');
+                            setAssessmentDirty(false);
+                          }
+                        }}
                       >
                         <option value="adult">Adulto</option>
                         <option value="pediatric">Pediatria e adolescência — OMS</option>
@@ -1171,7 +1456,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                         <Pediatric key={selected.id} onSave={saveAssessment} />
                       </Suspense>
                     )}
-                  </>
+                  </div>
                 )}
                 {step === 3 && (
                   <>
@@ -1221,6 +1506,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                     </Button>
                     {examEdit && (
                       <ClinicalDialog
+                        protect
                         title={examEdit.index < 0 ? 'Adicionar exame' : 'Editar exame'}
                         onClose={() => setExamEdit(null)}
                       >
@@ -1270,28 +1556,54 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                       onChange={(v) => setDetail('notes', v)}
                     />
                     <p className="text-sm">
-                      A entrega de planos e PDF clínico será implementada nas fases seguintes.
+                      Salve o rascunho antes de preparar o plano e revisar o documento.
                     </p>
                   </>
                 )}
               </fieldset>
               <Evolution rows={selected.assessments ?? []} />
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" disabled={step === 0} onClick={() => setStep((s) => s - 1)}>
+                {step === 5 && (
+                  <>
+                    <Button asChild>
+                      <Link
+                        to="/dietas"
+                        state={{
+                          workspace,
+                          patient: selected.paciente_id,
+                          action: write ? 'create' : undefined,
+                          visit: selected.id,
+                        }}
+                      >
+                        Preparar plano
+                      </Link>
+                    </Button>
+                    <Button variant="outline" asChild>
+                      <Link to="/documentos" state={{ workspace, patient: selected.paciente_id }}>
+                        Preparar documento
+                      </Link>
+                    </Button>
+                  </>
+                )}
+                <Button variant="outline" disabled={step === 0} onClick={() => changeStep(step - 1)}>
                   Anterior
                 </Button>
-                <Button variant="outline" disabled={step === 5} onClick={() => setStep((s) => s + 1)}>
+                <Button variant="outline" disabled={step === 5} onClick={() => changeStep(step + 1)}>
                   Próxima
                 </Button>
                 {editable && (
                   <>
-                    <Button onClick={() => void run(saveDraft)}>Salvar rascunho</Button>
                     <Button
+                      disabled={busy}
                       variant="outline"
                       onClick={() => {
                         if (
                           confirm(
-                            'Concluir esta consulta? Salve as alterações antes. O registro será fechado.',
+                            (assessmentDirty ? 'As medidas não registradas serão descartadas. ' : '') +
+                              (examEdit ? 'O exame em edição será descartado. ' : '') +
+                              'Salvar e concluir a consulta de ' +
+                              patients.find((p) => p.id === selected.paciente_id)?.nome +
+                              '? O registro ficará fechado para edição.',
                           )
                         )
                           void run(async () => {
@@ -1300,6 +1612,7 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                               'PUT',
                               { version: selected.versao, details: draft },
                             );
+                            setSelected({ ...selected, versao: saved.version, details: draft });
                             const r = await api<{ version: number }>(
                               base + '/consultations/' + selected.id + '/complete',
                               'POST',
@@ -1312,6 +1625,11 @@ export function Clinica({ agendaOnly = false }: { agendaOnly?: boolean }) {
                               details: draft,
                             });
                             await refresh();
+                            setAssessmentDirty(false);
+                            setAssessmentOpen(false);
+                            setRetry(false);
+                            setLastSaved('');
+                            setExamEdit(null);
                             setNotice('Consulta concluída.');
                           });
                       }}
@@ -1517,5 +1835,98 @@ function Assessment({ onSave }: { onSave: (x: AssessmentInput) => Promise<void> 
         Registrar avaliação
       </Button>
     </div>
+  );
+}
+
+function PatientHistory({
+  base,
+  id,
+  visits,
+  workspace,
+  write,
+  evolutionOnly = false,
+}: {
+  base: string;
+  id: string;
+  visits: Consult[];
+  workspace: string;
+  write: boolean;
+  evolutionOnly?: boolean;
+}) {
+  const [rows, setRows] = useState<AssessmentRow[]>([]);
+  const [events, setEvents] = useState<{ date: string; text: string; plan?: string; visit?: string }[]>([]);
+  const [status, setStatus] = useState('Carregando histórico…');
+  useEffect(() => {
+    let live = true;
+    Promise.all([
+      api<{ items: AssessmentRow[] }>(base + '/evolution/' + id),
+      api<{ items: { id: string; titulo: string; criado_em: string; estado: string; versao: number }[] }>(
+        base + '/diet-plans?patientId=' + id,
+      ),
+      api<{ items: { name: string; created_at: string }[] }>(base + '/attachments/' + id),
+    ])
+      .then(([a, p, f]) => {
+        if (!live) return;
+        setRows(a.items);
+        setEvents(
+          [
+            ...a.items.map((x) => ({ date: x.created_at, text: 'Avaliação registrada' })),
+            ...p.items.map((x) => ({
+              date: x.criado_em,
+              text: x.titulo + ' · v' + x.versao + ' · ' + x.estado,
+              plan: x.id,
+            })),
+            ...f.items.map((x) => ({ date: x.created_at, text: 'Anexo · ' + x.name })),
+            ...visits
+              .filter((x) => x.paciente_id === id)
+              .map((x) => ({ date: x.data, text: 'Consulta · ' + x.estado, visit: x.id })),
+          ].sort((a, b) => b.date.localeCompare(a.date)),
+        );
+        setStatus('');
+      })
+      .catch(() => {
+        if (live) setStatus('Não foi possível carregar o histórico. Reabra a ficha para tentar novamente.');
+      });
+    return () => {
+      live = false;
+    };
+  }, [base, id, visits]);
+  if (status) return <p role="status">{status}</p>;
+  if (evolutionOnly) return <Evolution rows={rows} />;
+  return (
+    <>
+      {write && (
+        <Button asChild>
+          <Link to="/agenda" state={{ workspace, patient: id, action: 'book' }}>
+            Agendar retorno
+          </Link>
+        </Button>
+      )}
+      <h3 className="font-bold">Linha do tempo</h3>
+      {!events.length && <p>Nenhum registro até o momento.</p>}
+      <Button asChild variant="outline">
+        <Link to="/planejamento" state={{ workspace, patient: id, action: 'portal' }}>
+          Acesso do paciente
+        </Link>
+      </Button>
+      <ol className="nw-history">
+        {events.map((e, i) => (
+          <li key={i}>
+            <time>{displayDate(e.date)}</time>
+            {e.plan || e.visit ? (
+              <Link
+                className="underline"
+                to={e.plan ? '/dietas' : '/clinica'}
+                state={{ workspace, patient: id, plan: e.plan, visit: e.visit }}
+              >
+                {e.text}
+              </Link>
+            ) : (
+              e.text
+            )}
+          </li>
+        ))}
+      </ol>
+    </>
   );
 }

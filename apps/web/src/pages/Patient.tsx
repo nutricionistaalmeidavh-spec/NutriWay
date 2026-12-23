@@ -312,11 +312,47 @@ export function PatientPortal() {
         </p>
       </header>
       {window.nutriwayDesktop ? (
-        <Card>O portal web não compartilha a base local do desktop. Sincronização prevista no P12.</Card>
+        <Card>
+          O portal web não compartilha a base local do desktop. Abra o endereço do portal enviado pelo
+          profissional.
+        </Card>
       ) : (
         <>
-          <Card className="gap-3">
+          {usable && home && (
+            <div className="nw-portal-state">
+              <span>
+                {online ? 'Rede disponível' : 'Sem conexão'} ·{' '}
+                {pending.length
+                  ? pending.length === 1
+                    ? '1 registro a enviar'
+                    : pending.length + ' registros a enviar'
+                  : key
+                    ? 'Sem pendências locais'
+                    : 'Acesso ao plano'}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => document.getElementById('nw-portal-options')?.focus()}
+              >
+                Acesso e uso offline
+              </Button>
+            </div>
+          )}
+          <Card
+            id="nw-portal-options"
+            tabIndex={-1}
+            className={usable && home ? 'order-last gap-3' : 'gap-3'}
+          >
             <CardTitle>{online ? 'Conectado' : 'Sem conexão'}</CardTitle>
+            <details className="nw-help text-sm">
+              <summary>Como acessar e usar sem internet?</summary>
+              <p>
+                Use o código recebido do profissional. Para consultar sem rede, ative o cofre e prepare o
+                aplicativo enquanto estiver conectado. Ao reconectar, confira se os registros aparecem como
+                enviados.
+              </p>
+            </details>
             <Field name="Código de acesso">
               <Input
                 type="password"
@@ -377,8 +413,8 @@ export function PatientPortal() {
             {key && (
               <>
                 <p className="text-xs text-muted-foreground">
-                  Cofre AES-GCM. Acesso offline por até 24 h após validação; a revogação é verificada ao
-                  reconectar. A senha e o código não são armazenados.
+                  Dados protegidos neste aparelho. Acesso offline por até 24 h após validação; a revogação é
+                  verificada ao reconectar. A senha e o código não são armazenados.
                 </p>
                 <Button
                   variant="outline"
@@ -411,7 +447,11 @@ export function PatientPortal() {
                 variant="outline"
                 disabled={busy}
                 onClick={() => {
-                  if (confirm('Apagar o cofre e registros ainda não enviados deste dispositivo?')) {
+                  if (
+                    confirm(
+                      'Apagar o cofre e todos os registros não enviados deste aparelho? Esta ação é irreversível.',
+                    )
+                  ) {
                     removeVault();
                     setStored(false);
                     setKey(null);
@@ -467,10 +507,11 @@ export function PatientPortal() {
                 <>
                   <Card>
                     <CardTitle>Cardápio desta semana</CardTitle>
+                    {!home.schedule?.days.length && <p>Nenhum cardápio atribuído a esta semana.</p>}
                     {home.schedule?.days.map((d) => (
                       <details key={d.date} className="border-b p-2">
                         <summary>
-                          {d.date} · {d.plan?.title ?? 'Sem plano atribuído'}
+                          {d.date.split('-').reverse().join('/')} · {d.plan?.title ?? 'Sem plano atribuído'}
                         </summary>
                         {d.plan && <PlanView plan={d.plan} />}
                       </details>
@@ -478,6 +519,7 @@ export function PatientPortal() {
                   </Card>
                   <Card>
                     <CardTitle>Lista de compras</CardTitle>
+                    {!home.shopping.length && <p>Nenhum item na lista desta semana.</p>}
                     {home.shopping.map((r, i) => (
                       <p key={i}>
                         {r.name} · {fmt(r.grams)} g
@@ -491,7 +533,19 @@ export function PatientPortal() {
                 <>
                   <Button onClick={() => setRecordOpen(true)}>Novo registro</Button>
                   {recordOpen && (
-                    <ClinicalDialog title="Novo registro" busy={busy} onClose={() => setRecordOpen(false)}>
+                    <ClinicalDialog
+                      protect
+                      title="Novo registro"
+                      busy={busy}
+                      onClose={() => {
+                        setValue('');
+                        setPlanned('');
+                        setCompleted('');
+                        setComplete(false);
+                        setImage('');
+                        setRecordOpen(false);
+                      }}
+                    >
                       {msg && <p role="status">{msg}</p>}
                       <Card className="gap-3">
                         <Field name="Data">
@@ -609,7 +663,18 @@ export function PatientPortal() {
                     {[...home.items, ...pending].slice(-100).map((r, i) => (
                       <div key={r.operationId + '-' + i} className="border-b py-2">
                         <strong>
-                          {r.day} · {r.kind}
+                          {r.day.split('-').reverse().join('/')} ·{' '}
+                          {(
+                            {
+                              water: 'Água',
+                              weight: 'Peso',
+                              symptom: 'Sintomas',
+                              meal: 'Diário alimentar',
+                              adherence: 'Adesão',
+                              photo: 'Foto alimentar',
+                            } as Record<string, string>
+                          )[r.kind] ?? r.kind}{' '}
+                          · {pending.some((p) => p.operationId === r.operationId) ? 'A enviar' : 'Enviado'}
                         </strong>
                         {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
                           <ClinicalPhoto src={r.payload.data} alt="Foto alimentar" />

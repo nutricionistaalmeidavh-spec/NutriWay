@@ -100,7 +100,7 @@ export function DemoPlano() {
         <section className="flex min-w-0 flex-[3_1_560px] flex-col gap-3.5">
           {!cheio ? (
             <motion.div key="vazio" initial={reduced ? false : { opacity: 0 }} animate={{ opacity: 1 }}>
-              <Card className="items-center border border-dashed border-[#9CCBA8] p-4 text-center sm:p-9">
+              <Card className="items-center border border-dashed border-input p-4 text-center sm:p-9">
                 <ClipboardList className="size-9 text-primary" aria-hidden="true" />
                 <CardTitle className="text-xl">Como você quer começar?</CardTitle>
                 <p className="max-w-[520px] text-[15px] leading-relaxed text-muted-foreground">
@@ -158,7 +158,7 @@ export function DemoPlano() {
                       {r.itens.map((i, itemIndex) => (
                         <li
                           key={`${i.alimento}-${itemIndex}`}
-                          className="flex flex-wrap items-center gap-3 border-t border-[#F0F4F2] py-2.5 text-sm"
+                          className="flex flex-wrap items-center gap-3 border-t border-border py-2.5 text-sm"
                         >
                           <span className="min-w-0 flex-1">{i.alimento}</span>
                           <span className="text-muted-foreground">{i.medida}</span>
@@ -238,7 +238,7 @@ export function DemoPlano() {
               </p>
             </div>
           ))}
-          <div className="border-t border-[#EEF3EE] pt-4 text-sm leading-relaxed text-[#3F5146]">
+          <div className="border-t border-border pt-4 text-sm leading-relaxed text-muted-foreground">
             <p className="mb-1.5 font-semibold text-foreground">Atenção</p>
             <p>{cheio ? energyMessage(total, META_KCAL) : 'Comece o plano para ver o balanço do dia.'}</p>
           </div>

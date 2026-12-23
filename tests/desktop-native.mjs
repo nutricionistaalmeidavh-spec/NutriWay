@@ -76,7 +76,13 @@ try {
     }
   }
   await until(
-    () => exec("document.body?.innerText.includes('Desktop local · sem rede')").catch(() => false),
+    () =>
+      exec(
+        `document.body?.innerText.includes('Desktop local · ' + (navigator.onLine ? 'Rede disponível' : 'Sem conexão'))` +
+          (phase === 'save' && process.env.NUTRIWAY_QA_BASELINE_DIR
+            ? " || document.body?.innerText.includes('Desktop local · sem rede')"
+            : ''),
+      ).catch(() => false),
     'dashboard',
   );
   // O painel real fica em '/'; o fluxo de rascunho local usa a demonstração.

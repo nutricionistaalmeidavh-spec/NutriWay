@@ -54,6 +54,7 @@ export function Activation({ children }: { children: ReactNode }) {
             setError('');
             try {
               const result = await license(email, code);
+              document.documentElement.toggleAttribute('data-artisys', result.commercial);
               if (result.active) setState('ready');
               else setError(result.error || 'Aguarde e tente novamente.');
             } catch {
@@ -83,10 +84,14 @@ export function Activation({ children }: { children: ReactNode }) {
               maxLength={6}
               pattern="[0-9]{6}"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
             />
           </label>
           {error && <p role="alert">{error}</p>}
+          <p className="text-sm text-muted-foreground">
+            Use o código de ativação, diferente do código de download. Se já o utilizou em outro computador,
+            solicite uma nova ativação à ArtiSys.
+          </p>
           <Button disabled={busy}>{busy ? 'Verificando…' : 'Ativar NutriWay'}</Button>
         </form>
         <p className="text-sm text-muted-foreground">

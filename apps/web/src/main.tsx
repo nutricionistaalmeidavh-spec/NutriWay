@@ -2,7 +2,13 @@ import { Component, lazy, StrictMode, Suspense, type ReactNode } from 'react';
 import { preference, setDark } from '@/lib/appearance';
 import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'motion/react';
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import {
+  createHashRouter,
+  createRoutesFromElements,
+  Navigate,
+  Route,
+  RouterProvider,
+} from 'react-router-dom';
 import { Activation } from '@/pages/Activation';
 import { Layout } from '@/components/Layout';
 import { Painel } from '@/pages/Painel';
@@ -29,7 +35,7 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
   render() {
     return this.state.failed ? (
       <main role="alert" className="p-8">
-        <h1>Não foi possível abrir a demonstração</h1>
+        <h1>Não foi possível abrir o NutriWay</h1>
         <button className="mt-4 rounded-xl border p-3" onClick={() => window.location.reload()}>
           Tentar novamente
         </button>
@@ -43,48 +49,53 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
 function EmBreve() {
   return (
     <Card className="gap-1.5">
-      <CardTitle>Em breve</CardTitle>
-      <CardDescription>Esta área entra nas próximas etapas do roadmap.</CardDescription>
+      <CardTitle>Página não encontrada</CardTitle>
+      <CardDescription>
+        <a href="#/">Voltar ao painel de hoje</a>
+      </CardDescription>
     </Card>
   );
 }
 
+const router = createHashRouter(
+  createRoutesFromElements(
+    <>
+      <Route path="paciente" element={<PatientPortal />} />
+      <Route element={<Layout />}>
+        <Route index element={<Painel />} />
+        <Route path="demo" element={<DemoPainel />} />
+        <Route path="demo/consulta" element={<DemoConsulta />} />
+        <Route path="demo/plano" element={<DemoPlano />} />
+        <Route path="consulta" element={<Navigate to="/clinica" replace />} />
+        <Route path="plano" element={<Navigate to="/dietas" replace />} />
+        <Route path="clinica" element={<Clinica />} />
+        <Route path="agenda" element={<Clinica agendaOnly />} />
+        <Route path="alimentos" element={<Foods />} />
+        <Route path="dietas" element={<DietPlans />} />
+        <Route path="planejamento" element={<Planning />} />
+        <Route path="apoio" element={<SupportDocuments mode="support" />} />
+        <Route path="documentos" element={<SupportDocuments mode="documents" />} />
+        <Route path="config" element={<Settings />} />
+        <Route path="*" element={<EmBreve />} />
+      </Route>
+    </>,
+  ),
+);
 setDark(preference('dark'));
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <PreviewBoundary>
       <MotionConfig reducedMotion="user">
         <Activation>
-          <HashRouter>
-            <Suspense
-              fallback={
-                <p role="status" className="p-8 text-sm text-muted-foreground">
-                  Carregando…
-                </p>
-              }
-            >
-              <Routes>
-                <Route path="paciente" element={<PatientPortal />} />
-                <Route element={<Layout />}>
-                  <Route index element={<Painel />} />
-                  <Route path="demo" element={<DemoPainel />} />
-                  <Route path="demo/consulta" element={<DemoConsulta />} />
-                  <Route path="demo/plano" element={<DemoPlano />} />
-                  <Route path="consulta" element={<Navigate to="/clinica" replace />} />
-                  <Route path="plano" element={<Navigate to="/dietas" replace />} />
-                  <Route path="clinica" element={<Clinica />} />
-                  <Route path="agenda" element={<Clinica agendaOnly />} />
-                  <Route path="alimentos" element={<Foods />} />
-                  <Route path="dietas" element={<DietPlans />} />
-                  <Route path="planejamento" element={<Planning />} />
-                  <Route path="apoio" element={<SupportDocuments mode="support" />} />
-                  <Route path="documentos" element={<SupportDocuments mode="documents" />} />
-                  <Route path="config" element={<Settings />} />
-                  <Route path="*" element={<EmBreve />} />
-                </Route>
-              </Routes>
-            </Suspense>
-          </HashRouter>
+          <Suspense
+            fallback={
+              <p role="status" className="nw-loading">
+                Carregando…
+              </p>
+            }
+          >
+            <RouterProvider router={router} />
+          </Suspense>
         </Activation>
       </MotionConfig>
     </PreviewBoundary>

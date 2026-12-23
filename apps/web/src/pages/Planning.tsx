@@ -1,3 +1,12 @@
+import {
+  currentPatient,
+  rememberPatient,
+  useTrail,
+  useDestination,
+  mayLeave,
+  useDraftGuard,
+  displayDate,
+} from '@/lib/journey';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
@@ -162,18 +171,29 @@ export function Planning() {
   );
 }
 function Workspace({ w, write }: { w: string; write: boolean }) {
+  const target = useDestination(w);
   const base = '/w/' + w;
   const [patients, setPatients] = useState<Patient[]>([]),
     [plans, setPlans] = useState<Plan[]>([]),
     [patient, setPatient] = useState(''),
     [tab, setTab] = useState<'lab' | 'solver' | 'week' | 'calendar' | 'portal'>('lab'),
     [error, setError] = useState('');
+  useTrail(patients.find((p) => p.id === patient)?.nome ?? '');
+  useEffect(() => {
+    if (patient) rememberPatient(w, patient);
+  }, [patient, w]);
   useEffect(() => {
     let active = true;
     Promise.all([api<{ items: Patient[] }>(base + '/patients'), api<{ items: Plan[] }>(base + '/diet-plans')])
       .then(([p, q]) => {
         if (active) {
           setPatients(p.items);
+          const last = currentPatient(w);
+          if (!target?.patient && p.items.some((x) => x.id === last && !x.arquivado)) setPatient(last);
+          if (target?.patient && p.items.some((x) => x.id === target.patient && !x.arquivado)) {
+            setPatient(target.patient);
+            if (target.action === 'portal') setTab('portal');
+          }
           setPlans(q.items);
         }
       })
@@ -183,7 +203,7 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
     return () => {
       active = false;
     };
-  }, [base]);
+  }, [base, target, w]);
   const rows = plans.filter((p) => p.paciente_id === patient);
   return (
     <div className="flex flex-col gap-4">
@@ -193,7 +213,12 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
           aria-label="Paciente"
           className={css}
           value={patient}
-          onChange={(e) => setPatient(e.target.value)}
+          onChange={(e) => {
+            if (mayLeave()) {
+              setPatient(e.target.value);
+              rememberPatient(w, e.target.value);
+            }
+          }}
         >
           <option value="">Selecionar paciente</option>
           {patients
@@ -211,7 +236,9 @@ function Workspace({ w, write }: { w: string; write: boolean }) {
             key={t}
             variant={tab === t ? 'default' : 'outline'}
             aria-pressed={tab === t}
-            onClick={() => setTab(t)}
+            onClick={() => {
+              if (tab !== t && mayLeave()) setTab(t);
+            }}
           >
             {
               {
@@ -294,6 +321,25 @@ function useDetail(base: string, id: string) {
   }, [base, id]);
   return { detail, error };
 }
+function signedDifference(value: number, unit: string) {
+  return (
+    new Intl.NumberFormat('pt-BR', { signDisplay: 'exceptZero', maximumFractionDigits: 2 }).format(value) +
+    ' ' +
+    unit
+  );
+}
+function CostChange({ before, after }: { before: number | null; after: number | null }) {
+  if (before === null || after === null) return <p>Informe todos os preços para comparar custos.</p>;
+  const delta = after - before;
+  if (Math.round(delta * 100) === 0) return <p>Mesmo custo diário.</p>;
+  return (
+    <p className="nw-feedback" data-tone="info">
+      {delta < 0 ? 'Economia' : 'Acréscimo'} de {money(Math.abs(delta))} por dia ·{' '}
+      {money(Math.abs(delta) * 30)} em 30 dias
+      {before > 0 ? ' (' + fmt((Math.abs(delta) * 100) / before, 1) + '%)' : ''}
+    </p>
+  );
+}
 function Lab({ base, plans }: { base: string; plans: Plan[] }) {
   const [a, setA] = useState(''),
     [b, setB] = useState(''),
@@ -313,8 +359,16 @@ function Lab({ base, plans }: { base: string; plans: Plan[] }) {
     <div className="flex flex-col gap-4">
       <Card className="gap-3">
         <CardTitle>Laboratório nutricional</CardTitle>
+        <ClinicalHelp text="Escolha um plano de referência e uma versão para comparar. A diferença usa a segunda coluna de totais menos a primeira. Um valor positivo indica quantidade maior, sem julgamento clínico. Dados incompletos impedem o cálculo." />
         <div className="grid gap-3 sm:grid-cols-2">
-          <PlanSelect plans={plans} value={a} onChange={setA} />
+          <PlanSelect
+            plans={plans}
+            value={a}
+            onChange={(id) => {
+              setA(id);
+              if (id === b) setB('');
+            }}
+          />
           <PlanSelect name="Comparar com" plans={plans.filter((p) => p.id !== a)} value={b} onChange={setB} />
         </div>
         {x.error || y.error || reportError ? <p role="alert">{x.error || y.error || reportError}</p> : null}
@@ -333,7 +387,7 @@ function Lab({ base, plans }: { base: string; plans: Plan[] }) {
                     'Cobertura',
                     'Meta informada',
                     'Adequação',
-                    ...(other ? ['Comparação'] : []),
+                    ...(other ? ['Comparação', 'Diferença (comparação − plano)'] : []),
                   ].map((k) => (
                     <th scope="col" className="p-2" key={k}>
                       {k}
@@ -377,9 +431,14 @@ function Lab({ base, plans }: { base: string; plans: Plan[] }) {
                       {n.adequacy === null ? '—' : <Coverage value={n.adequacy} target={100} />}
                     </td>
                     {other && (
-                      <td className="p-2">
-                        {other.nutrients[k]?.value == null ? '—' : fmt(other.nutrients[k].value)}
-                      </td>
+                      <>
+                        <td className="p-2">{fmt(other.nutrients[k]?.value)}</td>
+                        <td className="p-2 font-semibold tabular-nums">
+                          {n.value == null || other.nutrients[k]?.value == null
+                            ? 'Dados incompletos'
+                            : signedDifference(other.nutrients[k].value - n.value, n.unit)}
+                        </td>
+                      </>
                     )}
                   </tr>
                 ))}
@@ -513,6 +572,7 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
         não substitui alimentos nem relaxa limites. Preços por kg informados por você. Custo mensal:
         estimativa de 30 dias iguais.
       </p>
+      <ClinicalHelp text="Informe os preços por quilo e os limites nutricionais. Compare a proposta com o custo atual. Criar uma cópia mantém a prescrição original e exige nova revisão." />
       {items.map((i, j) => (
         <div key={j} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-3">
           <div>
@@ -639,12 +699,13 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
           <div className="mt-3">
             {suggestions.length ? (
               suggestions.map((x, j) => (
-                <p key={j} className="border-t py-2 text-sm">
+                <div key={j} className="border-t py-2 text-sm">
                   <strong>
                     {items[x.index].food.name} → {x.foodName} · {fmt(x.grams)} g
                   </strong>{' '}
                   — total do dia {money(x.cost)}. {x.reason}
-                </p>
+                  <CostChange before={total} after={x.cost} />
+                </div>
               ))
             ) : (
               <p>Sem alternativas viáveis com preços e critérios informados.</p>
@@ -692,6 +753,7 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
             {result.nodes} nós · custo {money(result.cost)} / dia ·{' '}
             {money(result.cost === null ? null : result.cost * 30)} / 30 dias
           </p>
+          {result.cost !== null && <CostChange before={total} after={result.cost} />}
           {result.grams && (
             <>
               {result.grams.map((g, j) => (
@@ -779,6 +841,8 @@ function Weekly({
       setBusy(false);
     }
   }
+  const changed = !!data && days.some((id, i) => id !== data.days[i]?.planId);
+  useDraftGuard(changed, 'A semana contém mudanças não salvas.', busy);
   useResetOnChange([start], () => {
     setData(null);
     setDays(Array(7).fill(null));
@@ -787,10 +851,27 @@ function Weekly({
   return (
     <Card className="gap-4">
       <CardTitle>Cardápio semanal</CardTitle>
+      {data && (
+        <p role="status">
+          {days.filter(Boolean).length} de 7 dias planejados{changed ? ' · Alterações não salvas' : ''}
+        </p>
+      )}
       <Field name="Segunda-feira da semana">
-        <Input type="date" value={start} disabled={busy} onChange={(e) => setStart(e.target.value)} />
+        <Input
+          type="date"
+          value={start}
+          disabled={busy}
+          onChange={(e) => {
+            if (mayLeave()) setStart(e.target.value);
+          }}
+        />
       </Field>
-      <Button disabled={!dates.length || busy} onClick={() => void load()}>
+      <Button
+        disabled={!dates.length || busy}
+        onClick={() => {
+          if (mayLeave()) void load();
+        }}
+      >
         Carregar semana
       </Button>
       {data && (
@@ -798,7 +879,13 @@ function Weekly({
           <p className="text-sm">Revisão {data.revision} · utilize somente versões publicadas.</p>
           {dates.map((d, i) => (
             <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2" key={d}>
-              <Field name={d}>
+              <Field
+                name={
+                  new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }) +
+                  ' · ' +
+                  displayDate(d)
+                }
+              >
                 <select
                   aria-label={'Plano ' + d}
                   className={css}
@@ -942,7 +1029,7 @@ function AccessPanel({
       <p className="text-sm text-muted-foreground">
         O código é exibido uma única vez, expira em 30 dias e pode ser revogado. O paciente só recebe o plano
         publicado e a semana atribuída ao seu cadastro. Não envie dados reais nesta homologação. No desktop, a
-        base local não é compartilhada com a web sem sincronização (P12).
+        base local não é compartilhada com a web sem sincronização.
       </p>
       {write && (
         <>
@@ -1080,6 +1167,8 @@ function CalendarPlanner({
   try {
     dates = calendarDates(start, mode);
   } catch {}
+  const changed = !!data && ids.some((id, i) => id !== data.days[i]?.planId);
+  useDraftGuard(changed, 'O calendário contém mudanças não salvas.', busy);
   useResetOnChange([mode, start], () => {
     setData(null);
     setIds([]);
@@ -1165,6 +1254,12 @@ function CalendarPlanner({
     <div className="flex flex-col gap-4">
       <Card className="gap-3">
         <CardTitle>Cardápios por período</CardTitle>
+        {data && (
+          <p role="status">
+            {ids.filter(Boolean).length} de {dates.length} dias planejados
+            {changed ? ' · Alterações não salvas' : ''}
+          </p>
+        )}
         <ClinicalHelp text="Atribua apenas versões publicadas. O calendário mantém as alterações como rascunho até salvar. As propostas de economia não substituem planos automaticamente." />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field name="Visualização">
@@ -1173,7 +1268,9 @@ function CalendarPlanner({
               className={css}
               value={mode}
               disabled={busy}
-              onChange={(e) => changeMode(e.target.value as CalendarMode)}
+              onChange={(e) => {
+                if (mayLeave()) changeMode(e.target.value as CalendarMode);
+              }}
             >
               <option value="day">Diário</option>
               <option value="week">Semanal</option>
@@ -1181,10 +1278,22 @@ function CalendarPlanner({
             </select>
           </Field>
           <Field name="Início do período">
-            <Input type="date" value={start} disabled={busy} onChange={(e) => setStart(e.target.value)} />
+            <Input
+              type="date"
+              value={start}
+              disabled={busy}
+              onChange={(e) => {
+                if (mayLeave()) setStart(e.target.value);
+              }}
+            />
           </Field>
         </div>
-        <Button disabled={!dates.length || busy} onClick={() => void load()}>
+        <Button
+          disabled={!dates.length || busy}
+          onClick={() => {
+            if (mayLeave()) void load();
+          }}
+        >
           Carregar calendário
         </Button>
         {data && (
@@ -1205,7 +1314,13 @@ function CalendarPlanner({
                       : 'rounded-xl border bg-muted p-3'
                   }
                 >
-                  <Field name={d}>
+                  <Field
+                    name={
+                      new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }) +
+                      ' · ' +
+                      displayDate(d)
+                    }
+                  >
                     <select
                       aria-label={'Plano de ' + d}
                       className={css}
