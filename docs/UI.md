@@ -44,7 +44,8 @@ Tokens ficam num único bloco claro e num único bloco escuro no topo de `apps/w
 
 ## Fluxo clínico sem redigitação (dez/2026)
 
-- **Relato da anamnese no plano** (`AnamnesisNotes`): mostra o texto original das últimas consultas, com data, no editor e na confirmação de publicação. Os termos sugeridos só viram restrição quando o profissional toca em "Bloquear". Nunca incluir sozinho: o bloqueio compara nomes, e "lactose" não encontra "leite".
+- **Relato da anamnese no plano** (`AnamnesisNotes`): mostra o texto original das últimas consultas, com data, no editor e na confirmação de publicação. Os termos sugeridos só viram restrição quando o profissional toca em "Bloquear". Nunca incluir sozinho. "Glúten", "leite" e "lactose" bloqueiam o grupo inteiro (`docs/RESTRICOES.md`); os outros termos comparam nomes.
+- **Conferência de rótulo:** alimento que pode conter o grupo aparece em "Confira o rótulo antes de publicar" e exige a confirmação do profissional. Qualquer mudança no plano, desfazer incluído, desmarca a confirmação.
 - **Avaliação:** idade (na data da consulta) e sexo vêm do cadastro, com a origem escrita abaixo do campo (`.nw-hint`). Peso e altura anteriores são só referência. Menor de 18 anos abre no protocolo pediátrico.
 - **Plano:** salva sozinho 2,5 s após a última mudança, sem travar a digitação. Rascunho incompleto não é enviado, e uma falha fica escrita no cabeçalho.
 - **Semana e calendário:** carregam ao abrir e ao trocar a data. Qualquer dia escolhido vai para o início do período.

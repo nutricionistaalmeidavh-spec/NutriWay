@@ -245,6 +245,7 @@ export function substitutionSuggestions(
   limits: OptimizeInput['limits'],
   restrictions: string[],
   budget?: number,
+  aversions: string[] = [],
 ) {
   if (items.length !== alternatives.length) throw Error('Alternativas incompatíveis');
   const proposals: {
@@ -264,7 +265,7 @@ export function substitutionSuggestions(
           ? { ...item, ...option, options: [option.grams], fixed: true }
           : { ...item, options: [item.grams], fixed: true },
       );
-      const result = optimize({ items: trial, limits, restrictions, budget, maxNodes: 100 });
+      const result = optimize({ items: trial, limits, restrictions, aversions, budget, maxNodes: 100 });
       if (result.status === 'feasible' && result.cost !== null)
         proposals.push({
           index,

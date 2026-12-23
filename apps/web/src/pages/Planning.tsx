@@ -759,8 +759,9 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
                     })),
                   ),
                   ranges,
-                  [...detail.draft.restrictions, ...detail.draft.aversions],
+                  detail.draft.restrictions,
                   budget ?? undefined,
+                  detail.draft.aversions,
                 ),
               );
               setMessage('');

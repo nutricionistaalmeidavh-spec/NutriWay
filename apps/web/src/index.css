@@ -925,6 +925,7 @@ input[type='checkbox'] {
     background: var(--secondary);
     color: var(--secondary-foreground);
   }
+  .nw-label-check,
   p[role='status'][data-tone='warning'] {
     background: var(--nw-warn-bg);
     color: var(--nw-warn-fg);

@@ -41,6 +41,7 @@ import {
   type PlanItem,
   type Total,
 } from '../../../../packages/shared/src/nutrition';
+import { restrictionGroups, restrictionGroupsOf } from '../../../../packages/shared/src/restrictions';
 type Workspace = { id: string; nome: string; papel: string };
 type Patient = { id: string; nome: string; arquivado: number };
 type Consultation = { id: string; paciente_id: string; data: string; nome: string };
@@ -1254,7 +1255,8 @@ function PlanEditor({
     [notice, setNotice] = useState(''),
     [picker, setPicker] = useState<{ meal: number; item?: number; recall?: number } | null>(null),
     [incomplete, setIncomplete] = useState(false),
-    [targets, setTargets] = useState(false);
+    [targets, setTargets] = useState(false),
+    [labelsRead, setLabels] = useState(false);
   const [periodOpen, setPeriodOpen] = useState(false);
   const [publishOpen, setPublishOpen] = useState(false);
   const [collapsedMeals, setCollapsedMeals] = useState<number[]>([]);
@@ -1272,6 +1274,7 @@ function PlanEditor({
     setPicker(null);
     setIncomplete(false);
     setTargets(false);
+    setLabels(false);
   };
   const patchMeal = (m: number, fn: (x: Meal) => Meal) =>
     update((d) => ({ ...d, reviewed: false, meals: d.meals.map((x, j) => (j === m ? fn(x) : x)) }));
@@ -1292,6 +1295,9 @@ function PlanEditor({
     }
   }, [draft, foods]);
   const summary = editable ? current : summarySaved;
+  // Planos publicados antes dos grupos não têm esta lista.
+  const labelCheck = summary?.labelCheck ?? [];
+  const groups = [...new Set(split(draft.restrictions.join(';')).flatMap(restrictionGroupsOf))];
   async function run(fn: () => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -1435,6 +1441,7 @@ function PlanEditor({
                   setHistory((h) => h.slice(0, -1));
                   setIncomplete(false);
                   setTargets(false);
+                  setLabels(false);
                 }}
               >
                 <Undo2 size={16} />
@@ -1490,7 +1497,12 @@ function PlanEditor({
               variant="outline"
               onClick={() => document.getElementById('nw-review')?.scrollIntoView({ block: 'start' })}
             >
-              Revisar {summary.restrictions.length ? '· bloqueio' : ''}
+              Revisar{' '}
+              {summary.restrictions.length
+                ? '· bloqueio'
+                : labelCheck.length && !labelsRead
+                  ? '· rótulos'
+                  : ''}
             </Button>
             <Button
               className="nw-return"
@@ -1546,6 +1558,11 @@ function PlanEditor({
                 />
               </Field>
             </div>
+            {groups.map((g) => (
+              <p key={g} className="nw-hint">
+                <strong>{restrictionGroups[g].label}:</strong> bloqueia {restrictionGroups[g].reach}.
+              </p>
+            ))}
             <AnamnesisNotes
               state={anamnesis}
               restrictions={draft.restrictions}
@@ -2082,6 +2099,14 @@ function PlanEditor({
                   ))}
                 </div>
               )}
+              {labelCheck.length > 0 && (
+                <div className="nw-label-check rounded-lg border p-2 text-sm">
+                  <strong>Confira o rótulo antes de publicar</strong>
+                  {labelCheck.map((x) => (
+                    <p key={x}>{x}</p>
+                  ))}
+                </div>
+              )}
               {summary.aversions.map((x) => (
                 <p key={x} className="text-sm">
                   Preferência: {x}
@@ -2119,6 +2144,14 @@ function PlanEditor({
                 />
                 Revisei alimentos, porções, substituições, restrições e recordatório.
               </label>
+              {labelCheck.length > 0 && (
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" checked={labelsRead} onChange={(e) => setLabels(e.target.checked)} />
+                  {labelCheck.length === 1
+                    ? 'Conferi o rótulo do alimento listado em Revisão clínica.'
+                    : 'Conferi o rótulo dos ' + labelCheck.length + ' itens listados em Revisão clínica.'}
+                </label>
+              )}
               {summary && (summary.incomplete || summary.unknownAllergens.length > 0) && (
                 <label className="flex gap-2 text-sm">
                   <input
@@ -2139,6 +2172,7 @@ function PlanEditor({
               !draft.reviewed ||
               draft.unmapped.length > 0 ||
               summary?.restrictions.length ||
+              (labelCheck.length > 0 && !labelsRead) ||
               ((summary?.incomplete || summary?.unknownAllergens.length) && !incomplete) ||
               (summary?.targetWarnings.length && !targets) ? (
                 <p className="text-sm text-muted-foreground">
@@ -2150,6 +2184,7 @@ function PlanEditor({
                   busy ||
                   !current ||
                   !draft.reviewed ||
+                  (labelCheck.length > 0 && !labelsRead) ||
                   Boolean((summary?.incomplete || summary?.unknownAllergens.length) && !incomplete) ||
                   Boolean(summary?.targetWarnings.length && !targets) ||
                   draft.unmapped.length > 0 ||
@@ -2181,6 +2216,7 @@ function PlanEditor({
                           reviewed: true,
                           acceptIncomplete: incomplete,
                           acceptTargetConflict: targets,
+                          acceptLabelCheck: labelsRead,
                         });
                         setPublishOpen(false);
                         await onRefresh(detail.id);

@@ -563,6 +563,8 @@ export async function nutritionApi(c: Ctx): Promise<Response> {
         const summary = await summarize(db, w, d);
         if (summary.restrictions.length)
           return fail(400, 'Restrições clínicas identificadas; corrija antes de publicar');
+        if (summary.labelCheck?.length && b.acceptLabelCheck !== true)
+          return fail(400, 'Confirme que conferiu o rótulo dos alimentos listados');
         if ((summary.incomplete || summary.unknownAllergens.length) && b.acceptIncomplete !== true)
           return fail(400, 'Confirme dados nutricionais ou alérgenos incompletos');
         if (summary.targetWarnings.length && b.acceptTargetConflict !== true)
@@ -576,6 +578,7 @@ export async function nutritionApi(c: Ctx): Promise<Response> {
           review: {
             acceptedIncomplete: b.acceptIncomplete === true,
             acceptedTargetConflict: b.acceptTargetConflict === true,
+            acceptedLabelCheck: b.acceptLabelCheck === true,
           },
         };
         try {
