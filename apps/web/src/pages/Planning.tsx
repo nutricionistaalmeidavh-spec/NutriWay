@@ -7,9 +7,10 @@ import {
   useDraftGuard,
   displayDate,
 } from '@/lib/journey';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { useResetOnChange } from '@/lib/hooks';
+import { moveItem } from '@/lib/reorder';
 import {
   calendarDates,
   calendarIngredients,
@@ -22,7 +23,13 @@ const ProteinQuality = lazy(() => import('./ProteinQuality').then((m) => ({ defa
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
 import { Button } from '@/components/ui/button';
-import { ClinicalDialog, ClinicalPhoto, Coverage, ClinicalHelp } from '@/components/ui/clinical-surfaces';
+import {
+  ClinicalDialog,
+  ClinicalPhoto,
+  Coverage,
+  ClinicalHelp,
+  MoveButtons,
+} from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -35,7 +42,9 @@ import {
   type OptimizeItem,
 } from '../../../../packages/shared/src/planning';
 import { nutrientKeys, type Draft, type NutrientKey } from '../../../../packages/shared/src/nutrition';
-const css = 'w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm';
+import { twoDecimals } from '@/lib/number';
+import { journalDays, journalKind, journalText } from '@/lib/journal';
+const css = 'nw-field w-full min-w-0';
 const fmt = (x: number | null | undefined, d = 2) =>
   x == null ? '—' : x.toLocaleString('pt-BR', { maximumFractionDigits: d });
 const money = (x: number | null | undefined) =>
@@ -148,7 +157,7 @@ export function Planning() {
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <h1 className="text-2xl font-bold">Planejamento nutricional</h1>
+        <h1 className="nw-page-title">Planejamento nutricional</h1>
         <p className="text-sm text-muted-foreground">
           Laboratório, economia, semana alimentar e acompanhamento do paciente.
         </p>
@@ -480,7 +489,7 @@ function Amino({ protein }: { protein: number | null }) {
         apropriada em mg/g de proteína; não há valores presumidos. Para PDCAAS/DIAAS, utilize o painel de
         evidências por alimento acima.
       </p>
-      <N name="Proteína total do perfil (g)" value={p ?? protein} onChange={setP} />
+      <N name="Proteína total do perfil (g)" value={p ?? twoDecimals(protein)} onChange={setP} />
       <Field name="Fonte e população da referência">
         <Input
           value={source}
@@ -574,15 +583,21 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
       </p>
       <ClinicalHelp text="Informe os preços por quilo e os limites nutricionais. Compare a proposta com o custo atual. Criar uma cópia mantém a prescrição original e exige nova revisão." />
       {items.map((i, j) => (
-        <div key={j} className="grid gap-2 rounded-lg border p-3 sm:grid-cols-3">
-          <div>
+        <div key={j} className="nw-solver-row">
+          <div className="min-w-0">
             <strong>{i.food.name}</strong>
-            <p>{fmt(i.grams)} g atuais</p>
+            <p className="text-caption text-muted-foreground">
+              {fmt(i.grams)} g hoje · opções: {i.options.map((x) => fmt(x, 1) + ' g').join(', ')}
+            </p>
           </div>
-          <N
-            name={'Preço/kg ' + i.food.name}
-            value={i.pricePerKg}
-            onChange={(v) => change(j, { pricePerKg: v })}
+          <Input
+            aria-label={'Preço/kg ' + i.food.name}
+            placeholder="R$ por kg"
+            type="number"
+            step="any"
+            min="0"
+            value={i.pricePerKg ?? ''}
+            onChange={(e) => change(j, { pricePerKg: e.target.value === '' ? null : Number(e.target.value) })}
           />
           <label className="flex items-center gap-2 text-sm">
             <input
@@ -592,9 +607,6 @@ function SolveEditor({ base, detail, write }: { base: string; detail: Detail; wr
             />
             Fixar porção
           </label>
-          <p className="sm:col-span-3 text-xs text-muted-foreground">
-            Grade: {i.options.map((x) => fmt(x, 1) + ' g').join(' / ')}
-          </p>
         </div>
       ))}
       <div className="grid gap-2 sm:grid-cols-2">
@@ -852,7 +864,7 @@ function Weekly({
     <Card className="gap-4">
       <CardTitle>Cardápio semanal</CardTitle>
       {data && (
-        <p role="status">
+        <p role="status" className="nw-quiet">
           {days.filter(Boolean).length} de 7 dias planejados{changed ? ' · Alterações não salvas' : ''}
         </p>
       )}
@@ -878,66 +890,37 @@ function Weekly({
         <>
           <p className="text-sm">Revisão {data.revision} · utilize somente versões publicadas.</p>
           {dates.map((d, i) => (
-            <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2" key={d}>
-              <Field
-                name={
-                  new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' }) +
-                  ' · ' +
-                  displayDate(d)
-                }
+            <div className="nw-week-row" key={d}>
+              <p>
+                <strong>{new Date(d + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short' })}</strong>{' '}
+                {displayDate(d).slice(0, 5)}
+              </p>
+              <select
+                aria-label={'Plano ' + d}
+                className={css}
+                disabled={!write || busy}
+                value={days[i] ?? ''}
+                onChange={(e) => setDays((old) => old.map((x, j) => (i === j ? e.target.value || null : x)))}
               >
-                <select
-                  aria-label={'Plano ' + d}
-                  className={css}
-                  disabled={!write || busy}
-                  value={days[i] ?? ''}
-                  onChange={(e) =>
-                    setDays((old) => old.map((x, j) => (i === j ? e.target.value || null : x)))
-                  }
-                >
-                  <option value="">Sem plano</option>
-                  {published.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.titulo} · v{p.versao}
-                    </option>
-                  ))}
-                  {days[i] && !published.some((p) => p.id === days[i]) && (
-                    <option value={days[i]!}>Versão arquivada — substituir</option>
-                  )}
-                </select>
-              </Field>
-              <div className="flex gap-2 items-end">
-                {write && (
-                  <>
-                    <Button
-                      variant="outline"
-                      disabled={busy || i === 0}
-                      onClick={() =>
-                        setDays((old) => {
-                          const a = [...old];
-                          [a[i - 1], a[i]] = [a[i], a[i - 1]];
-                          return a;
-                        })
-                      }
-                    >
-                      Subir
-                    </Button>
-                    <Button
-                      variant="outline"
-                      disabled={busy || i === 6}
-                      onClick={() =>
-                        setDays((old) => {
-                          const a = [...old];
-                          [a[i + 1], a[i]] = [a[i], a[i + 1]];
-                          return a;
-                        })
-                      }
-                    >
-                      Descer
-                    </Button>
-                  </>
+                <option value="">Sem plano</option>
+                {published.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.titulo} · v{p.versao}
+                  </option>
+                ))}
+                {days[i] && !published.some((p) => p.id === days[i]) && (
+                  <option value={days[i]!}>Versão arquivada — substituir</option>
                 )}
-              </div>
+              </select>
+              {write && (
+                <MoveButtons
+                  index={i}
+                  length={7}
+                  name={displayDate(d)}
+                  disabled={busy}
+                  onMove={(from, to) => setDays((old) => moveItem(old, from, to))}
+                />
+              )}
             </div>
           ))}
           {write && (
@@ -966,7 +949,7 @@ function Weekly({
             presumidas.
           </p>
           {data.shopping.map((r, i) => (
-            <p key={i} className="border-b py-1 text-sm">
+            <p key={i} className="border-b py-1 text-sm last:border-b-0">
               {r.name} · {fmt(r.grams)} g
             </p>
           ))}
@@ -1072,7 +1055,9 @@ function AccessPanel({
       {access.map((a) => (
         <div key={a.accessId} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm">
           <span>
-            Acesso {a.accessId} · expira {a.expires_at.slice(0, 10)} · {a.revoked_at ? 'Revogado' : 'Emitido'}
+            {plans.find((p) => p.id === a.plan_id)?.titulo ?? 'Plano'} ·{' '}
+            {a.revoked_at ? 'acesso revogado' : 'acesso até ' + displayDate(a.expires_at)}
+            <span className="block text-xs text-muted-foreground">Identificação {a.accessId}</span>
           </span>
           {write && !a.revoked_at && (
             <Button
@@ -1093,10 +1078,12 @@ function AccessPanel({
           )}
         </div>
       ))}
-      <h3 className="font-semibold">Diário e evolução (autorrelato)</h3>
-      <Button variant="outline" onClick={() => void load()}>
-        Atualizar registros
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <h3 className="font-semibold">Diário e evolução (autorrelato)</h3>
+        <Button size="sm" variant="ghost" onClick={() => void load()}>
+          Atualizar registros
+        </Button>
+      </div>
       {journal && (
         <>
           <p>
@@ -1106,27 +1093,29 @@ function AccessPanel({
               : fmt(journal.adherence.percent, 1) + '%'}{' '}
             · {journal.adherence.completeDays} dias completos autorrelatados.
           </p>
-          {journal.items.slice(-100).map((r) => (
-            <div key={r.operationId} className="rounded-lg border p-2 text-sm">
-              <strong>
-                {r.day} · {r.kind}
-              </strong>
-              {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
-                <>
-                  <ClinicalPhoto
-                    src={r.payload.data}
-                    alt="Foto alimentar autorrelatada"
-                    caption={String(r.payload.caption ?? '')}
-                  />
-                </>
-              ) : (
-                <p className="break-words">
-                  {Object.entries(r.payload)
-                    .map(([k, v]) => k + ': ' + String(v))
-                    .join(' · ')}
-                </p>
-              )}
-            </div>
+          {!journal.items.length && (
+            <p className="text-sm text-muted-foreground">O paciente ainda não enviou registros.</p>
+          )}
+          {journalDays(journal.items).map(({ day, entries }) => (
+            <section key={day} className="nw-journal-day">
+              <h4>{displayDate(day)}</h4>
+              {entries.map((r) => (
+                <div key={r.operationId} className="nw-journal-row">
+                  <span>{journalKind(r.kind)}</span>
+                  <div>
+                    {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
+                      <ClinicalPhoto
+                        src={r.payload.data}
+                        alt="Foto alimentar autorrelatada"
+                        caption={String(r.payload.caption ?? '')}
+                      />
+                    ) : (
+                      <p>{journalText(r)}</p>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </section>
           ))}
         </>
       )}
@@ -1255,7 +1244,7 @@ function CalendarPlanner({
       <Card className="gap-3">
         <CardTitle>Cardápios por período</CardTitle>
         {data && (
-          <p role="status">
+          <p role="status" className="nw-quiet">
             {ids.filter(Boolean).length} de {dates.length} dias planejados
             {changed ? ' · Alterações não salvas' : ''}
           </p>
@@ -1298,16 +1287,17 @@ function CalendarPlanner({
         </Button>
         {data && (
           <>
-            <div
-              className={
-                mode === 'month'
-                  ? 'grid gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7'
-                  : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'
-              }
-            >
+            <div className={mode === 'month' ? 'nw-month' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3'}>
               {dates.map((d, i) => (
                 <div
                   key={d}
+                  style={
+                    mode === 'month' && i === 0
+                      ? ({
+                          '--nw-first': ((new Date(d + 'T12:00:00').getDay() + 6) % 7) + 1,
+                        } as CSSProperties)
+                      : undefined
+                  }
                   className={
                     ids[i]
                       ? 'rounded-xl border border-primary/30 bg-secondary/40 p-3'

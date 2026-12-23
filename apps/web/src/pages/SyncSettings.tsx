@@ -17,7 +17,7 @@ type Result = {
   remoteGeneration?: number;
   conflicts?: { table: string; key: string; local: unknown; remote: unknown }[];
 };
-const css = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const css = 'nw-field w-full';
 const writable = (items: Space[]) => items.filter((x) => x.papel === 'owner' || x.papel === 'professional');
 function show(v: unknown) {
   if (v === null) return 'Sem registro';

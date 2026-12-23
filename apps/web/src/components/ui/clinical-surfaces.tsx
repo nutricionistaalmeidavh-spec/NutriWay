@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { discardChanges, useDraftGuard } from '@/lib/journey';
-import { X, Maximize2, ChevronUp, ChevronDown } from 'lucide-react';
+import { X, Maximize2, ChevronUp, ChevronDown, Ellipsis } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -202,11 +202,13 @@ export function MoveButtons({
   index,
   length,
   name,
+  disabled = false,
   onMove,
 }: {
   index: number;
   length: number;
   name: string;
+  disabled?: boolean;
   onMove: (from: number, to: number) => void;
 }) {
   return (
@@ -215,7 +217,7 @@ export function MoveButtons({
         type="button"
         variant="outline"
         size="sm"
-        disabled={index === 0}
+        disabled={disabled || index === 0}
         aria-label={'Mover ' + name + ' para cima'}
         onClick={() => onMove(index, index - 1)}
       >
@@ -225,12 +227,80 @@ export function MoveButtons({
         type="button"
         variant="outline"
         size="sm"
-        disabled={index === length - 1}
+        disabled={disabled || index === length - 1}
         aria-label={'Mover ' + name + ' para baixo'}
         onClick={() => onMove(index, index + 1)}
       >
         <ChevronDown size={17} />
       </Button>
+    </div>
+  );
+}
+
+/** Ações secundárias de uma linha, sempre com texto, num botão só. */
+export function RowMenu({
+  label,
+  items,
+}: {
+  label: string;
+  items: { text: string; onSelect: () => void; disabled?: boolean; danger?: boolean }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [open]);
+  return (
+    <div
+      ref={root}
+      className="relative"
+      onBlur={(event) => {
+        if (event.relatedTarget && !root.current?.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !open) return;
+        event.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+      }}
+    >
+      <Button
+        ref={trigger}
+        type="button"
+        size="icon"
+        variant="ghost"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <Ellipsis size={18} aria-hidden="true" />
+      </Button>
+      {open && (
+        <ul className="nw-menu">
+          {items.map((item) => (
+            <li key={item.text}>
+              <button
+                type="button"
+                disabled={item.disabled}
+                data-danger={item.danger}
+                onClick={() => {
+                  setOpen(false);
+                  trigger.current?.focus();
+                  item.onSelect();
+                }}
+              >
+                {item.text}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

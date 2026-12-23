@@ -34,7 +34,7 @@ export function reviewSupport(x: SupportInput): Review[] {
       'Retorno',
       x.returnDate <= x.today
         ? 'Data informada atingida; revisar acompanhamento.'
-        : 'Retorno previsto para ' + x.returnDate + '.',
+        : 'Retorno previsto para ' + x.returnDate.split('-').reverse().join('/') + '.',
     );
   const a = x.adherence,
     t = x.adherenceTarget;
@@ -60,7 +60,7 @@ export function reviewSupport(x: SupportInput): Review[] {
       'adherence',
       a.percent < t ? 'review' : 'info',
       'Adesão',
-      a.percent.toFixed(1) +
+      a.percent.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) +
         '% em ' +
         a.completeDays +
         ' dias completos autorrelatados; meta informada ' +

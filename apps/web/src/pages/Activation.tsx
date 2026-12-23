@@ -40,7 +40,7 @@ export function Activation({ children }: { children: ReactNode }) {
     <main className="grid min-h-screen place-items-center p-5">
       <Card className="w-full max-w-md gap-5">
         <p className="text-sm font-bold text-primary">ArtiSys · NutriWay</p>
-        <h1 className="text-2xl font-bold">Ative seu consultório</h1>
+        <h1 className="nw-page-title">Ative seu consultório</h1>
         <p>
           Use o e-mail que recebeu o instalador e o código de ativação de seis dígitos. Conecte-se à internet
           nesta etapa.

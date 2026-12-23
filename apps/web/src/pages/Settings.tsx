@@ -59,7 +59,7 @@ export function Settings() {
   }
   return (
     <div className="flex flex-col gap-4">
-      <h1 className="text-2xl font-bold">Configurações</h1>
+      <h1 className="nw-page-title">Configurações</h1>
       <Card tone="feature" className="gap-3">
         <CardTitle>Status do consultório</CardTitle>
         <dl className="nw-status-list">

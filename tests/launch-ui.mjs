@@ -115,7 +115,8 @@ try {
   await snap('01-hoje');
   await audit('hoje');
   await widths('hoje');
-  await btn('Guia').click();
+  await btn('Ajuda').click();
+  await btn('Ver primeiros passos').click();
   for (let i = 0; i < 3; i++) await btn('Avançar').click();
   await btn('Concluir guia').click();
   await page.evaluate(() => {
@@ -173,17 +174,6 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('dialog[open]').waitFor({ state: 'hidden' });
   assert.equal(await original.evaluate((e) => e.isConnected), true);
-  await btn('Novo paciente').click();
-  const draftName = field('Nome do paciente');
-  await draftName.fill('Paciente temporário');
-  await answer(false, () => page.keyboard.press('Escape'));
-  assert.equal(await draftName.inputValue(), 'Paciente temporário');
-  await answer(true, () => page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click());
-  await draftName.waitFor({ state: 'hidden' });
-  await btn('Novo paciente').click();
-  assert.equal(await draftName.inputValue(), '');
-  await page.keyboard.press('Escape');
-  await draftName.waitFor({ state: 'hidden' });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await btn('4. Exames').click();
   await btn('Adicionar exame').click();
@@ -201,6 +191,20 @@ try {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await audit('consulta');
   await widths('consulta');
+  // A consulta ocupa a tela inteira; a lista volta pelo botão do cabeçalho.
+  assert.equal(await btn('Novo paciente').count(), 0);
+  await btn('Voltar para a lista').click();
+  await btn('Novo paciente').click();
+  const draftName = field('Nome do paciente');
+  await draftName.fill('Paciente temporário');
+  await answer(false, () => page.keyboard.press('Escape'));
+  assert.equal(await draftName.inputValue(), 'Paciente temporário');
+  await answer(true, () => page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click());
+  await draftName.waitFor({ state: 'hidden' });
+  await btn('Novo paciente').click();
+  assert.equal(await draftName.inputValue(), '');
+  await page.keyboard.press('Escape');
+  await draftName.waitFor({ state: 'hidden' });
   await link('Hoje').click();
   await link('Abrir consulta').click();
   await complaint.waitFor();

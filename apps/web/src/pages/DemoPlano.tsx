@@ -65,7 +65,7 @@ export function DemoPlano() {
             </Link>
           </Button>
           <div>
-            <h1 className="text-2xl font-bold">Plano alimentar · Carlos Mendes</h1>
+            <h1 className="nw-page-title">Plano alimentar · Carlos Mendes</h1>
             <p className="text-sm text-muted-foreground">
               Pré-prova · v1 · Meta ilustrativa: {fmt(META_KCAL)} kcal
             </p>
@@ -103,7 +103,7 @@ export function DemoPlano() {
               <Card className="items-center border border-dashed border-input p-4 text-center sm:p-9">
                 <ClipboardList className="size-9 text-primary" aria-hidden="true" />
                 <CardTitle className="text-xl">Como você quer começar?</CardTitle>
-                <p className="max-w-[520px] text-[15px] leading-relaxed text-muted-foreground">
+                <p className="max-w-[520px] text-body leading-relaxed text-muted-foreground">
                   Experimente um exemplo revisado de recordatório, um modelo ou um plano vazio. O vínculo com
                   a anamnese real será implementado no núcleo clínico.
                 </p>
@@ -127,7 +127,7 @@ export function DemoPlano() {
               animate={{ opacity: 1 }}
               className="flex flex-col gap-3.5"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[14px] bg-secondary px-4 py-3 text-sm text-secondary-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg bg-secondary px-4 py-3 text-sm text-secondary-foreground">
                 <span>{origem} · dados fictícios, sem prescrição clínica.</span>
                 <Button
                   variant="outline"
@@ -147,7 +147,7 @@ export function DemoPlano() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: idx * 0.06 }}
                 >
-                  <Card className="gap-2 rounded-[18px] px-5 py-[18px]">
+                  <Card className="gap-2 rounded-xl px-5 py-[18px]">
                     <CardHeader className="items-baseline">
                       <CardTitle className="text-base">
                         {r.nome} <span className="text-sm font-normal text-muted-foreground">· {r.hora}</span>
@@ -220,8 +220,8 @@ export function DemoPlano() {
 
         <Card className="min-w-0 flex-[1_1_300px] gap-[18px] lg:sticky lg:top-4">
           <div>
-            <p className="text-[13px] text-muted-foreground">Total do dia</p>
-            <p className="mt-1 text-[32px] font-bold">
+            <p className="text-caption text-muted-foreground">Total do dia</p>
+            <p className="mt-1 text-3xl font-bold">
               {fmt(Math.round(total))}{' '}
               <span className="text-base font-medium text-muted-foreground">/ {fmt(META_KCAL)} kcal</span>
             </p>

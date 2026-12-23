@@ -11,11 +11,12 @@ import {
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { api } from '@/lib/api';
 import { moveItem } from '@/lib/reorder';
+import { origin, sourceLabel } from '@/lib/food-source';
 import { Link } from 'react-router-dom';
 import { preferredWorkspace } from '@/lib/workspace-preference';
-import { Plus, Undo2, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ChevronRight, GripVertical, Plus, Undo2, ShieldCheck, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ClinicalDialog, Coverage, MoveButtons, ClinicalHelp } from '@/components/ui/clinical-surfaces';
+import { ClinicalDialog, Coverage, ClinicalHelp, RowMenu } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import {
@@ -60,7 +61,7 @@ type Detail = {
   snapshot: Summary | null;
   summary: Summary;
 };
-const css = 'w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const css = 'nw-field w-full min-w-0';
 const labels = {
   kcal: 'Energia (kcal)',
   protein: 'Proteínas (g)',
@@ -182,7 +183,7 @@ function NutritionShell({
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <header>
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <h1 className="nw-page-title">{title}</h1>
         <p className="text-sm text-muted-foreground">{description}</p>
       </header>
       {w.loading ? (
@@ -290,7 +291,7 @@ function FoodSearch({ w, onPick }: { w: string; onPick: (f: Food) => void }) {
             >
               <strong>{f.name}</strong>
               <span className="block text-xs text-muted-foreground">
-                {f.source} · {fmt(f.nutrients.kcal)} kcal/100 g
+                {origin(f)} · {fmt(f.nutrients.kcal)} kcal/100 g
               </span>
             </button>
           ))}
@@ -394,29 +395,31 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                 >
                   <option value="">Todas</option>
                   {['TACO', 'USDA', 'PROPRIO', 'RECEITA'].map((s) => (
-                    <option key={s}>{s}</option>
+                    <option key={s} value={s}>
+                      {sourceLabel[s] ?? s}
+                    </option>
                   ))}
                 </select>
               </Field>
             </div>
-            {(c.q || c.source) && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  c.setQ('');
-                  c.setSource('');
-                  c.setOffset(0);
-                }}
-              >
-                Limpar busca e filtros
-              </Button>
-            )}
-            <p role="status" className="text-sm text-muted-foreground">
-              {c.total} resultados · {c.loading ? 'carregando' : 'por 100 g'}
-            </p>
             {c.error && <p role="alert">{c.error}</p>}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="status" className="nw-quiet mr-auto">
+                {c.total} resultados · {c.loading ? 'carregando' : 'por 100 g'}
+              </p>
+              {(c.q || c.source) && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    c.setQ('');
+                    c.setSource('');
+                    c.setOffset(0);
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              )}
               <Button
                 size="sm"
                 variant={!gallery ? 'default' : 'outline'}
@@ -444,7 +447,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                     <strong>{f.name}</strong>
                     <span className="text-sm">{fmt(f.nutrients.kcal)} kcal / 100 g</span>
                     <span className="text-xs text-muted-foreground">
-                      {f.source} · {f.edition}
+                      {sourceLabel[f.source] ?? [f.source, f.edition].filter(Boolean).join(' · ')}
                     </span>
                   </button>
                 ))}
@@ -454,8 +457,8 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                 <table className="w-full text-left text-sm">
                   <thead className="sticky top-0 bg-card">
                     <tr>
-                      {['Alimento', 'Fonte', 'kcal', 'P (g)', 'C (g)', 'G (g)'].map((x) => (
-                        <th key={x} className="p-2">
+                      {['Alimento', 'Fonte', 'kcal', 'P (g)', 'C (g)', 'G (g)'].map((x, i) => (
+                        <th key={x} className={i > 1 ? 'nw-num p-2' : i === 1 ? 'p-2 max-sm:hidden' : 'p-2'}>
                           {x}
                         </th>
                       ))}
@@ -471,13 +474,17 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                           >
                             {f.name}
                           </button>
-                          {f.brand && <p className="text-xs text-muted-foreground">{f.brand}</p>}
+                          <p className="text-xs text-muted-foreground">
+                            {f.brand}
+                            <span className="sm:hidden">
+                              {f.brand ? ' · ' : ''}
+                              {origin(f)}
+                            </span>
+                          </p>
                         </td>
-                        <td className="p-2 text-xs">
-                          {f.source} · {f.code}
-                        </td>
+                        <td className="p-2 text-xs max-sm:hidden text-muted-foreground">{origin(f)}</td>
                         {(['kcal', 'protein', 'carb', 'fat'] as const).map((k) => (
-                          <td className="p-2" key={k}>
+                          <td className="nw-num p-2" key={k}>
                             {fmt(f.nutrients[k])}
                           </td>
                         ))}
@@ -513,7 +520,10 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                 {selected ? (
                   <>
                     <p className="text-sm">
-                      {selected.source} · {selected.edition} · código {selected.code}
+                      {sourceLabel[selected.source] ??
+                        [selected.source, selected.edition, 'código ' + selected.code]
+                          .filter(Boolean)
+                          .join(' · ')}
                     </p>
                     {nutrientKeys.map((k) => (
                       <div key={k} className="flex justify-between gap-2 text-sm">
@@ -1329,7 +1339,7 @@ function PlanEditor({
         >
           <div>
             <p className="font-semibold text-primary">{patientName}</p>
-            <h2 className="text-xl font-semibold">{draft.title}</h2>
+            <h1 className="text-xl font-semibold">{draft.title}</h1>
             <p className="text-sm text-muted-foreground">
               Versão {detail.version} · revisão {revision} · {detail.status}
               {dirty ? ' · alterações não salvas' : ''}
@@ -1454,49 +1464,55 @@ function PlanEditor({
       <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_310px]">
         <fieldset disabled={!editable || busy} className="flex min-w-0 flex-col gap-4">
           <Card className="gap-3">
-            <TextField
-              label="Título"
-              value={draft.title}
-              onChange={(v) => update((d) => ({ ...d, title: v, reviewed: false }))}
-            />
-            <NumberField
-              label="Meta diária (kcal)"
-              value={draft.targetKcal}
-              onChange={(v) => update((d) => ({ ...d, targetKcal: v, reviewed: false }))}
-            />
-            <Field label="Restrições clínicas (separe por ;)">
-              <Input
-                value={draft.restrictions.join(';')}
-                onChange={(e) =>
-                  update((d) => ({ ...d, restrictions: e.target.value.split(';'), reviewed: false }))
-                }
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_170px]">
+              <TextField
+                label="Título"
+                value={draft.title}
+                onChange={(v) => update((d) => ({ ...d, title: v, reviewed: false }))}
               />
-            </Field>
-            <Field label="Aversões / preferências negativas (separe por ;)">
-              <Input
-                value={draft.aversions.join(';')}
-                onChange={(e) =>
-                  update((d) => ({ ...d, aversions: e.target.value.split(';'), reviewed: false }))
-                }
+              <NumberField
+                label="Meta diária (kcal)"
+                value={draft.targetKcal}
+                onChange={(v) => update((d) => ({ ...d, targetKcal: v, reviewed: false }))}
               />
-            </Field>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Restrições clínicas (separe por ;)">
+                <Input
+                  value={draft.restrictions.join(';')}
+                  onChange={(e) =>
+                    update((d) => ({ ...d, restrictions: e.target.value.split(';'), reviewed: false }))
+                  }
+                />
+              </Field>
+              <Field label="Aversões (separe por ;)">
+                <Input
+                  value={draft.aversions.join(';')}
+                  onChange={(e) =>
+                    update((d) => ({ ...d, aversions: e.target.value.split(';'), reviewed: false }))
+                  }
+                />
+              </Field>
+            </div>
             <Field label="Orientações">
               <textarea
                 className={css}
-                rows={3}
+                rows={2}
                 value={draft.notes}
                 onChange={(e) => update((d) => ({ ...d, notes: e.target.value, reviewed: false }))}
               />
             </Field>
-          </Card>
-          <Card tone="inset" className="gap-3">
-            <div className="flex flex-wrap justify-between items-center gap-2">
-              <CardTitle>Periodização nutricional (opcional)</CardTitle>
-              <Button variant="outline" onClick={() => setPeriodOpen(true)}>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+              <p className="text-sm">
+                <strong>Periodização nutricional</strong>{' '}
+                <span className="text-muted-foreground">
+                  {draft.periodization ? draft.periodization.label : 'opcional · não configurada'}
+                </span>
+              </p>
+              <Button size="sm" variant="outline" onClick={() => setPeriodOpen(true)}>
                 Configurar periodização
               </Button>
             </div>
-            <p className="text-sm">{draft.periodization ? draft.periodization.label : 'Não configurada'}</p>
           </Card>
           {periodOpen && (
             <ClinicalDialog
@@ -1633,7 +1649,7 @@ function PlanEditor({
           {draft.meals.map((m, mi) => (
             <Card
               key={mi}
-              className="nw-meal gap-3"
+              className="nw-meal gap-2"
               onDragOver={(e) => {
                 if (editable && dragMeal !== null) e.preventDefault();
               }}
@@ -1646,21 +1662,72 @@ function PlanEditor({
                 setDragMeal(null);
               }}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="nw-meal-head">
                 <Button
                   type="button"
+                  size="icon"
                   variant="ghost"
                   aria-expanded={!collapsedMeals.includes(mi)}
+                  aria-label={
+                    (collapsedMeals.includes(mi) ? 'Expandir ' : 'Recolher ') + (m.name || 'refeição')
+                  }
                   onClick={() =>
                     setCollapsedMeals((old) =>
                       old.includes(mi) ? old.filter((i) => i !== mi) : [...old, mi],
                     )
                   }
                 >
-                  {m.name || 'Refeição'} · {m.items.length} itens {collapsedMeals.includes(mi) ? '▾' : '▴'}
+                  {collapsedMeals.includes(mi) ? <ChevronRight size={18} /> : <ChevronDown size={18} />}
                 </Button>
+                <Input
+                  aria-label={'Nome da refeição ' + (mi + 1)}
+                  className="nw-meal-name"
+                  value={m.name}
+                  onChange={(e) => patchMeal(mi, (x) => ({ ...x, name: e.target.value }))}
+                />
+                <Input
+                  aria-label={'Horário de ' + (m.name || 'refeição')}
+                  className="nw-meal-time"
+                  type="time"
+                  value={m.time}
+                  onChange={(e) => patchMeal(mi, (x) => ({ ...x, time: e.target.value }))}
+                />
+                <Input
+                  aria-label={'Meta em kcal de ' + (m.name || 'refeição')}
+                  className="nw-meal-target"
+                  type="number"
+                  step="any"
+                  min={0}
+                  placeholder="Meta"
+                  title="Meta da refeição em kcal"
+                  value={m.targetKcal ?? ''}
+                  onChange={(e) =>
+                    patchMeal(mi, (x) => ({
+                      ...x,
+                      targetKcal: e.target.value === '' ? null : Number(e.target.value),
+                    }))
+                  }
+                />
+                <p className="nw-meal-total">
+                  <strong>
+                    {summary ? (
+                      <TotalValue
+                        total={
+                          summary.meals[mi]?.totals.kcal ?? { value: 0, subtotal: 0, count: 0, known: 0 }
+                        }
+                      />
+                    ) : (
+                      '—'
+                    )}{' '}
+                    kcal
+                  </strong>
+                  <span>
+                    {m.targetKcal != null && 'meta ' + fmt(m.targetKcal) + ' · '}
+                    {m.items.length} {m.items.length === 1 ? 'item' : 'itens'}
+                  </span>
+                </p>
                 {editable && (
-                  <div className="flex items-center gap-2">
+                  <div className="nw-meal-actions">
                     <span
                       draggable
                       onDragStart={(e) => {
@@ -1668,51 +1735,60 @@ function PlanEditor({
                         setDragMeal(mi);
                       }}
                       onDragEnd={() => setDragMeal(null)}
-                      className="cursor-grab rounded-lg border px-3 py-2 text-xs"
+                      className="nw-grip"
+                      title="Arrastar refeição"
                       aria-hidden="true"
                     >
-                      Arrastar
+                      <GripVertical size={18} />
                     </span>
-                    <MoveButtons
-                      index={mi}
-                      length={draft.meals.length}
-                      name={m.name || 'refeição'}
-                      onMove={(from, to) => {
-                        update((d) => ({ ...d, reviewed: false, meals: moveItem(d.meals, from, to) }));
-                        setCollapsedMeals([]);
-                      }}
+                    <RowMenu
+                      label={'Ações de ' + (m.name || 'refeição')}
+                      items={[
+                        ...[-1, 1].map((step) => ({
+                          text: step < 0 ? 'Mover refeição para cima' : 'Mover refeição para baixo',
+                          disabled: step < 0 ? mi === 0 : mi === draft.meals.length - 1,
+                          onSelect: () => {
+                            update((d) => ({
+                              ...d,
+                              reviewed: false,
+                              meals: moveItem(d.meals, mi, mi + step),
+                            }));
+                            setCollapsedMeals([]);
+                          },
+                        })),
+                        {
+                          text: 'Remover refeição',
+                          danger: true,
+                          disabled: draft.meals.length <= 1 || draft.unmapped.some((r) => r.meal === m.name),
+                          onSelect: () => {
+                            if (confirm(`Remover “${m.name}” e todos os alimentos dessa refeição do plano?`))
+                              update((d) => ({
+                                ...d,
+                                reviewed: false,
+                                meals: d.meals.filter((_, j) => mi !== j),
+                              }));
+                          },
+                        },
+                      ]}
                     />
                   </div>
                 )}
               </div>
               <div
                 hidden={collapsedMeals.includes(mi)}
-                className={collapsedMeals.includes(mi) ? 'hidden' : 'flex flex-col gap-3'}
+                className={collapsedMeals.includes(mi) ? 'hidden' : 'flex flex-col'}
               >
-                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_110px_130px]">
-                  <TextField
-                    label="Refeição"
-                    value={m.name}
-                    onChange={(v) => patchMeal(mi, (x) => ({ ...x, name: v }))}
-                  />
-                  <TextField
-                    label="Horário"
-                    type="time"
-                    value={m.time}
-                    onChange={(v) => patchMeal(mi, (x) => ({ ...x, time: v }))}
-                  />
-                  <NumberField
-                    label="Meta (kcal)"
-                    value={m.targetKcal}
-                    onChange={(v) => patchMeal(mi, (x) => ({ ...x, targetKcal: v }))}
-                  />
-                </div>
                 {m.items.map((i, ii) => {
                   const f = foods.get(i.foodId);
+                  const name = f?.name ?? 'Alimento indisponível';
+                  const energy = (food: Food | undefined, grams: number) =>
+                    food?.nutrients.kcal == null
+                      ? 'kcal não informada'
+                      : fmt((food.nutrients.kcal * grams) / 100) + ' kcal';
                   return (
                     <div
                       key={ii}
-                      className="nw-food-row flex flex-col gap-2 rounded-xl border p-3"
+                      className="nw-food-row"
                       onDragOver={(event) => {
                         if (dragFood?.meal === mi) event.preventDefault();
                       }}
@@ -1726,7 +1802,9 @@ function PlanEditor({
                     >
                       {editable && (
                         <span
-                          className="cursor-grab text-xs text-muted-foreground"
+                          className="nw-grip"
+                          title="Arrastar na refeição"
+                          aria-hidden="true"
                           draggable
                           onDragStart={(e) => {
                             e.dataTransfer.setData('text/plain', String(ii));
@@ -1734,148 +1812,139 @@ function PlanEditor({
                           }}
                           onDragEnd={() => setDragFood(null)}
                         >
-                          Arrastar na refeição
+                          <GripVertical size={16} />
                         </span>
                       )}
-                      <div className="flex flex-wrap justify-between gap-2">
-                        <div>
-                          <strong>{f?.name ?? i.foodId}</strong>
-                          {editable && (
-                            <MoveButtons
-                              index={ii}
-                              length={m.items.length}
-                              name={f?.name ?? 'alimento'}
-                              onMove={(from, to) =>
-                                patchMeal(mi, (x) => ({ ...x, items: moveItem(x.items, from, to) }))
-                              }
-                            />
-                          )}
-                          <p className="text-xs text-muted-foreground">
-                            {f?.source} ·{' '}
-                            {fmt(f?.nutrients.kcal == null ? null : (f.nutrients.kcal * i.grams) / 100)} kcal
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() =>
-                            patchMeal(mi, (x) => ({ ...x, items: x.items.filter((_, j) => ii !== j) }))
-                          }
-                        >
-                          Remover
-                        </Button>
+                      <div className="nw-food-name">
+                        <strong>{name}</strong>
+                        <p>
+                          {f ? origin(f) + ' · ' : ''}
+                          {energy(f, i.grams)}
+                        </p>
                       </div>
-                      <NumberField
-                        label={'Gramas de ' + (f?.name ?? 'alimento')}
-                        value={i.grams}
-                        min={0.001}
-                        onChange={(v) => patchItem(mi, ii, (x) => ({ ...x, grams: v ?? 0 }))}
-                      />
-                      {f && f.measures.length > 0 && (
-                        <Field label="Medida caseira (1 unidade)">
-                          <select
-                            className={css}
-                            value=""
-                            onChange={(e) => {
-                              const m =
-                                e.target.value === '' ? undefined : f.measures[Number(e.target.value)];
-                              if (m) patchItem(mi, ii, (x) => ({ ...x, grams: portionGrams(1, m.grams) }));
-                            }}
-                          >
-                            <option value="">Selecionar medida</option>
-                            {f.measures.map((m, j) => (
-                              <option key={j} value={j}>
-                                {m.name} ({m.grams} g)
-                              </option>
-                            ))}
-                          </select>
-                        </Field>
+                      <span className="nw-grams">
+                        <Input
+                          aria-label={'Gramas de ' + name}
+                          type="number"
+                          step="any"
+                          min={0.001}
+                          value={i.grams}
+                          onChange={(e) =>
+                            patchItem(mi, ii, (x) => ({ ...x, grams: Number(e.target.value) || 0 }))
+                          }
+                        />
+                        <span aria-hidden="true">g</span>
+                      </span>
+                      {editable && f && f.measures.length > 0 && (
+                        <select
+                          aria-label={'Usar medida caseira de ' + name}
+                          className="nw-field nw-measure"
+                          value=""
+                          onChange={(e) => {
+                            const measure =
+                              e.target.value === '' ? undefined : f.measures[Number(e.target.value)];
+                            if (measure)
+                              patchItem(mi, ii, (x) => ({ ...x, grams: portionGrams(1, measure.grams) }));
+                          }}
+                        >
+                          <option value="">Usar medida</option>
+                          {f.measures.map((measure, j) => (
+                            <option key={j} value={j}>
+                              {measure.name} ({measure.grams} g)
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {editable && (
+                        <RowMenu
+                          label={'Ações de ' + name}
+                          items={[
+                            {
+                              text: 'Adicionar substituição',
+                              disabled: i.substitutions.length >= 4,
+                              onSelect: () => setPicker({ meal: mi, item: ii }),
+                            },
+                            ...[-1, 1].map((step) => ({
+                              text: step < 0 ? 'Mover para cima' : 'Mover para baixo',
+                              disabled: step < 0 ? ii === 0 : ii === m.items.length - 1,
+                              onSelect: () =>
+                                patchMeal(mi, (x) => ({ ...x, items: moveItem(x.items, ii, ii + step) })),
+                            })),
+                            {
+                              text: 'Remover alimento',
+                              danger: true,
+                              onSelect: () =>
+                                patchMeal(mi, (x) => ({ ...x, items: x.items.filter((_, j) => ii !== j) })),
+                            },
+                          ]}
+                        />
                       )}
                       {i.substitutions.length > 0 && (
-                        <details className="nw-details" open>
-                          <summary>Substituições ({i.substitutions.length})</summary>
-                          {i.substitutions.map((a, j) => (
-                            <div
-                              key={j}
-                              className="grid items-end gap-2 rounded-lg bg-muted p-2 sm:grid-cols-[1fr_110px_auto]"
-                            >
-                              <p className="text-sm">
-                                Alternativa: {foods.get(a.foodId)?.name ?? a.foodId} ·{' '}
-                                {fmt(
-                                  foods.get(a.foodId)?.nutrients.kcal == null
-                                    ? null
-                                    : (foods.get(a.foodId)!.nutrients.kcal! * a.grams) / 100,
-                                )}{' '}
-                                kcal
-                              </p>
-                              <NumberField
-                                label="Gramas da alternativa"
-                                value={a.grams}
-                                min={0.001}
-                                onChange={(v) =>
-                                  patchItem(mi, ii, (x) => ({
-                                    ...x,
-                                    substitutions: x.substitutions.map((z, k) =>
-                                      j === k ? { ...z, grams: v ?? 0 } : z,
-                                    ),
-                                  }))
-                                }
-                              />
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() =>
-                                  patchItem(mi, ii, (x) => ({
-                                    ...x,
-                                    substitutions: x.substitutions.filter((_, k) => j !== k),
-                                  }))
-                                }
-                              >
-                                Retirar
-                              </Button>
-                            </div>
-                          ))}
-                        </details>
+                        <ul className="nw-swaps" aria-label={'Substituições de ' + name}>
+                          {i.substitutions.map((a, j) => {
+                            const swap = foods.get(a.foodId);
+                            const swapName = swap?.name ?? 'Alimento indisponível';
+                            return (
+                              <li key={j}>
+                                <div className="nw-food-name">
+                                  <span>ou {swapName}</span>
+                                  <p>{energy(swap, a.grams)}</p>
+                                </div>
+                                <span className="nw-grams">
+                                  <Input
+                                    aria-label={'Gramas da alternativa ' + swapName}
+                                    type="number"
+                                    step="any"
+                                    min={0.001}
+                                    value={a.grams}
+                                    onChange={(e) =>
+                                      patchItem(mi, ii, (x) => ({
+                                        ...x,
+                                        substitutions: x.substitutions.map((z, k) =>
+                                          j === k ? { ...z, grams: Number(e.target.value) || 0 } : z,
+                                        ),
+                                      }))
+                                    }
+                                  />
+                                  <span aria-hidden="true">g</span>
+                                </span>
+                                {editable && (
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={'Retirar alternativa ' + swapName}
+                                    onClick={() =>
+                                      patchItem(mi, ii, (x) => ({
+                                        ...x,
+                                        substitutions: x.substitutions.filter((_, k) => j !== k),
+                                      }))
+                                    }
+                                  >
+                                    <X size={16} aria-hidden="true" />
+                                  </Button>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
                       )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={i.substitutions.length >= 4}
-                        onClick={() => setPicker({ meal: mi, item: ii })}
-                      >
-                        Adicionar substituição
-                      </Button>
                     </div>
                   );
                 })}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button variant="outline" onClick={() => setPicker({ meal: mi })}>
+                {!m.items.length && (
+                  <p className="py-2 text-sm text-muted-foreground">Nenhum alimento nesta refeição.</p>
+                )}
+                {editable && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="mt-2 self-start text-primary"
+                    onClick={() => setPicker({ meal: mi })}
+                  >
                     <Plus size={16} />
                     Adicionar alimento
                   </Button>
-                  <Button
-                    variant="ghost"
-                    disabled={draft.meals.length <= 1 || draft.unmapped.some((r) => r.meal === m.name)}
-                    onClick={() => {
-                      if (confirm(`Remover “${m.name}” e todos os alimentos dessa refeição do plano?`))
-                        update((d) => ({ ...d, reviewed: false, meals: d.meals.filter((_, j) => mi !== j) }));
-                    }}
-                  >
-                    Remover refeição
-                  </Button>
-                  <span className="ml-auto text-sm">
-                    {summary ? (
-                      <TotalValue
-                        total={
-                          summary.meals[mi]?.totals.kcal ?? { value: 0, subtotal: 0, count: 0, known: 0 }
-                        }
-                      />
-                    ) : (
-                      '—'
-                    )}{' '}
-                    kcal
-                  </span>
-                </div>
+                )}
               </div>
             </Card>
           ))}

@@ -44,7 +44,17 @@ type Journal = {
   adherence: { percent: number | null; completeDays: number };
 };
 type Week = { shopping: { name: string; grams: number; source: string; edition: string }[] };
-const css = 'w-full min-w-0 rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const specialtyLabel: Record<string, string> = {
+  geral: 'Geral',
+  esportiva: 'Esportiva',
+  gestante: 'Gestante',
+  bariatrica: 'Bariátrica',
+  gastrointestinal: 'Gastrointestinal',
+  pediatria: 'Pediatria',
+  vegetariana: 'Vegetariana',
+  geriatria: 'Geriatria',
+};
+const css = 'nw-field w-full min-w-0';
 const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const today = () => {
   const d = new Date();
@@ -99,9 +109,7 @@ export function SupportDocuments({ mode }: { mode: 'support' | 'documents' }) {
   return (
     <div className="flex flex-col gap-4">
       <header>
-        <h1 className="text-2xl font-bold">
-          {mode === 'support' ? 'Apoio clínico' : 'Documentos e relatórios'}
-        </h1>
+        <h1 className="nw-page-title">{mode === 'support' ? 'Apoio clínico' : 'Documentos e relatórios'}</h1>
         <p className="text-sm text-muted-foreground">
           Revisão profissional obrigatória. Nenhuma informação é enviada a serviços externos.
         </p>
@@ -419,7 +427,7 @@ function Support({ base, patient, visits }: { base: string; patient: Patient; vi
           >
             {Object.keys(specialties).map((k) => (
               <option key={k} value={k}>
-                {k}
+                {specialtyLabel[k] ?? k}
               </option>
             ))}
           </select>

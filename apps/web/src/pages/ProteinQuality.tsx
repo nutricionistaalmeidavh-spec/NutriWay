@@ -1,3 +1,4 @@
+import { origin } from '@/lib/food-source';
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
@@ -15,7 +16,7 @@ import { literatureEvidence } from '../../../../packages/shared/src/protein-lite
 import { ilealEvidence } from '../../../../packages/shared/src/protein-ileal';
 import { bundledEvidence } from '../../../../packages/shared/src/protein-evidence';
 import type { Snapshot } from '../../../../packages/shared/src/planning';
-const css = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const css = 'nw-field w-full';
 const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const labels = {
   histidine: 'Histidina',
@@ -286,7 +287,7 @@ export function ProteinQuality({ snapshot }: { snapshot: Snapshot }) {
             <strong>{i.name}</strong>
             <p className="text-sm">
               {fmt(i.grams)} g · proteína {i.proteinG === null ? 'desconhecida' : fmt(i.proteinG) + ' g'} ·{' '}
-              {i.source} {i.code}
+              {origin(i)}
             </p>
             {i.proteinG === 0 ? (
               <p className="text-xs">Sem proteína quantificada neste item.</p>

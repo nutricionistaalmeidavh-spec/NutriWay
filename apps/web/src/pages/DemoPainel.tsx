@@ -56,11 +56,11 @@ export function DemoPainel() {
   const hoje = planosPendentes.filter((p) => p.urgente).length;
   return (
     <>
-      <section className="flex min-h-[140px] flex-wrap overflow-hidden rounded-[20px] bg-salvia">
+      <section className="flex min-h-[140px] flex-wrap overflow-hidden rounded-xl bg-salvia">
         <div className="flex flex-col justify-center gap-1 px-7 py-5">
-          <p className="text-[13px] ">Agenda ilustrativa</p>
-          <h1 className="text-[26px] font-extrabold tracking-tight">Seu consultório, hoje</h1>
-          <p className="text-[15px] ">
+          <p className="text-caption ">Agenda ilustrativa</p>
+          <h1 className="nw-page-title">Seu consultório, hoje</h1>
+          <p className="text-body ">
             {agendaHoje.length} consultas hoje e {hoje} planos para entregar.
           </p>
         </div>
@@ -92,7 +92,7 @@ export function DemoPainel() {
                 key={c.hora}
                 variants={{ hidden: { opacity: 0, x: -6 }, show: { opacity: 1, x: 0 } }}
                 className={cn(
-                  'flex flex-wrap items-center gap-3 rounded-[14px] px-2.5 py-3',
+                  'flex flex-wrap items-center gap-3 rounded-lg px-2.5 py-3',
                   c.status === 'proxima' && 'bg-accent',
                   c.status === 'feita' && 'bg-muted',
                 )}
@@ -102,8 +102,8 @@ export function DemoPainel() {
                   <AvatarFallback className={avatares[i % 6]}>{iniciais(c.paciente)}</AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-[1_1_140px]">
-                  <p className="text-[15px] font-semibold">{c.paciente}</p>
-                  <p className="text-[13px] text-muted-foreground">{c.tipo}</p>
+                  <p className="text-body font-semibold">{c.paciente}</p>
+                  <p className="text-caption text-muted-foreground">{c.tipo}</p>
                 </div>
                 <Badge variant={status[c.status].variant}>{status[c.status].label}</Badge>
               </motion.li>
@@ -113,7 +113,7 @@ export function DemoPainel() {
 
         <div className="flex min-w-0 flex-[2_1_330px] flex-col gap-[22px]">
           <Card>
-            <p className="flex items-center gap-2 text-[13px] font-bold text-primary">
+            <p className="flex items-center gap-2 text-caption font-bold text-primary">
               <Clock className="size-[18px]" aria-hidden="true" />
               Próximo atendimento · exemplo
             </p>
@@ -123,11 +123,11 @@ export function DemoPainel() {
               </Avatar>
               <div>
                 <p className="text-lg font-bold">Carlos Mendes</p>
-                <p className="text-[13px] text-muted-foreground">32 anos · Primeira consulta</p>
+                <p className="text-caption text-muted-foreground">32 anos · Primeira consulta</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Badge variant="muted" className="bg-muted text-[13px] font-semibold text-muted-foreground">
+              <Badge variant="muted" className="bg-muted text-caption font-semibold text-muted-foreground">
                 <CalendarDays aria-hidden="true" />
                 09:30 · Presencial
               </Badge>
@@ -157,16 +157,16 @@ export function DemoPainel() {
               {planosPendentes.map((p) => (
                 <div
                   key={p.paciente}
-                  className="flex flex-wrap items-center gap-3.5 rounded-[14px] bg-muted px-3.5 py-3"
+                  className="flex flex-wrap items-center gap-3.5 rounded-lg bg-muted px-3.5 py-3"
                 >
                   <Anel progresso={p.progresso} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-semibold">{p.paciente}</p>
-                    <p className="text-[13px] text-muted-foreground">{p.etapa}</p>
+                    <p className="text-body font-semibold">{p.paciente}</p>
+                    <p className="text-caption text-muted-foreground">{p.etapa}</p>
                   </div>
                   <span
                     className={cn(
-                      'text-[13px] font-bold',
+                      'text-caption font-bold',
                       p.urgente ? 'text-warning' : 'text-muted-foreground',
                     )}
                   >
@@ -185,14 +185,14 @@ export function DemoPainel() {
           <div className="grid grid-cols-2 gap-3">
             <Link
               to="/demo/consulta"
-              className="flex flex-col gap-2.5 rounded-[18px] bg-secondary p-[18px] text-[15px] font-bold text-secondary-foreground transition-transform hover:-translate-y-0.5"
+              className="flex flex-col gap-2.5 rounded-xl bg-secondary p-[18px] text-body font-bold text-secondary-foreground transition-transform hover:-translate-y-0.5"
             >
               <Plus className="size-6" aria-hidden="true" />
               Consulta de exemplo
             </Link>
             <Link
               to="/demo/plano"
-              className="flex flex-col gap-2.5 rounded-[18px] nw-warning p-[18px] text-[15px] font-bold  transition-transform hover:-translate-y-0.5"
+              className="flex flex-col gap-2.5 rounded-xl nw-warning p-[18px] text-body font-bold  transition-transform hover:-translate-y-0.5"
             >
               <Utensils className="size-6" aria-hidden="true" />
               Plano de exemplo

@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { ClinicalPhoto, ClinicalDialog, WeightTrend } from '@/components/ui/clinical-surfaces';
 import { Card, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { journalDays, journalKind, journalText } from '@/lib/journal';
+import { displayDate } from '@/lib/journey';
 import {
   fingerprint,
   hasVault,
@@ -34,7 +36,7 @@ type Home = {
   adherence: { completeDays: number; percent: number | null };
 };
 type Saved = { scope: string; home: Home; pending: Entry[] };
-const css = 'w-full rounded-lg border border-input bg-card px-3 py-2 text-sm';
+const css = 'nw-field w-full';
 const fmt = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 const today = () => {
   const d = new Date();
@@ -114,8 +116,11 @@ function PlanView({ plan }: { plan: Plan }) {
             {m.name} {m.time && '· ' + m.time}
           </CardTitle>
           {m.items.map((x, j) => (
-            <div key={j} className="border-b pb-2">
-              <strong>{x.name}</strong> · {fmt(x.grams)} g
+            <div key={j} className="border-b pb-2 last:border-b-0">
+              <p className="flex items-baseline justify-between gap-3">
+                <strong className="min-w-0">{x.name}</strong>
+                <span className="shrink-0 tabular-nums">{fmt(x.grams)} g</span>
+              </p>
               {x.alternatives.length > 0 && (
                 <p className="text-sm text-muted-foreground">
                   Alternativas: {x.alternatives.map((a) => a.name + ' (' + fmt(a.grams) + ' g)').join('; ')}
@@ -306,7 +311,7 @@ export function PatientPortal() {
   return (
     <main className="mx-auto flex min-h-screen max-w-3xl flex-col gap-4 p-4 pb-24 sm:p-8">
       <header>
-        <h1 className="text-2xl font-bold">NutriWay · Meu plano</h1>
+        <h1 className="nw-page-title">NutriWay · Meu plano</h1>
         <p className="text-sm text-muted-foreground">
           Portal demonstrativo — somente dados fictícios. Registros são autorrelatos.
         </p>
@@ -321,17 +326,16 @@ export function PatientPortal() {
           {usable && home && (
             <div className="nw-portal-state">
               <span>
-                {online ? 'Rede disponível' : 'Sem conexão'} ·{' '}
+                <span className="nw-dot" data-off={!online} aria-hidden="true" />
+                {online ? 'Conectado' : 'Sem conexão'}
                 {pending.length
                   ? pending.length === 1
-                    ? '1 registro a enviar'
-                    : pending.length + ' registros a enviar'
-                  : key
-                    ? 'Sem pendências locais'
-                    : 'Acesso ao plano'}
+                    ? ' · 1 registro a enviar'
+                    : ' · ' + pending.length + ' registros a enviar'
+                  : ' · sem pendências'}
               </span>
               <Button
-                variant="outline"
+                variant="ghost"
                 size="sm"
                 onClick={() => document.getElementById('nw-portal-options')?.focus()}
               >
@@ -521,8 +525,9 @@ export function PatientPortal() {
                     <CardTitle>Lista de compras</CardTitle>
                     {!home.shopping.length && <p>Nenhum item na lista desta semana.</p>}
                     {home.shopping.map((r, i) => (
-                      <p key={i}>
-                        {r.name} · {fmt(r.grams)} g
+                      <p key={i} className="flex justify-between gap-3 border-b pb-2 last:border-b-0">
+                        <span className="min-w-0">{r.name}</span>
+                        <span className="shrink-0 tabular-nums">{fmt(r.grams)} g</span>
                       </p>
                     ))}
                     <p className="text-xs">Peso comestível, sem perdas presumidas.</p>
@@ -659,33 +664,30 @@ export function PatientPortal() {
                         : fmt(home.adherence.percent) + '%'}{' '}
                       · {home.adherence.completeDays} dias completos autorrelatados.
                     </p>
-                    <p>{pending.length} pendências no dispositivo.</p>
-                    {[...home.items, ...pending].slice(-100).map((r, i) => (
-                      <div key={r.operationId + '-' + i} className="border-b py-2">
-                        <strong>
-                          {r.day.split('-').reverse().join('/')} ·{' '}
-                          {(
-                            {
-                              water: 'Água',
-                              weight: 'Peso',
-                              symptom: 'Sintomas',
-                              meal: 'Diário alimentar',
-                              adherence: 'Adesão',
-                              photo: 'Foto alimentar',
-                            } as Record<string, string>
-                          )[r.kind] ?? r.kind}{' '}
-                          · {pending.some((p) => p.operationId === r.operationId) ? 'A enviar' : 'Enviado'}
-                        </strong>
-                        {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
-                          <ClinicalPhoto src={r.payload.data} alt="Foto alimentar" />
-                        ) : (
-                          <p className="text-sm break-words">
-                            {Object.entries(r.payload)
-                              .map(([k, v]) => k + ': ' + String(v))
-                              .join(' · ')}
-                          </p>
-                        )}
-                      </div>
+                    {!home.items.length && !pending.length && <p>Nenhum registro até o momento.</p>}
+                    {journalDays([...pending, ...home.items].slice(0, 100)).map(({ day: date, entries }) => (
+                      <section key={date} className="nw-journal-day">
+                        <h3>{displayDate(date)}</h3>
+                        {entries.map((r) => (
+                          <div key={r.operationId} className="nw-journal-row">
+                            <span>{journalKind(r.kind)}</span>
+                            <div>
+                              {r.kind === 'photo' && typeof r.payload.data === 'string' ? (
+                                <ClinicalPhoto
+                                  src={r.payload.data}
+                                  alt="Foto alimentar"
+                                  caption={r.payload.caption ? String(r.payload.caption) : undefined}
+                                />
+                              ) : (
+                                <p>{journalText(r)}</p>
+                              )}
+                            </div>
+                            <small>
+                              {pending.some((p) => p.operationId === r.operationId) ? 'A enviar' : 'Enviado'}
+                            </small>
+                          </div>
+                        ))}
+                      </section>
                     ))}
                   </Card>
                 </>
