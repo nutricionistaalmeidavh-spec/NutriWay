@@ -26,7 +26,12 @@ import {
   type SupportInput,
 } from '../../../../packages/shared/src/support';
 import { brandedPdf } from '@/lib/document-pdf';
-import { planSections, type DocumentData, type Section } from '../../../../packages/shared/src/documents';
+import {
+  planSections,
+  totalLines,
+  type DocumentData,
+  type Section,
+} from '../../../../packages/shared/src/documents';
 import { labReport, type Snapshot } from '../../../../packages/shared/src/planning';
 type Space = { id: string; nome: string };
 type Patient = { id: string; nome: string; arquivado: number };
@@ -609,14 +614,7 @@ function Documents({
         const lab = labReport(d.snapshot);
         sections.push({
           title: 'Totais do plano',
-          lines: Object.entries(lab.nutrients).map(
-            ([k, v]) =>
-              k +
-              ': ' +
-              (v.value === null ? 'incompleto (' + fmt(v.subtotal) + ' conhecido)' : fmt(v.value)) +
-              ' ' +
-              v.unit,
-          ),
+          lines: totalLines(lab.nutrients),
         });
         if (d.snapshot.draft?.notes)
           sections.push({ title: 'Orientações do plano', lines: [d.snapshot.draft.notes] });
