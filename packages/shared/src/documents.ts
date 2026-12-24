@@ -8,8 +8,38 @@ export type DocumentData = {
   sections: Section[];
   brandName?: string;
   logo?: string;
+  /** Aviso de ambiente impresso no documento. Vazio no aplicativo licenciado. */
+  notice?: string;
 };
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+export const nutrientLabels: Record<string, string> = {
+  kcal: 'Energia',
+  protein: 'Proteínas',
+  carb: 'Carboidratos',
+  fat: 'Lipídeos',
+  fiber: 'Fibras',
+  histidine: 'Histidina',
+  isoleucine: 'Isoleucina',
+  leucine: 'Leucina',
+  lysine: 'Lisina',
+  methionine_cysteine: 'Metionina + cisteína',
+  phenylalanine_tyrosine: 'Fenilalanina + tirosina',
+  threonine: 'Treonina',
+  tryptophan: 'Triptofano',
+  valine: 'Valina',
+};
+/** Totais do plano como o paciente lê: nomes em português, e valor parcial identificado. */
+export const totalLines = (
+  nutrients: Record<string, { value: number | null; subtotal: number; unit: string }>,
+): string[] =>
+  Object.entries(nutrients).map(
+    ([k, v]) =>
+      (nutrientLabels[k] ?? k) +
+      ': ' +
+      (v.value === null ? 'incompleto (' + fmt(v.subtotal) + ' conhecido)' : fmt(v.value)) +
+      ' ' +
+      v.unit,
+  );
 export function planSections(s: Snapshot): Section[] {
   const p = s.draft?.periodization;
   const period = p
@@ -102,7 +132,7 @@ export function createDocumentPdf(d: DocumentData): Uint8Array {
   add('Profissional: ' + d.professional);
   add('Paciente: ' + d.patient);
   add('Referência: ' + d.reference);
-  add('AMBIENTE DE HOMOLOGAÇÃO — dados fictícios', true);
+  if (d.notice) add(d.notice, true);
   add('');
   for (const section of d.sections) {
     add(section.title, true);

@@ -44,6 +44,7 @@ import {
   type Snapshot,
   type OptimizeItem,
 } from '../../../../packages/shared/src/planning';
+import { nutrientLabels as label } from '../../../../packages/shared/src/documents';
 import { nutrientKeys, type Draft, type NutrientKey } from '../../../../packages/shared/src/nutrition';
 import { twoDecimals } from '@/lib/number';
 import { portalMessage, whatsappLink, whatsappNumber } from '@/lib/whatsapp';
@@ -53,22 +54,6 @@ const fmt = (x: number | null | undefined, d = 2) =>
   x == null ? '—' : x.toLocaleString('pt-BR', { maximumFractionDigits: d });
 const money = (x: number | null | undefined) =>
   x == null ? '—' : x.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const label: Record<string, string> = {
-  kcal: 'Energia',
-  protein: 'Proteínas',
-  carb: 'Carboidratos',
-  fat: 'Lipídeos',
-  fiber: 'Fibras',
-  histidine: 'Histidina',
-  isoleucine: 'Isoleucina',
-  leucine: 'Leucina',
-  lysine: 'Lisina',
-  methionine_cysteine: 'Metionina + cisteína',
-  phenylalanine_tyrosine: 'Fenilalanina + tirosina',
-  threonine: 'Treonina',
-  tryptophan: 'Triptofano',
-  valine: 'Valina',
-};
 type Space = { id: string; nome: string; papel: string };
 type Patient = { id: string; nome: string; arquivado: number; telefone?: string | null };
 type Plan = { id: string; paciente_id: string; titulo: string; estado: string; versao: number };

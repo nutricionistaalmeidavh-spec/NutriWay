@@ -29,3 +29,8 @@ test('PDF contém texto selecionável, mapas Unicode, títulos e parágrafos eti
 test('caractere não suportado não é removido silenciosamente', () => {
   assert.throws(() => taggedDocumentPdf({ ...doc, patient: 'Paciente 🦊' }), /impressão/);
 });
+test('aviso de homologação só aparece quando o ambiente pede', () => {
+  const text = (d: typeof doc & { notice?: string }) => new TextDecoder().decode(taggedDocumentPdf(d));
+  const lines = (pdf: string) => pdf.match(/ Tj/g)?.length ?? 0;
+  assert.ok(lines(text({ ...doc, notice: 'AMBIENTE DE HOMOLOGAÇÃO' })) > lines(text(doc)));
+});

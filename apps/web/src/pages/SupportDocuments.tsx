@@ -26,7 +26,12 @@ import {
   type SupportInput,
 } from '../../../../packages/shared/src/support';
 import { brandedPdf } from '@/lib/document-pdf';
-import { planSections, type DocumentData, type Section } from '../../../../packages/shared/src/documents';
+import {
+  planSections,
+  totalLines,
+  type DocumentData,
+  type Section,
+} from '../../../../packages/shared/src/documents';
 import { labReport, type Snapshot } from '../../../../packages/shared/src/planning';
 type Space = { id: string; nome: string };
 type Patient = { id: string; nome: string; arquivado: number };
@@ -609,14 +614,7 @@ function Documents({
         const lab = labReport(d.snapshot);
         sections.push({
           title: 'Totais do plano',
-          lines: Object.entries(lab.nutrients).map(
-            ([k, v]) =>
-              k +
-              ': ' +
-              (v.value === null ? 'incompleto (' + fmt(v.subtotal) + ' conhecido)' : fmt(v.value)) +
-              ' ' +
-              v.unit,
-          ),
+          lines: totalLines(lab.nutrients),
         });
         if (d.snapshot.draft?.notes)
           sections.push({ title: 'Orientações do plano', lines: [d.snapshot.draft.notes] });
@@ -681,6 +679,10 @@ function Documents({
       if (notes.trim()) sections.push({ title: 'Orientações selecionadas', lines: [notes] });
       if (!professional.trim()) throw Error('Informe a identificação profissional');
       setDoc({
+        // O aplicativo licenciado entrega documento limpo; a web de avaliação continua sinalizada.
+        notice: document.documentElement.hasAttribute('data-artisys')
+          ? undefined
+          : 'AMBIENTE DE HOMOLOGAÇÃO — dados fictícios',
         title,
         professional: professional.trim(),
         patient: patient.nome,
@@ -872,7 +874,7 @@ function Documents({
               </p>
               <p>Paciente: {doc.patient}</p>
               <p>Referência: {doc.reference}</p>
-              <p className="text-sm font-semibold">AMBIENTE DE HOMOLOGAÇÃO — dados fictícios</p>
+              {doc.notice && <p className="text-sm font-semibold">{doc.notice}</p>}
             </header>
             {doc.sections.map((s, i) => (
               <section key={i} className="mt-5 border-t pt-3" aria-labelledby={'nw-section-' + i}>

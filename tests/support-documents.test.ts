@@ -6,7 +6,12 @@ import {
   specialties,
   type SupportInput,
 } from '../packages/shared/src/support.ts';
-import { createDocumentPdf, planSections, type DocumentData } from '../packages/shared/src/documents.ts';
+import {
+  createDocumentPdf,
+  planSections,
+  totalLines,
+  type DocumentData,
+} from '../packages/shared/src/documents.ts';
 const baseline: SupportInput = {
   today: '2026-12-09',
   returnDate: null,
@@ -73,4 +78,14 @@ test('PDF offline paginado, acentos e xref válido', () => {
 test('prescrição não inclui substituições como porções principais', () => {
   const rows = planSections({ meals: [{ name: 'Almoço', time: '12:00', items: [] }] });
   assert.equal(rows[0].title, 'Almoço · 12:00');
+});
+test('totais da prescrição saem em português e marcam valor parcial', () => {
+  assert.deepEqual(
+    totalLines({
+      kcal: { value: 1952, subtotal: 1952, unit: 'kcal' },
+      protein: { value: 139.05, subtotal: 139.05, unit: 'g' },
+      fiber: { value: null, subtotal: 12, unit: 'g' },
+    }),
+    ['Energia: 1.952 kcal', 'Proteínas: 139,05 g', 'Fibras: incompleto (12 conhecido) g'],
+  );
 });
