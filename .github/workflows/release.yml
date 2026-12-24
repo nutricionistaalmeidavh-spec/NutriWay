@@ -1,0 +1,43 @@
+name: Publicar versão
+# Publica no GitHub os pacotes já testados pelo "NutriWay P16 release candidate" da main. Só roda quando alguém aperta o botão.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Versão a publicar (precisa ter notas em docs/releases)'
+        required: true
+        default: '0.2.3'
+permissions:
+  contents: write
+  actions: read
+concurrency: publicar-versao
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Conferir versão e notas
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Versão inválida"; exit 1; }
+          test -f "docs/releases/$VERSION.md"
+          test "$(node -p "require('./apps/web/package.json').version")" = "$VERSION"
+          ! gh release view "v$VERSION" >/dev/null 2>&1 || { echo "v$VERSION já foi publicada"; exit 1; }
+      - name: Baixar os pacotes testados
+        run: |
+          gh run list --workflow p16-release-candidate.yml --branch main --status success --limit 1 --json databaseId,headSha > run.json
+          RUN=$(jq -r '.[0].databaseId' run.json)
+          echo "SHA=$(jq -r '.[0].headSha' run.json)" >> "$GITHUB_ENV"
+          gh run download "$RUN" --dir artifacts
+      - name: Conferir integridade
+        run: |
+          mkdir out
+          for os in Windows Linux; do (cd "artifacts/nutriway-p16-$os" && sha256sum -c SHA256SUMS.txt); done
+          cp "artifacts/nutriway-p16-Windows/NutriWay-$VERSION-windows-x64-setup.exe" "artifacts/nutriway-p16-Linux/NutriWay-$VERSION-linux-x64.tar.gz" out/
+          (cd out && sha256sum NutriWay-* > SHA256SUMS.txt && cat SHA256SUMS.txt)
+      - name: Publicar
+        run: gh release create "v$VERSION" out/* --target "$SHA" --title "NutriWay $VERSION" --notes-file "docs/releases/$VERSION.md" --latest
