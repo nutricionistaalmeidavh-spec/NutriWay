@@ -8,6 +8,8 @@ export type DocumentData = {
   sections: Section[];
   brandName?: string;
   logo?: string;
+  /** Aviso de ambiente impresso no documento. Vazio no aplicativo licenciado. */
+  notice?: string;
 };
 const fmt = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 export function planSections(s: Snapshot): Section[] {
@@ -102,7 +104,7 @@ export function createDocumentPdf(d: DocumentData): Uint8Array {
   add('Profissional: ' + d.professional);
   add('Paciente: ' + d.patient);
   add('Referência: ' + d.reference);
-  add('AMBIENTE DE HOMOLOGAÇÃO — dados fictícios', true);
+  if (d.notice) add(d.notice, true);
   add('');
   for (const section of d.sections) {
     add(section.title, true);

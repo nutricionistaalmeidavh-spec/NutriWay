@@ -348,7 +348,7 @@ export function taggedDocumentPdf(doc: DocumentData, logo?: Logo): Uint8Array {
   line('Paciente: ' + doc.patient, 'P', 11, true);
   line('Profissional: ' + doc.professional, 'P', 10.5);
   line('Referência: ' + doc.reference, 'P', 10.5);
-  line('AMBIENTE DE HOMOLOGAÇÃO — dados fictícios', 'P', 9, true);
+  if (doc.notice) line(doc.notice, 'P', 9, true);
   y -= 12;
   for (const section of doc.sections) {
     room(54);

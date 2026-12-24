@@ -681,6 +681,10 @@ function Documents({
       if (notes.trim()) sections.push({ title: 'Orientações selecionadas', lines: [notes] });
       if (!professional.trim()) throw Error('Informe a identificação profissional');
       setDoc({
+        // O aplicativo licenciado entrega documento limpo; a web de avaliação continua sinalizada.
+        notice: document.documentElement.hasAttribute('data-artisys')
+          ? undefined
+          : 'AMBIENTE DE HOMOLOGAÇÃO — dados fictícios',
         title,
         professional: professional.trim(),
         patient: patient.nome,
@@ -872,7 +876,7 @@ function Documents({
               </p>
               <p>Paciente: {doc.patient}</p>
               <p>Referência: {doc.reference}</p>
-              <p className="text-sm font-semibold">AMBIENTE DE HOMOLOGAÇÃO — dados fictícios</p>
+              {doc.notice && <p className="text-sm font-semibold">{doc.notice}</p>}
             </header>
             {doc.sections.map((s, i) => (
               <section key={i} className="mt-5 border-t pt-3" aria-labelledby={'nw-section-' + i}>

@@ -381,7 +381,7 @@ export function Layout() {
             {location.pathname.startsWith('/demo')
               ? 'Demonstração · dados fictícios'
               : document.documentElement.hasAttribute('data-artisys')
-                ? 'Licença ativa · homologação clínica · use dados fictícios'
+                ? 'Licença ArtiSys ativa'
                 : 'Homologação clínica · use dados fictícios'}
           </strong>
           <span>
