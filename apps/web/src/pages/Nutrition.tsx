@@ -1,3 +1,4 @@
+import { riskText } from '../../../../packages/shared/src/usda-risks';
 import {
   useTrail,
   currentPatient,
@@ -552,7 +553,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                     <p className="text-xs text-muted-foreground">
                       Traços: {selected.traces.join(', ') || 'nenhum marcado'}. Alérgenos:{' '}
                       {selected.allergens === null
-                        ? 'não informados'
+                        ? riskText(selected) || 'não informados'
                         : selected.allergens.join(', ') || 'nenhum declarado pelo cadastro'}
                       .
                     </p>
