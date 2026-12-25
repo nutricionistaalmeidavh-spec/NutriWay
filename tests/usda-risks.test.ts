@@ -49,6 +49,7 @@ test('receita herda restrições dos ingredientes USDA', () => {
     name: 'Prato',
     recipe: {
       yieldGrams: 100,
+      instructions: 'Misturar os ingredientes.',
       ingredients: [
         { food: get('Tilápia assada'), grams: 70 },
         { food: get('Maionese light'), grams: 30 },
