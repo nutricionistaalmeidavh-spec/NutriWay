@@ -1,3 +1,4 @@
+import { usdaBR } from '../../../packages/shared/src/usda-br.ts';
 import { parseAttachment } from '../../../packages/shared/src/attachments.ts';
 import { deltaFromManifest, applyReplicaDelta } from '../../../packages/shared/src/replica-delta.ts';
 import { statement as s, type SqlPort, type SqlStatement } from '../../../packages/shared/src/contracts.ts';
@@ -190,7 +191,7 @@ function parseReplica(value: unknown): Replica {
   return data;
 }
 async function validateClinicalReplica(data: Replica) {
-  const foods = new Map<string, Food>(tacoFoods.map((f) => [f.id, f]));
+  const foods = new Map<string, Food>([...tacoFoods, ...usdaBR].map((f) => [f.id, f]));
   const meta = new Map(data.nutrition_food_meta.map((r) => [r.food_id, r]));
   for (const row of data.alimentos) {
     const m = meta.get(row.id);
