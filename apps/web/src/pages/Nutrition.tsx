@@ -215,7 +215,7 @@ export function Foods() {
     <NutritionShell
       area="/alimentos"
       title="Alimentos e receitas"
-      description="TACO 2011 · composição por 100 g · catálogo offline e alimentos do consultório"
+      description="597 alimentos TACO 2011 · composição por 100 g · catálogo offline e alimentos do consultório"
     >
       {(w, write) => <Catalog w={w} write={write} />}
     </NutritionShell>
@@ -412,6 +412,14 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                 </select>
               </Field>
             </div>
+            <a
+              className="text-sm underline underline-offset-4"
+              href="https://tbca.net.br/base-dados/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Consultar TBCA no site da USP (abre em nova aba)
+            </a>
             {c.error && <p role="alert">{c.error}</p>}
             <div className="flex flex-wrap items-center gap-2">
               <p role="status" className="nw-quiet mr-auto">
