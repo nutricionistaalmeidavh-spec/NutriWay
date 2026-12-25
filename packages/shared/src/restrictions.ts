@@ -1,3 +1,4 @@
+import { usdaRisk, extraRisk } from './usda-risks.ts';
 import type { Food } from './nutrition.ts';
 
 /**
@@ -112,7 +113,15 @@ function wordStatus(text: string, group: RestrictionGroup): RestrictionStatus {
 const worst = (all: RestrictionStatus[]): RestrictionStatus =>
   all.includes('block') ? 'block' : all.includes('check') ? 'check' : 'free';
 
+export function additionalStatus(food: Food, term: string) {
+  return extraRisk(food, plain(term).replace(lead, ''));
+}
 export function groupStatus(food: Food, group: RestrictionGroup): RestrictionStatus {
+  const risk = usdaRisk(food);
+  if (risk) {
+    const key = group === 'gluten' ? 'glúten' : group;
+    return risk[0].includes(key) ? 'block' : risk[1].includes(key) ? 'check' : 'free';
+  }
   const code = /^taco-2011-(\d+)$/.exec(food.id)?.[1];
   if (code) {
     const list = taco[group];
