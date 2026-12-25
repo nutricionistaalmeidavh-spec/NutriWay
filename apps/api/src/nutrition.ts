@@ -15,6 +15,17 @@ import {
   type Alternative,
   type RecallItem,
 } from '../../../packages/shared/src/nutrition.ts';
+function foodSearch(query: string) {
+  const words = normalize(query).split(/[^a-z0-9]+/).filter(Boolean);
+  const terms = words.filter((word) => !['de', 'da', 'do', 'das', 'dos'].includes(word));
+  return (f: Food) => {
+    const name = normalize(f.name);
+    const aliases = /\bmandioca\b/.test(name) ? ' aipim macaxeira' : '';
+    const haystack = normalize([name, f.brand, f.code, f.group, f.source].join(' ')) + aliases;
+    return (terms.length ? terms : words).every((word) => haystack.includes(word));
+  };
+}
+
 export class NutritionError extends Error {
   status: number;
   constructor(status: number, message: string) {
@@ -305,16 +316,12 @@ export async function nutritionApi(c: Ctx): Promise<Response> {
       return response(food);
     }
     if (method === 'GET') {
-      const q = normalize((url.searchParams.get('q') ?? '').slice(0, 100)),
+      const matches = foodSearch((url.searchParams.get('q') ?? '').slice(0, 100)),
         source = url.searchParams.get('source') ?? '',
         offset = pageOffset(url);
       const own = (await db.all<FoodRow>(s(selectFood + ' ORDER BY a.nome,a.id', w))).map(parseFood);
       const items = [...tacoFoods, ...own]
-        .filter(
-          (f) =>
-            (!source || f.source === source) &&
-            (!q || normalize(f.name + ' ' + f.brand + ' ' + f.code + ' ' + f.group).includes(q)),
-        )
+        .filter((f) => (!source || f.source === source) && matches(f))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
       return response({ items: items.slice(offset, offset + 100), total: items.length, offset });
     }
