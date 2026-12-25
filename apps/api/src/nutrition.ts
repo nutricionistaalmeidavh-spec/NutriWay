@@ -1,3 +1,4 @@
+import { usdaBR } from '../../../packages/shared/src/usda-br.ts';
 import { page, pageOffset } from '../../../packages/shared/src/pages.ts';
 import { statement as s, type SqlPort, type SqlStatement } from '../../../packages/shared/src/contracts.ts';
 import { parsePeriodization, technicalSheet } from '../../../packages/shared/src/consolidation.ts';
@@ -16,7 +17,9 @@ import {
   type RecallItem,
 } from '../../../packages/shared/src/nutrition.ts';
 function foodSearch(query: string) {
-  const words = normalize(query).split(/[^a-z0-9]+/).filter(Boolean);
+  const words = normalize(query)
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
   const terms = words.filter((word) => !['de', 'da', 'do', 'das', 'dos'].includes(word));
   return (f: Food) => {
     const name = normalize(f.name);
@@ -71,7 +74,7 @@ export const stableJson = (value: unknown): string =>
         )
       : v,
   );
-const tacos = new Map(tacoFoods.map((f) => [f.id, f]));
+const builtInFoods = new Map([...tacoFoods, ...usdaBR].map((f) => [f.id, f]));
 export type FoodRow = {
   id: string;
   codigo_fonte: string;
@@ -116,7 +119,7 @@ export const parseFood = (r: FoodRow): Food => ({
 async function getFoods(db: SqlPort, w: string, ids: string[]) {
   const result = new Map<string, Food>();
   const own = [...new Set(ids)].filter((id) => {
-    const t = tacos.get(id);
+    const t = builtInFoods.get(id);
     if (t) result.set(id, t);
     return !t;
   });
@@ -323,6 +326,9 @@ export async function nutritionApi(c: Ctx): Promise<Response> {
       const items = [...tacoFoods, ...own]
         .filter((f) => (!source || f.source === source) && matches(f))
         .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      if (!source || source === 'USDA') {
+        items.push(...usdaBR.filter(matches).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+      }
       return response({ items: items.slice(offset, offset + 100), total: items.length, offset });
     }
     if (method === 'POST' && rid === 'import-usda') {
