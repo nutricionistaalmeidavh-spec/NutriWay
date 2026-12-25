@@ -1,5 +1,5 @@
 import type { Periodization } from './consolidation.ts';
-import { groupStatus, restrictionGroupsOf, RESTRICTION_RULES } from './restrictions.ts';
+import { additionalStatus, groupStatus, restrictionGroupsOf, RESTRICTION_RULES } from './restrictions.ts';
 export const nutrientKeys = ['kcal', 'protein', 'carb', 'fat', 'fiber'] as const;
 export type NutrientKey = (typeof nutrientKeys)[number];
 export type Nutrients = Record<NutrientKey, number | null>;
@@ -99,7 +99,9 @@ export function restrictionHits(food: Food, terms: string[]) {
   for (const term of terms) {
     const groups = restrictionGroupsOf(term);
     if (!groups.length) {
-      if (matchingTerms(food, [term]).length) blocked.push(term);
+      const status = additionalStatus(food, term);
+      if (status === 'block' || matchingTerms(food, [term]).length) blocked.push(term);
+      else if (status === 'check') check.push(term);
       continue;
     }
     const found = groups.map((g) => groupStatus(food, g));
