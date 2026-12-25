@@ -1,3 +1,4 @@
+import { riskText } from '../../../../packages/shared/src/usda-risks';
 import {
   useTrail,
   currentPatient,
@@ -215,7 +216,7 @@ export function Foods() {
     <NutritionShell
       area="/alimentos"
       title="Alimentos e receitas"
-      description="TACO 2011 · composição por 100 g · catálogo offline e alimentos do consultório"
+      description="597 TACO + 500 USDA · valores por 100 g · catálogo offline e alimentos do consultório"
     >
       {(w, write) => <Catalog w={w} write={write} />}
     </NutritionShell>
@@ -412,6 +413,14 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                 </select>
               </Field>
             </div>
+            <a
+              className="text-sm underline underline-offset-4"
+              href="https://tbca.net.br/base-dados/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Consultar TBCA no site da USP (abre em nova aba)
+            </a>
             {c.error && <p role="alert">{c.error}</p>}
             <div className="flex flex-wrap items-center gap-2">
               <p role="status" className="nw-quiet mr-auto">
@@ -544,7 +553,7 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                     <p className="text-xs text-muted-foreground">
                       Traços: {selected.traces.join(', ') || 'nenhum marcado'}. Alérgenos:{' '}
                       {selected.allergens === null
-                        ? 'não informados'
+                        ? riskText(selected) || 'não informados'
                         : selected.allergens.join(', ') || 'nenhum declarado pelo cadastro'}
                       .
                     </p>
@@ -590,7 +599,8 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Fonte TACO: NEPA/UNICAMP, 4ª edição, 2011. Valores em traços/ausentes não são zeros.
+                  Fontes: TACO (NEPA/UNICAMP, 2011) e USDA FoodData Central (SR Legacy, 2018). Valores em
+                  traços ou ausentes não são zeros.
                 </p>
               </Card>
             </ClinicalDialog>

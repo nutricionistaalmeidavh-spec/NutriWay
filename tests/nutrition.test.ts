@@ -1,3 +1,4 @@
+import { usdaBR } from '../packages/shared/src/usda-br.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,6 +12,15 @@ test('catalog retains 597 source codes, traces and missing values', () => {
   assert.equal(tacoFoods[0].code, '1');
   assert.ok(tacoFoods[0].nutrients.kcal! > 123 && tacoFoods[0].nutrients.kcal! < 125);
   assert.ok(tacoFoods.some((f) => f.nutrients.kcal === null || f.nutrients.fiber === null));
+});
+test('USDA BR mantém 500 códigos únicos com macros e porções válidas', () => {
+  assert.equal(usdaBR.length, 500);
+  assert.equal(new Set(usdaBR.map((f) => f.code)).size, 500);
+  for (const food of usdaBR) {
+    assert.equal(food.source, 'USDA');
+    assert.ok(Object.values(food.nutrients).every((n) => n !== null && Number.isFinite(n) && n >= 0));
+    assert.ok(food.measures.every((m) => m.grams > 0));
+  }
 });
 test('portions and recipe yield preserve unknown nutrients', () => {
   const food = { kcal: 100, protein: 10, carb: 20, fat: null, fiber: 2 };
@@ -59,6 +69,12 @@ test('P5/P6 isolated catalog, plan review, snapshot, revision and duplicate', as
       wb = '/w/' + b.data.workspaceId,
       ac = a.cookie,
       bc = b.cookie;
+    const catalog = await call(wa + '/foods?source=USDA&offset=400', 'GET', undefined, ac);
+    assert.equal(catalog.data.total, 500);
+    assert.equal(catalog.data.items.length, 100);
+    const quinoa = await call(wa + '/foods?source=USDA&q=quinoa+cozida', 'GET', undefined, ac);
+    assert.equal(quinoa.data.items[0].code, '168917');
+    assert.equal(quinoa.data.items[0].nutrients.kcal, 120);
     const list = await call(wa + '/foods?q=arroz', 'GET', undefined, ac);
     assert.equal(list.status, 200);
     assert.ok(list.data.items.length > 0);
@@ -124,6 +140,30 @@ test('P5/P6 isolated catalog, plan review, snapshot, revision and duplicate', as
         },
       ],
     };
+    const otherPlan = await call(
+      wa + '/diet-plans',
+      'POST',
+      { patientId: pat.data.id, title: 'USDA', mode: 'blank' },
+      ac,
+    );
+    const other = await call(
+      wa + '/diet-plans/' + otherPlan.data.id,
+      'PUT',
+      {
+        revision: 1,
+        draft: {
+          ...draft,
+          meals: [
+            {
+              ...draft.meals[0],
+              items: [{ foodId: quinoa.data.items[0].id, grams: 150, substitutions: [] }],
+            },
+          ],
+        },
+      },
+      ac,
+    );
+    assert.equal(other.data.totals.kcal.value, 180);
     const saved = await call(path, 'PUT', { revision: 1, draft }, ac);
     assert.equal(saved.status, 200);
     assert.equal(saved.data.totals.kcal.value, 150);
