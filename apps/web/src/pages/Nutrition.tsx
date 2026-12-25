@@ -215,7 +215,7 @@ export function Foods() {
     <NutritionShell
       area="/alimentos"
       title="Alimentos e receitas"
-      description="597 alimentos TACO 2011 · composição por 100 g · catálogo offline e alimentos do consultório"
+      description="597 TACO + 500 USDA · valores por 100 g · catálogo offline e alimentos do consultório"
     >
       {(w, write) => <Catalog w={w} write={write} />}
     </NutritionShell>
@@ -598,7 +598,8 @@ function Catalog({ w, write }: { w: string; write: boolean }) {
                   </p>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  Fonte TACO: NEPA/UNICAMP, 4ª edição, 2011. Valores em traços/ausentes não são zeros.
+                  Fontes: TACO (NEPA/UNICAMP, 2011) e USDA FoodData Central (SR Legacy, 2018). Valores em
+                  traços ou ausentes não são zeros.
                 </p>
               </Card>
             </ClinicalDialog>
